@@ -1,17 +1,17 @@
-﻿{
+{
   "name": "iscooter-ix4-custom",
-  "version": "1.0.0",
-  "description": "Open-source app and reverse-engineered Bluetooth protocol for the iScooter iX4 electric scooter",
+  "version": "1.1.0",
+  "description": "iScooter iX4 open-source dashboard, Bluetooth (BLE) companion app and offline PWA: live speed, battery, range, 0-45 km/h timer, G-meter",
   "private": true,
   "type": "module",
   "license": "MIT",
   "author": "Niz0m",
   "homepage": "https://niz0m.github.io/iscooter-ix4-custom/",
   "repository": { "type": "git", "url": "https://github.com/Niz0m/iscooter-ix4-custom.git" },
-  "keywords": ["iscooter", "iscooter-ix4", "electric-scooter", "ble", "web-bluetooth", "pwa", "reverse-engineering"],
+  "keywords": ["iscooter", "iscooter-ix4", "electric-scooter", "ble", "web-bluetooth", "pwa", "dashboard", "offline-first", "companion-app", "reverse-engineering"],
   "engines": { "node": ">=20" },
   "scripts": {
-    "test": "node --test tests/protocol.test.mjs tests/control.test.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
     "start": "python -m http.server 8080 -d app"
   }
 }

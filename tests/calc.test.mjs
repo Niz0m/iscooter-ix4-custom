@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as C from '../app/calc.js';
+
+const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) <= e, `${a} ≠ ${b}`);
+
+test('conversions vérifiées à la main', () => {
+  near(C.toSpeed(45, 'imperial'), 27.962, 1e-3); // 45 / 1,609344
+  near(C.toDist(100, 'imperial'), 62.137, 1e-3);
+  near(C.toPress(2.9, 'imperial'), 42.06, 0.01); // 2,9 × 14,5038
+  near(C.fromPress(C.toPress(3.1, 'imperial'), 'imperial'), 3.1, 1e-9);
+  assert.equal(C.toSpeed(45, 'metric'), 45);
+});
+
+test('versions SemVer', () => {
+  assert.equal(C.cmpVer('1.10.0', '1.9.9'), 1);
+  assert.equal(C.cmpVer('1.2.3', '1.2.3'), 0);
+  assert.equal(C.updateKind('1.0.0', { currentVersion: '1.2.0', minRequiredVersion: '1.1.0' }), 'force');
+  assert.equal(C.updateKind('1.1.0', { currentVersion: '1.2.0', minRequiredVersion: '1.1.0' }), 'notify');
+  assert.equal(C.updateKind('1.2.0', { currentVersion: '1.2.1', minRequiredVersion: '1.1.0' }), 'silent');
+  assert.equal(C.updateKind('1.2.1', { currentVersion: '1.2.1' }), null);
+  assert.equal(C.updateKind('1.3.0', { currentVersion: '1.2.1' }), null); // version locale plus récente (dev)
+});
+
+test('facteur température interpolé', () => {
+  assert.equal(C.tempFactor(22), 1);
+  near(C.tempFactor(0), 0.85); near(C.tempFactor(-5), 0.78); near(C.tempFactor(-30), 0.55);
+  assert.equal(C.tempFactor(null), 1);
+});
+
+test('autonomie : chiffres de la doc', () => {
+  // 87 % à 20 °C, conso mesurée 17,5 Wh/km sur 12 km → 0,87 × 648 / 17,5 = 32,2 km (30,0–34,5)
+  const r = C.estimateRange({ soc: 87, temp: 20, whKm: 17.5, measuredKm: 12 });
+  near(r.mid, 32.21, 0.01); near(r.lo, 29.96, 0.01); near(r.hi, 34.47, 0.01);
+  // 100 % en Éco, rien mesuré : 648 / 14 = 46,3 km ; à 0 °C : × 0,85 = 39,3 km
+  near(C.estimateRange({ soc: 100, temp: 20, mode: 1 }).mid, 46.29, 0.01);
+  near(C.estimateRange({ soc: 100, temp: 0, mode: 1 }).mid, 39.34, 0.01);
+  // pneus 0,4 bar trop bas → conso +6 %
+  near(C.estimateRange({ soc: 100, temp: 20, mode: 1, bar: 2.4, targetBar: 2.8 }).mid, 46.29 / 1.06, 0.01);
+  assert.equal(C.estimateRange({ soc: null }), null);
+});
+
+test('conso glissante', () => {
+  const c = C.makeConsumption();
+  for (let i = 0; i < 3600; i++) c.add(630, 36, 1); // 630 W à 36 km/h = 17,5 Wh/km
+  near(c.whKm(), 17.5, 1e-6);
+  c.add(5000, 0, 1); near(c.whKm(), 17.5, 1e-6); // à l'arrêt : ignoré
+});
+
+test('pneus : loi des gaz parfaits et rappels', () => {
+  near(C.pressureAt(3.0, 20, 0), 2.73, 0.01); // -20 °C → -0,27 bar
+  near(C.pressureAt(2.9, 20, 20), 2.9, 1e-9);
+  const day = 86400e3, now = 100 * day;
+  assert.deepEqual(C.tireDue({ last: now - 10 * day, days: 14, temp: 15, now }), { pressure: false, tread: false, effDays: 14 });
+  assert.equal(C.tireDue({ last: now - 10 * day, days: 14, temp: 2, now }).pressure, true); // hiver : 7 j
+  assert.equal(C.tireDue({ last: now, days: 7, temp: -5, now }).effDays, 7);
+  assert.equal(C.tireDue({ last: now, odo: 1350, odoAt: 842, now }).tread, true);
+});
+
+// Trames toutes les ~330 ms (fréquence mesurée sur la vraie iX4).
+function run(profile, target = 45, step = 330) {
+  const c = C.makeChrono();
+  for (let t = 0; t <= 30000; t += step) c.feed(t, profile(t / 1000), target);
+  return c;
+}
+test('chrono 0→45 : départ et arrivée interpolés', () => {
+  // accélération constante 4 km/h/s après 2 s d'arrêt → 1 km/h à 2,25 s, 45 km/h à 13,25 s → 11,0 s
+  const c = run((s) => Math.max(0, (s - 2) * 4));
+  assert.equal(c.state, 'done'); near(c.result, 11.0, 0.01);
+});
+test('chrono : bruit, départ lancé, abandon', () => {
+  assert.equal(run(() => 0.6).state, 'idle'); // bruit sous le seuil
+  assert.equal(run((s) => 20 + s).state, 'idle'); // déjà en roulant : pas de mesure
+  const back = run((s) => (s < 3 ? s * 5 : 0)); // retour à l'arrêt avant 45
+  assert.equal(back.state, 'idle'); assert.equal(back.result, null);
+  const brid = run((s) => s * 5, 25); // bridé : cible 25
+  assert.equal(brid.state, 'done'); near(brid.result, 4.8, 0.01);
+});
+
+test('une seule version partout', () => {
+  const v = JSON.parse(readFileSync('package.json')).version;
+  assert.equal(JSON.parse(readFileSync('app/version.json')).currentVersion, v);
+  assert.match(readFileSync('app/app.js', 'utf8'), new RegExp(`APP_VERSION = '${v.replace(/\./g, '\\.')}'`));
+  assert.match(readFileSync('app/sw.js', 'utf8'), new RegExp(`ix4custom-${v.replace(/\./g, '\\.')}`));
+});
+
+test('locales FR et EN : mêmes clés', () => {
+  const fr = JSON.parse(readFileSync('app/locales/fr.json')), en = JSON.parse(readFileSync('app/locales/en.json'));
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(fr).sort());
+  const html = readFileSync('app/index.html', 'utf8');
+  for (const [, k] of html.matchAll(/data-i18n(?:-[a-z]+)?="([^"]+)"/g)) assert.ok(k in fr, `clé manquante : ${k}`);
+});
