@@ -1,4 +1,4 @@
-// Tableau de bord + réglages iX4. Écritures : uniquement via control.js (liste blanche + relecture).
+﻿// Tableau de bord + réglages iX4. Écritures : uniquement via control.js (liste blanche + relecture).
 import { SERVICE, NOTIFY, WRITE, MODES, MODE_CAP, capOf, CMD, parseFrame, decodeReport, buildFrame, hex } from './protocol.js';
 import { makeControl, PROFILES, BRIDAGE_KMH } from './control.js';
 
@@ -406,7 +406,7 @@ let installEvt = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
 addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('Appli installée : ouvre-la depuis l\'écran d\'accueil'); });
 $('installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').hidden = true; };
-const APP_VERSION = '2026-11-30.8'; // à changer à chaque publication
+const APP_VERSION = '2026-11-30.9'; // à changer à chaque publication
 $('appVer').textContent = APP_VERSION;
 $('updBtn').onclick = async () => {
   if (!navigator.onLine) return toast('Pas de réseau : mise à jour impossible pour l\'instant');

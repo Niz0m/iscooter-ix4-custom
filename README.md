@@ -1,6 +1,6 @@
-﻿# NeonScoot
+﻿# iX4 Custom
 
-Tableau de bord et réglages Bluetooth pour la trottinette iScooter iX4. En ligne : https://niz0m.github.io/neonscoot/
+Appli perso (tableau de bord + réglages Bluetooth) pour la trottinette iScooter iX4. En ligne : https://niz0m.github.io/iscooter-ix4-custom/
 
 Appli web (PWA) pour la trottinette iScooter iX4 : tableau de bord + réglages.
 
