@@ -119,6 +119,15 @@ Infos app (écran Détails) : contrôleur `XF13.EU.1.00`, tableau de bord `XF03.
 version communication `1.00`. La réponse à CMD 61 contient `45 55` = « EU » (identifiant ❓).
 Vitesse : l'app affiche 15 km/h quand la trame dit `0x96` = 150 → ×0,1 km/h ✅.
 Avec vmax = 15, la roue levée plafonne à 15 km/h → **CMD 36 est bien appliquée** ✅.
+La vitesse est donc **toujours en km/h** dans la trame, quel que soit l'affichage choisi ; l'app convertit en mph à l'écran seulement (÷ 1,609344).
+
+**Cadence** ✅ : la trottinette pousse ~3 trames `20` (vitesse) par seconde en notification, sans qu'on les demande
+(intervalle ~330 ms, journal HCI). L'app horodate chaque trame à la réception (`performance.now()`) : c'est la base
+du chrono 0 → 45 km/h (README, « Sources & calculs »). Aucun polling n'est nécessaire ; le seul envoi périodique est
+le battement de cœur `10` (1/s), comme l'app officielle.
+
+> EN: speed is always km/h ×0.1 in the frame (the app converts to mph for display only). The scooter pushes ~3 speed
+> frames per second; each frame is timestamped on arrival and feeds the 0-45 km/h timer. No polling, only the 1 Hz heartbeat.
 
 ## 6. Réglable / lisible / impossible
 
