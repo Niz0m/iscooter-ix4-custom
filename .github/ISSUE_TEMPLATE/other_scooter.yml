@@ -1,0 +1,25 @@
+name: Another iScooter model
+description: Help support another scooter by sharing what it advertises over Bluetooth
+labels: [new-model]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Scooter model
+      placeholder: iScooter iX5
+    validations: { required: true }
+  - type: input
+    id: app
+    attributes:
+      label: Official app name
+      placeholder: iScooter Club
+  - type: textarea
+    id: gatt
+    attributes:
+      label: Bluetooth services
+      description: Advertised name and service UUIDs (nRF Connect screenshot, or `python outils/sonde.py`). Hide the MAC address if you prefer.
+    validations: { required: true }
+  - type: textarea
+    id: frames
+    attributes:
+      label: A few notification frames (hex)

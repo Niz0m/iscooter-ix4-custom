@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Bluetooth protocol documentation
+    url: https://github.com/Niz0m/iscooter-ix4-custom/blob/main/PROTOCOL.md
+    about: Everything known about the iX4 protocol.

@@ -6,7 +6,9 @@
 <br>Appli libre et protocole Bluetooth décodé pour la trottinette électrique iScooter iX4
 
 [![App](https://img.shields.io/badge/app-niz0m.github.io%2Fiscooter--ix4--custom-2de2ff?style=for-the-badge)](https://niz0m.github.io/iscooter-ix4-custom/)
+[![Tests](https://github.com/Niz0m/iscooter-ix4-custom/actions/workflows/ci.yml/badge.svg)](https://github.com/Niz0m/iscooter-ix4-custom/actions/workflows/ci.yml)
 [![Pages](https://github.com/Niz0m/iscooter-ix4-custom/actions/workflows/pages.yml/badge.svg)](https://github.com/Niz0m/iscooter-ix4-custom/actions/workflows/pages.yml)
+[![Release](https://img.shields.io/github/v/release/Niz0m/iscooter-ix4-custom?color=ff4fd8)](https://github.com/Niz0m/iscooter-ix4-custom/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-39ff88)](LICENSE)
 
 [English](#english) · [Français](#français) · [Protocol / Protocole](PROTOCOL.md)
@@ -86,6 +88,8 @@ PROTOCOL.md everything known about the protocol
 
 Run locally: `python -m http.server 8080 -d app` → http://localhost:8080 in Chrome (a **simulation** mode is in the *Infos* tab).
 Every push to `main` runs the tests and publishes to GitHub Pages.
+
+Contributions, bug reports and captures from other models are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Version history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Credits
 Starting points (different protocols, but great references):

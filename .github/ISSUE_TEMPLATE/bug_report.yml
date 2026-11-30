@@ -1,0 +1,32 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you saw.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown in the *Infos* tab.
+      placeholder: 2026-11-30.10
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Chrome version
+      placeholder: Pixel 8, Chrome 140
+  - type: input
+    id: scooter
+    attributes:
+      label: Scooter model and firmware
+      description: From the official app's *Details* page (controller / dashboard versions).
+      placeholder: iX4 — XF13.EU.1.00 / XF03.EU.1.00
+  - type: textarea
+    id: frames
+    attributes:
+      label: Frame recording (optional)
+      description: Infos → Record frames, then attach the .txt file.
