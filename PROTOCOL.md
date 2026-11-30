@@ -1,4 +1,7 @@
-﻿# Protocole BLE iScooter iX4
+﻿<!-- iScooter iX4 Bluetooth BLE protocol reverse engineering: GATT ff60 ff61 ff62, CRC-16 Modbus, speed limit, riding modes, iScooter Club app -->
+# Protocole BLE iScooter iX4 / iScooter iX4 Bluetooth protocol
+
+> English summary: see the [README](README.md#protocol-in-one-minute). This document is in French; byte tables are language-neutral.
 
 > L'iX4 n'utilise **ni** le protocole KCQ **ni** celui du i10 Max. C'est un 3e protocole.
 > ✅ = vu sur ta trottinette (sonde PC + journal HCI de l'app officielle, 2026-11-30).

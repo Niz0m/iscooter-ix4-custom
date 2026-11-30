@@ -1,40 +1,95 @@
-﻿# iX4 Custom
+﻿<div align="center">
 
-Appli perso (tableau de bord + réglages Bluetooth) pour la trottinette iScooter iX4. En ligne : https://niz0m.github.io/iscooter-ix4-custom/
+# iX4 Custom
 
-Appli web (PWA) pour la trottinette iScooter iX4 : tableau de bord + réglages.
+**Open-source app and reverse-engineered Bluetooth protocol for the iScooter iX4 electric scooter**
+<br>Appli libre et protocole Bluetooth décodé pour la trottinette électrique iScooter iX4
 
-## Réglages (onglet 🎛)
-- Seules les 6 commandes vues dans l'app officielle peuvent partir (liste blanche dans `protocol.js`, vitesse 1-45).
-- Chaque réglage est relu dans la télémétrie ; s'il n'est pas confirmé en 3 s → erreur, la séquence s'arrête.
-- Réglages d'origine sauvegardés au premier envoi (bouton « Restaurer l'origine »).
-- Modes : Pluie, Éco, Sport, Extrême + modes perso. Boost (15/30/60 s, retour auto).
-- **Bridage 25 km/h** : appui long (1,5 s) sur la jauge. Un petit « 25 » jaune apparaît. Bloque Boost/Extrême
-  et remet 25 km/h si quelqu'un remonte la vitesse. Re-appui long pour le lever.
-- Testé sur l'iX4 : Pluie 15, police 25, bouton Race remis en Éco par l'appli en ~1 s.
-  **Limite** : appli fermée, le bouton de mode de la trottinette donne encore Race (35) ; Sport reste bridé (vitesse max gardée après extinction).
-  Aucune commande BLE ne désactive le mode Race. Mode police fiable = appli connectée.
-- Alerte (moteur ≥ 80 °C, batterie ≤ 15 %, tension < 42 V) : Boost et Extrême coupés / interdits.
-- En roulant : seulement baisser la vitesse, changer de mode vers moins vite, phare, Boost, bridage.
+[![App](https://img.shields.io/badge/app-niz0m.github.io%2Fiscooter--ix4--custom-2de2ff?style=for-the-badge)](https://niz0m.github.io/iscooter-ix4-custom/)
+[![Pages](https://github.com/Niz0m/iscooter-ix4-custom/actions/workflows/pages.yml/badge.svg)](https://github.com/Niz0m/iscooter-ix4-custom/actions/workflows/pages.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-39ff88)](LICENSE)
 
-## Ce qu'il y a
-- `app/` : l'appli (HTML/CSS/JS, sans build). `protocol.js` = décodage des trames.
-- `tests/` : tests du décodage avec de vraies trames de l'iX4 → `npm test` (ou `node --test tests/protocol.test.mjs`).
-- `outils/sonde.py` : lecture BLE depuis le PC (Python + bleak). `outils/hci.py` : lit un journal HCI Android.
-- `PROTOCOL.md` : tout ce qu'on sait du protocole.
-- `captures/` : captures brutes.
+[English](#english) · [Français](#français) · [Protocol / Protocole](PROTOCOL.md)
 
-## Essayer sur le PC
-1. `python -m http.server 8080 -d app`
-2. Ouvrir http://localhost:8080 dans **Chrome**.
-3. Infos → « Démarrer la simulation » (sans trottinette), ou Compteur → « Connecter » (trottinette allumée, app officielle fermée).
+<img src="docs/compteur.jpg" width="250" alt="iX4 Custom dashboard"> &nbsp;
+<img src="docs/reglages.jpg" width="250" alt="iX4 Custom settings">
 
-## Sur le téléphone
-Le Bluetooth web exige **Chrome Android + HTTPS**. Il faut héberger `app/` (ex. GitHub Pages),
-puis Chrome → ⋮ → « Ajouter à l'écran d'accueil ».
+<img src="docs/paysage.jpg" width="640" alt="iX4 Custom landscape dashboard">
 
-## Limites connues
-- Trajet et durée calculés par l'appli (le compteur de trajet de la trottinette n'est pas encore trouvé).
-- Codes d'erreur : aucun identifié pour l'instant.
-- Force G : fixer le téléphone, appuyer sur « Calibrer » à l'arrêt. Le sens avant se corrige tout seul en roulant.
-- Seuils d'alerte (80/100 °C, 15 %, 42 V) : provisoires.
+</div>
+
+---
+
+## English
+
+A replacement for the official **iScooter Club** app for the **iScooter iX4** (48 V 15 Ah, 800 W rear hub motor, 45 km/h, 10" tyres).
+It runs in **Chrome on Android** with Web Bluetooth: no app store, nothing to install but a home-screen icon, works offline.
+
+👉 **Open on your phone:** https://niz0m.github.io/iscooter-ix4-custom/ (Chrome Android → *Install*)
+
+### What the iX4 lets you do over Bluetooth (tested on a real scooter)
+
+| | Over BLE | Details |
+|---|---|---|
+| Speed, battery %, **real voltage**, **current**, **power**, **motor temperature**, odometer, trip | ✅ read | ~3 updates / s, no pairing, no password |
+| Brake, headlight, lock, cruise, mode | ✅ read | |
+| **Riding mode** | ✅ write | Walk **15** km/h · Eco **25** · Race **35** · Sport **1-45** (all caps are fixed except Sport) |
+| **Speed limit** | ✅ write | 1–45 km/h, **only applies in Sport mode** |
+| Cruise control, zero-start / kick-start, headlight, temporary lock | ✅ write | |
+| Current limit, acceleration curve, regenerative braking | ❌ | not exposed by the iX4 — the mode is the only lever (Sport accelerates hardest) |
+| Disable Race mode, go above 45 km/h | ❌ | would need controller firmware changes |
+
+### App features
+- Neon dashboard: gauge with real speed cap, battery, voltage, current, power, motor temperature, trip, average, phone **GPS speed** and **G-force** (accel / braking / lateral) with peaks.
+- Profiles: **Rain**, **Eco**, **Sport**, **Extreme**, custom profiles, **Boost** (Sport + 45 km/h + zero-start for 15/30/60 s, auto-revert, cut on alerts).
+- Hidden **25 km/h limiter** (long-press the gauge): Eco + 25 km/h, Race blocked, re-applied if someone changes it.
+- Safety: only the 6 commands seen in the official app can be sent (whitelist), every change is **read back** from the scooter, original settings saved, alerts (motor ≥ 80 °C, battery ≤ 15 %, voltage < 42 V).
+- Trip history with CSV / JSON export, frame recorder for research.
+
+### Protocol in one minute
+GATT service `ff60` — notify `ff61`, write `ff62`. Frames: `1A A1 | cmd | type | len | data | CRC-16/Modbus | 1F F1`.
+It is **neither** the KCQ protocol (`fff0`) **nor** the iScooter i10 Max protocol (`6d581e70…`). Full map with real captures: **[PROTOCOL.md](PROTOCOL.md)**.
+
+### Safety & law
+Made for riding on **private property**. On public roads most countries limit e-scooters to **25 km/h** (France / EU). Changing settings is at your own risk; test every new setting **standing still, rear wheel lifted**.
+
+---
+
+## Français
+
+Une appli qui remplace **iScooter Club** pour la **iScooter iX4**. Elle tourne dans **Chrome sur Android** (Bluetooth web) : pas de store, une icône sur l'écran d'accueil, et elle marche sans réseau.
+
+👉 **Sur ton téléphone :** https://niz0m.github.io/iscooter-ix4-custom/ (Chrome → *Installer l'appli*)
+
+### Ce qui est possible (testé sur une vraie iX4)
+- **Lire** : vitesse, batterie %, **tension réelle**, **courant**, **puissance**, **température moteur**, kilométrage total et trajet, frein, phare, verrou, régulateur, mode.
+- **Régler** : mode (Marche **15**, Éco **25**, Race **35**, Sport **1 à 45** km/h), vitesse max (**seulement en Sport**), régulateur, démarrage à zéro / avec élan, phare, verrou temporaire.
+- **Impossible en Bluetooth** : courant max, courbe d'accélération, frein moteur, bloquer le mode Race, dépasser 45 km/h.
+
+### Fonctions de l'appli
+Tableau de bord néon, GPS et force G du téléphone, modes Pluie / Éco / Sport / Extrême / perso, **Boost**, **bridage 25 km/h caché** (appui long sur la jauge), historique des trajets et export, enregistreur de trames.
+Sécurité : liste blanche de commandes, relecture de chaque réglage, sauvegarde des réglages d'origine, alertes température / batterie / tension.
+
+### Loi et sécurité
+Pour usage sur **terrain privé**. Sur la voie publique en France, les trottinettes électriques sont limitées à **25 km/h**. Chaque nouveau réglage se teste **à l'arrêt, roue arrière levée**.
+
+---
+
+## For developers / Pour les développeurs
+
+```
+app/        the PWA (HTML/CSS/JS, no build) — protocol.js = frame codec, control.js = settings logic
+tests/      unit tests with real iX4 frames → npm test
+outils/     sonde.py (read-only BLE probe from a PC, Python + bleak), hci.py (Android HCI log reader)
+PROTOCOL.md everything known about the protocol
+```
+
+Run locally: `python -m http.server 8080 -d app` → http://localhost:8080 in Chrome (a **simulation** mode is in the *Infos* tab).
+Every push to `main` runs the tests and publishes to GitHub Pages.
+
+## Credits
+Starting points (different protocols, but great references):
+[vindeckyy/kcq-scooter-ble](https://github.com/vindeckyy/kcq-scooter-ble) (MIT) ·
+[Wadjinny/iscooter-i10max-ble](https://github.com/Wadjinny/iscooter-i10max-ble).
+
+Not affiliated with iScooter. *iScooter* is a trademark of its owner.
