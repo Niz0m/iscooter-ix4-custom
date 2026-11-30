@@ -12,10 +12,15 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - run: node --test tests/protocol.test.mjs tests/control.test.mjs # pas de publication si un test casse
+      - run: npm test # pas de publication si un test casse (dont : même version partout)
+      # Minification JS/CSS (-37 %) sans étape de build en local : le dépôt reste lisible, le site est léger.
+      - run: |
+          cp -r app _site
+          npx --yes esbuild@0.25.0 app/*.js --minify --target=es2022 --outdir=_site --allow-overwrite
+          npx --yes esbuild@0.25.0 app/style.css --minify --outfile=_site/style.css --allow-overwrite
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
-        with: { path: app }
+        with: { path: _site }
   # Déploiement dans un job séparé (modèle officiel) : dans le même job, l'artefact n'était pas encore visible.
   deploy:
     needs: build
