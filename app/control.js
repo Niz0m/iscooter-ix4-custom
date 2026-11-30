@@ -3,6 +3,8 @@
 import { CMD, CONFIRM, VMAX_MAX, capOf } from './protocol.js';
 
 export const BRIDAGE_KMH = 25;
+// Erreurs : message FR (tests) + clé stable pour la traduction dans l'app.
+const fail = (key, msg, vars) => Object.assign(new Error(msg), { key, vars });
 export const LABEL = { vmax: 'Vitesse max', mode: 'Mode', cruise: 'Régulateur', kickStart: 'Démarrage', light: 'Phare', lock: 'Verrou' };
 
 // Ce que l'iX4 permet VRAIMENT : mode (plafond fixe 15/25/35, ou Sport = vitesse max 1-45), régulateur, démarrage avec élan.
@@ -36,7 +38,7 @@ export function makeControl({ state, write, storage, delay = (ms) => new Promise
   async function set(key, value) {
     if (CONFIRM[key](state, value)) return;
     await send(CMD[key](value)); // CMD lève une erreur si la valeur est hors liste blanche
-    if (!(await waitFor(() => CONFIRM[key](state, value)))) throw new Error(`${LABEL[key]} : non confirmé par la trottinette`);
+    if (!(await waitFor(() => CONFIRM[key](state, value)))) throw fail('notConfirmed', `${LABEL[key]} : non confirmé par la trottinette`, { what: key });
   }
   const bridage = () => get('bridage', false);
   // Bridé : Race (35 fixe) interdit → Éco ; vitesse max ≤ 25 pour que le bouton Sport reste à 25.
@@ -46,7 +48,7 @@ export function makeControl({ state, write, storage, delay = (ms) => new Promise
   const capFor = (p) => capOf(p.mode ?? state.mode, p.vmax ?? state.vmax);
   const bridageBroken = () => state.vmax > BRIDAGE_KMH || state.mode === 2;
   async function run(fn) {
-    if (busy) throw new Error('Un réglage est déjà en cours');
+    if (busy) throw fail('busy', 'Un réglage est déjà en cours');
     busy = true;
     try { return await fn(); } finally { busy = false; }
   }
@@ -62,10 +64,10 @@ export function makeControl({ state, write, storage, delay = (ms) => new Promise
     /** Applique un profil. `danger` = alerte en cours (température, batterie…). */
     apply(p, { danger = false } = {}) {
       return run(async () => {
-        if (p.risky && danger) throw new Error('Alerte en cours : Extrême bloqué');
+        if (p.risky && danger) throw fail('extremeBlocked', 'Alerte en cours : Extrême bloqué');
         p = clamp(p);
         if (moving()) {
-          if (capFor(p) > capNow()) throw new Error('En roulant, on ne peut que réduire la vitesse (sauf Boost)');
+          if (capFor(p) > capNow()) throw fail('onlyLower', 'En roulant, on ne peut que réduire la vitesse (sauf Boost)');
           p = { mode: p.mode, vmax: p.vmax }; // démarrage/régulateur : seulement à l'arrêt
         }
         await applyRaw(p);
@@ -76,10 +78,10 @@ export function makeControl({ state, write, storage, delay = (ms) => new Promise
     /** Un seul réglage manuel (à l'arrêt, sauf phare et baisse de vitesse). */
     setOne(key, value) {
       return run(async () => {
-        if (key === 'vmax' && bridage() && value > BRIDAGE_KMH) throw new Error(`Bridé : ${BRIDAGE_KMH} km/h max`);
-        if (key === 'mode' && bridage() && value === 2) throw new Error(`Bridé : Race (35 km/h) interdit`);
+        if (key === 'vmax' && bridage() && value > BRIDAGE_KMH) throw fail('bridMax', `Bridé : ${BRIDAGE_KMH} km/h max`);
+        if (key === 'mode' && bridage() && value === 2) throw fail('bridRace', 'Bridé : Race (35 km/h) interdit');
         const lowering = (key === 'vmax' || key === 'mode') && capFor({ [key]: value }) <= capNow();
-        if (moving() && key !== 'light' && !lowering) throw new Error('Arrête-toi pour changer ce réglage');
+        if (moving() && key !== 'light' && !lowering) throw fail('stopFirst', 'Arrête-toi pour changer ce réglage');
         await set(key, value);
         put('active', null);
       });
@@ -87,8 +89,8 @@ export function makeControl({ state, write, storage, delay = (ms) => new Promise
 
     startBoost(sec, { danger = false } = {}) {
       return run(async () => {
-        if (bridage()) throw new Error('Bridage actif : Boost interdit');
-        if (danger) throw new Error('Alerte en cours : Boost interdit');
+        if (bridage()) throw fail('bridBoost', 'Bridage actif : Boost interdit');
+        if (danger) throw fail('alertBoost', 'Alerte en cours : Boost interdit');
         if (boost.end) return;
         boost.saved = { mode: state.mode, vmax: state.vmax, kickStart: state.kickStart };
         // Plein potentiel BLE : SPORT + 45 km/h + démarrage à zéro (l'élan n'agit qu'au départ, sans risque en roulant).
