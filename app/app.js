@@ -66,7 +66,8 @@ function drawGauge() {
 $('battSegs').innerHTML = '<i></i>'.repeat(10);
 
 /* ---------------- animation de démarrage : 0 → 45 km/h en 1,2 s puis retour avec rebond (0,8 s) ---------------- */
-let sweep = reduceMotion ? null : { t0: performance.now() };
+const animOn = !reduceMotion && (JSON.parse(localStorage.getItem('ix4.style') || '{}').anim ?? true);
+let sweep = animOn ? { t0: performance.now() + 900 } : null; // démarre quand l'écran d'accueil s'efface
 const easeOut = (p) => 1 - (1 - p) ** 3;
 function bounceOut(p) { // retombée avec un petit rebond
   const n = 7.5625, d = 2.75;
@@ -77,6 +78,7 @@ function bounceOut(p) { // retombée avec un petit rebond
 }
 function sweepValue(now) {
   const e = (now - sweep.t0) / 1000, top = spd(45);
+  if (e < 0) return 0;
   if (e < 1.2) return top * easeOut(e / 1.2);
   if (e < 2.0) return top * (1 - bounceOut((e - 1.2) / 0.8));
   sweep = null; return null;
@@ -92,6 +94,8 @@ function frame(now) {
   $('arc').style.strokeDasharray = `${(Math.min(shown, gaugeMax) / gaugeMax) * 100} 101`;
   $('arc').style.opacity = shown < 0.3 ? 0 : 1;
   set('speed', String(Math.round(shown)));
+  const lv = shown < gaugeMax * 0.45 ? 'lo' : shown < gaugeMax * 0.75 ? 'mid' : 'hi'; // couleur du chiffre selon la vitesse
+  if ($('speed').dataset.lv !== lv) $('speed').dataset.lv = lv;
   renderG();
   if (now - lastSlow > 200) { lastSlow = now; render(); }
   requestAnimationFrame(frame);
@@ -125,6 +129,8 @@ function render() {
   // trajet
   set('trip', nf(dst(trip.dist), 1)); set('dur', hm(trip.moveSec));
   set('avg', nf(trip.moveSec > 5 ? spd(trip.dist / (trip.moveSec / 3600)) : 0));
+  const wk = cons.whKm(); set('consV', wk && cons.s.km >= 0.5 ? nf(U() === 'imperial' ? wk * 1.609344 : wk, 1) : '--');
+  set('consU', U() === 'imperial' ? 'Wh/mi' : 'Wh/km'); set('lightV', S.light == null ? '--' : t(S.light ? 'gen.on' : 'gen.off'));
   set('temp', nf(S.motorTemp)); set('watt', nf(S.power)); set('volt', nf(S.voltage, 1)); set('amp', nf(S.current, 1));
   set('odo', nf(S.odo == null ? null : dst(S.odo))); set('pG', nf(trip.gmax, 2)); set('pB', nf(trip.bmin));
   for (const [id, k] of [['fLight', 'light'], ['fBrake', 'brake'], ['fCruise', 'cruise'], ['fLock', 'locked'], ['fKick', 'kickStart']]) $(id).classList.toggle('on', !!S[k]);
@@ -303,7 +309,7 @@ async function act(fn) {
   } catch (e) { toast('✗ ' + errTxt(e)); }
 }
 setInterval(async () => {
-  try { const m = await ctl.tick({ danger: danger() }); if (m) toast(t(TICK[m] ?? m)); } catch (e) { toast('✗ ' + errTxt(e)); }
+  try { if (ctl.bridage() && ble()) await hello(); const m = await ctl.tick({ danger: danger() }); if (m) toast(t(TICK[m] ?? m)); } catch (e) { toast('✗ ' + errTxt(e)); }
 }, 1000);
 const visible = () => (document.hidden ? new Promise((r) => document.addEventListener('visibilitychange', r, { once: true })) : null);
 async function reconnectLoop() { // backoff 1 → 2 → 4 → 8 → 10 s ; en pause quand l'appli est en arrière-plan
@@ -527,6 +533,8 @@ function buildSettings() {
   });
   $('modeBtns').innerHTML = MODES.map((m, i) => `<button type="button" data-m="${i}">${m}<br><small>${MODE_CAP[i] ? MODE_CAP[i] + ' km/h' : t('set.adjustable')}</small></button>`).join('');
   $('modeBtns').querySelectorAll('button').forEach((b) => b.onclick = () => act(() => ctl.setOne('mode', +b.dataset.m)));
+  $('quickMode').innerHTML = $('modeBtns').innerHTML; // mêmes boutons de mode, sur le compteur (ambiance Sport)
+  $('quickMode').querySelectorAll('button').forEach((b) => b.onclick = () => act(() => ctl.setOne('mode', +b.dataset.m)));
   document.querySelectorAll('.tg').forEach((b) => b.onclick = () => {
     const k = b.dataset.k, cur = k === 'lock' ? S.locked : S[k];
     if (cur == null) return toast(t('set.waitData'));
@@ -544,6 +552,12 @@ function renderCustoms() {
 }
 const renderOrigin = (o) => { delete $('originTxt').dataset.i18n; $('originTxt').textContent = desc(o); };
 function renderSettings() {
+  $('quickMode').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.m === S.mode));
+  const left = ctl.boost.end ? Math.max(0, Math.ceil((ctl.boost.end - Date.now()) / 1000)) : 0;
+  for (const id of ['boostBtn', 'boostDash', 'boostBig']) {
+    $(id).classList.toggle('on', !!left); set(id, left ? t('set.boostLeft', { s: left }) : 'BOOST');
+    $(id).disabled = !left && (ctl.bridage() || danger());
+  }
   if ($('v-set').hidden) return;
   $('setNeedLink').hidden = linked();
   for (const el of $('v-set').querySelectorAll('.card:not(#gate):not(#setNeedLink), .profiles')) el.classList.toggle('locked', !linked() && !el.querySelector('#originBtn'));
@@ -552,11 +566,6 @@ function renderSettings() {
   document.querySelectorAll('.tg').forEach((b) => b.classList.toggle('on', !!(b.dataset.k === 'lock' ? S.locked : S[b.dataset.k])));
   $('vmaxIn').max = ctl.bridage() ? BRIDAGE_KMH : 45;
   const brid = ctl.bridage(); $('bridBtn').setAttribute('aria-pressed', String(brid)); set('bridBtn', t(brid ? 'set.bridOff' : 'set.bridOn'));
-  const left = ctl.boost.end ? Math.max(0, Math.ceil((ctl.boost.end - Date.now()) / 1000)) : 0;
-  for (const id of ['boostBtn', 'boostDash']) {
-    $(id).classList.toggle('on', !!left); set(id, left ? t('set.boostLeft', { s: left }) : 'BOOST');
-    $(id).disabled = !left && (ctl.bridage() || danger());
-  }
 }
 $('gateOk').onclick = () => { localStorage.setItem('ix4.writeOk', '1'); $('gate').hidden = true; toast(t('gate.done')); };
 $('vmaxIn').oninput = () => { $('vmaxOut').textContent = $('vmaxIn').value; };
@@ -569,13 +578,23 @@ $('customSave').onclick = () => {
   ls.put('custom', [...customs(), { name, ...ctl.snapshot() }]); $('customName').value = ''; renderCustoms(); toast(t('set.customSaved', { n: name }));
 };
 $('originBtn').onclick = () => { const o = ctl.origin(); if (!o) return toast(t('set.originNone')); act(() => ctl.apply(o)); };
-function toggleBridage() {
-  if (!ctl.bridage()) return act(() => ctl.setBridage(true));
-  if (confirm(t('set.bridAsk'))) { ctl.setBridage(false); toast(t('set.bridLifted')); }
+// Limitation 25 km/h discrète (« mode police ») : appui long 1 s sur le compteur = activée, 3 s = retirée (avec confirmation).
+// Le drapeau est gardé tout de suite (localStorage) et l'écran passe en « Trajet quotidien » sans rien au-dessus de 25 km/h ;
+// la trottinette reçoit ÉCO + 25 km/h, relus ; si elle n'est pas connectée, c'est appliqué dès la connexion (tick).
+async function setPolice(on) {
+  if (!on) { await ctl.setBridage(false); applyStyle(); render(); return toast(t('set.bridLifted')); }
+  haptic([30, 40, 30]);
+  try { if (ble()) await hello(); } catch { /* on réessaiera */ }
+  const p = ctl.setBridage(true);
+  applyStyle(); render();
+  try { await p; toast(t('pol.on')); } catch { toast(t(linked() ? 'pol.retry' : 'pol.pending')); }
 }
-$('bridBtn').onclick = toggleBridage;
-let pressT = null; // raccourci : appui long (1,5 s) sur le compteur
-$('gauge').addEventListener('pointerdown', () => { pressT = setTimeout(() => { haptic(80); toggleBridage(); }, 1500); });
+const togglePolice = () => (ctl.bridage() ? confirm(t('set.bridAsk')) && setPolice(false) : setPolice(true));
+$('bridBtn').onclick = togglePolice;
+let pressT = null;
+$('gauge').addEventListener('pointerdown', () => {
+  pressT = ctl.bridage() ? setTimeout(() => { haptic(80); togglePolice(); }, 3000) : setTimeout(() => setPolice(true), 1000);
+});
 $('gauge').addEventListener('contextmenu', (e) => e.preventDefault());
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('gauge').addEventListener(ev, () => clearTimeout(pressT));
 
@@ -587,7 +606,7 @@ function buildPrefs() {
   $('tireProf').value = prefs.tireProf;
   $('tireDays').innerHTML = REMIND_DAYS.map((d) => `<option value="${d}">${t('tire.days', { d })}</option>`).join('');
   $('tireDays').value = String(prefs.tireDays);
-  renderTires(); renderWake();
+  renderTires(); renderWake(); buildStyle();
 }
 $('langSel').onchange = async (e) => { prefs.lang = e.target.value; savePrefs(); await setLang(prefs.lang); afterLang(); };
 $('unitSel').onchange = (e) => { prefs.units = e.target.value; savePrefs(); drawGauge(); buildPrefs(); };
@@ -795,6 +814,68 @@ $('logo').onclick = async () => {
   location.replace(`./?v=${Date.now()}${location.hash}`);
 };
 
+/* ---------------- profils de conducteur (onglet Plus → Style) ---------------- */
+// Un profil = un type de conducteur : quelles tuiles, dans quel ordre, quelle disposition, quelles couleurs.
+// Sources (README) : écrans prêts à choisir des tableaux de bord moto, règle des 2 s de coup d'œil, boutons ≥ 22 mm,
+// ambre peu lumineux la nuit, noir sur blanc au soleil, pouce droit pris par l'accélérateur.
+const TILE_KEYS = ['batt', 'trip', 'odo', 'mode', 'dur', 'avg', 'temp', 'volt', 'range', 'chrono', 'g', 'power', 'amp', 'gps', 'cons', 'light'];
+const PROFILES_UI = {
+  ecran: { arr: 'std', cols: 2, pal: 'neon', g: ['#2de2ff', '#ffd23f', '#ff2bd6'], glow: true, tiles: TILE_KEYS.slice(0, 11) },
+  daily: { arr: 'flow', cols: 2, pal: 'neon', g: ['#2de2ff', '#7fe9ff', '#ffd23f'], glow: true, tiles: ['batt', 'range', 'trip', 'dur'] },
+  tour: { arr: 'flow', cols: 2, pal: 'green', g: ['#39ff88', '#d4ff3b', '#ffd23f'], glow: true, tiles: ['range', 'cons', 'batt', 'trip', 'avg', 'temp'] },
+  sport: { arr: 'sport', cols: 3, pal: 'red', g: ['#ffb03b', '#ff5a3b', '#ff1744'], glow: true, tiles: ['batt', 'temp', 'volt', 'power', 'g', 'chrono'] },
+  tech: { arr: 'flow', cols: 3, pal: 'neon', g: ['#2de2ff', '#ffd23f', '#ff2bd6'], glow: false, more: true,
+    tiles: ['batt', 'volt', 'amp', 'power', 'cons', 'temp', 'range', 'odo', 'trip', 'avg', 'g', 'gps', 'mode', 'dur', 'chrono', 'light'] },
+  night: { arr: 'flow', cols: 2, pal: 'night', g: ['#8a3000', '#d05000', '#ff3b1f'], glow: false, tiles: ['batt', 'range', 'light', 'temp'] },
+  sun: { arr: 'flow', cols: 2, pal: 'sun', g: ['#0047a0', '#b06a00', '#c4001d'], glow: false, tiles: ['batt', 'range', 'temp', 'trip'] },
+};
+const ACCENT = { green: '#39ff88', red: '#ff4d4d' }; // neon : couleurs de base ; night/sun : palette complète en CSS
+const STYLE0 = { profile: 'ecran', accent: null, glow: null, anim: true, size: 'm', side: 'left', hide: [] };
+let sty = { ...STYLE0, ...ls.get('style', {}) };
+if (!PROFILES_UI[sty.profile]) sty.profile = 'ecran'; // anciens réglages (ambiances 1.4)
+function applyStyle() {
+  const key = ctl.bridage() ? 'daily' : sty.profile, P = PROFILES_UI[key], r = document.documentElement.style, body = document.body;
+  Object.assign(body.dataset, { profile: key, arr: P.arr, pal: P.pal, size: sty.size, side: sty.side });
+  r.setProperty('--cols', P.cols);
+  const acc = sty.accent || ACCENT[P.pal];
+  if (acc && P.pal !== 'night' && P.pal !== 'sun') { r.setProperty('--neon', acc); r.setProperty('--neon-d', acc + '55'); }
+  else { r.removeProperty('--neon'); r.removeProperty('--neon-d'); }
+  document.querySelectorAll('#grad stop').forEach((s, i) => s.setAttribute('stop-color', P.g[i]));
+  r.setProperty('--c-mid', P.g[1]); r.setProperty('--c-hi', P.g[2]); // chiffre de vitesse aux couleurs de l'anneau
+  body.classList.toggle('noglow', !(sty.glow ?? P.glow));
+  document.querySelectorAll('[data-tile]').forEach((el) => {
+    const i = P.tiles.indexOf(el.dataset.tile);
+    el.hidden = i < 0 || sty.hide.includes(el.dataset.tile); el.style.order = i;
+  });
+  document.querySelector('details.more').open = !!P.more;
+  cache.clear();
+}
+function saveStyle() { ls.put('style', sty); applyStyle(); buildStyle(); }
+function buildStyle() {
+  $('layouts').innerHTML = Object.keys(PROFILES_UI).map((k) =>
+    `<button type="button" data-lay="${k}" aria-pressed="${sty.profile === k}"><b>${t('pf.' + k)}</b><small>${t('pf.' + k + '.x')}</small></button>`).join('');
+  $('layouts').querySelectorAll('button').forEach((b) => b.onclick = () => {
+    const k = b.dataset.lay; sty = { ...sty, profile: k, accent: null, glow: null, hide: [] }; saveStyle(); toast(t('lay.done', { n: t('pf.' + k) }));
+  });
+  const P = PROFILES_UI[sty.profile];
+  $('accentIn').value = sty.accent || ACCENT[P.pal] || '#2de2ff'; $('glowChk').checked = sty.glow ?? P.glow;
+  $('animChk').checked = sty.anim; $('sizeSel').value = sty.size; $('sideSel').value = sty.side;
+  $('tileChk').innerHTML = P.tiles.map((k) => `<label><input type="checkbox" data-k="${k}" ${sty.hide.includes(k) ? '' : 'checked'}>${t('sty.t.' + k)}</label>`).join('');
+  $('tileChk').querySelectorAll('input').forEach((c) => c.onchange = () => {
+    sty.hide = [...$('tileChk').querySelectorAll('input:not(:checked)')].map((x) => x.dataset.k); saveStyle();
+  });
+}
+$('accentIn').oninput = (e) => { sty.accent = e.target.value; ls.put('style', sty); applyStyle(); };
+$('glowChk').onchange = (e) => { sty.glow = e.target.checked; saveStyle(); };
+$('animChk').onchange = (e) => { sty.anim = e.target.checked; saveStyle(); };
+$('sizeSel').onchange = (e) => { sty.size = e.target.value; saveStyle(); };
+$('sideSel').onchange = (e) => { sty.side = e.target.value; saveStyle(); };
+confirm2($('styleReset'), () => { sty = { ...STYLE0 }; saveStyle(); toast(t('sty.done')); });
+applyStyle();
+
+// BOOST du profil sportif : un appui pour lancer, un appui pour arrêter (choix du pilote ; bloqué si alerte ou limitation).
+$('boostBig').onclick = () => { haptic(40); boostClick(); };
+
 /* ---------------- démarrage ---------------- */
 function afterLang() {
   document.title = t('meta.title'); document.querySelector('meta[name=description]').content = t('meta.desc');
@@ -803,6 +884,8 @@ function afterLang() {
   const u = new URL(location.href); if (u.searchParams.has('v')) { u.searchParams.delete('v'); history.replaceState(null, '', u); }
 }
 drawGauge();
+setTimeout(() => $('splash').classList.add('gone'), animOn ? 900 : 0);
+document.querySelectorAll('[data-goto]').forEach((b) => b.onclick = () => $(b.dataset.goto).scrollIntoView({ behavior: 'smooth', block: 'start' }));
 requestAnimationFrame(frame); // l'aiguille démarre tout de suite, sans attendre le réseau
 netBadge();
 await setLang(pickLang(prefs.lang));

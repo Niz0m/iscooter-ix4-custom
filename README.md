@@ -1,4 +1,4 @@
-﻿<div align="center">
+<div align="center">
 
 # iScooter iX4 — Open-source dashboard, BLE companion & offline PWA
 
@@ -37,6 +37,8 @@ Elle s'ouvre dans le navigateur, se connecte en **Bluetooth** sans compte, s'ins
 - **G-mètre** calibrable sur support incliné : point centré à l'arrêt, vert / orange / rouge avec halo, valeur « 0,3 G ».
 - **Alertes** : BATTERIE FAIBLE (10/15/20 %), bords de l'écran rouges en survitesse, moteur chaud, tension basse.
 - **Pneus** : valeur cible selon l'usage, rappel tous les 7/14/21/30 jours (plus souvent en hiver), contrôle d'usure tous les 500 km.
+- **7 profils de conducteur** (Plus → Style) : Écran de bord, Trajet quotidien, Balade & autonomie, Conduite sportive, Technique, Nuit, Plein soleil — chacun avec ses mesures, sa disposition et ses couleurs (voir « Profils de conducteur »). Couleur, halo, taille de jauge et tuiles réglables.
+- **Limitation 25 km/h discrète** : appui long 1 s sur le compteur = ÉCO + 25 km/h, écran sans rien au-dessus de 25 km/h ; 3 s pour la retirer.
 - **Écran toujours allumé** (bouton sur le compteur), **FR / EN**, **km/h ↔ mph, km ↔ miles, bar ↔ psi**.
 - **Réglages trottinette** : profils Pluie / Éco / Sport / Extrême / perso, Boost, bridage 25 km/h, chaque réglage relu sur la trottinette.
 - **Historique** des trajets (IndexedDB) avec export CSV / JSON, **démo** et **saisie manuelle** sans trottinette.
@@ -66,6 +68,8 @@ It runs in the browser, connects over **Bluetooth** with no account, installs on
 - **G-meter** that works on a tilted mount: centred dot at rest, green / orange / red with glow, “0.3 G” value.
 - **Alerts**: LOW BATTERY (10/15/20%), red screen edges on overspeed, hot motor, low voltage.
 - **Tyres**: target pressure by use, reminder every 7/14/21/30 days (more often in winter), tread check every 500 km.
+- **7 rider profiles** (More → Style): Dashboard, Daily commute, Touring & range, Sport riding, Technical, Night, Bright sun — each with its own readings, layout and colours (see “Rider profiles”). Colour, glow, gauge size and tiles adjustable.
+- **Discreet 25 km/h limiter**: long-press the gauge 1 s = ECO + 25 km/h and a screen showing nothing above 25 km/h; 3 s to remove it.
 - **Keep screen on** toggle, **FR / EN**, **km/h ↔ mph, km ↔ miles, bar ↔ psi**.
 - **Scooter settings**: Rain / Eco / Sport / Extreme / custom profiles, Boost, 25 km/h limiter, every change read back from the scooter.
 - **Trip history** (IndexedDB) with CSV / JSON export, **demo** and **manual mode** without a scooter. **Auto-update** without reinstalling.
@@ -82,6 +86,36 @@ It runs in the browser, connects over **Bluetooth** with no account, installs on
 Phone in its mount, scooter stopped on flat ground → **Calibrate mount**. The app averages gravity for 1 s and uses it as zero; if the phone moved it asks you to retry. Saved in localStorage.
 
 ---
+
+## Rider profiles / Profils de conducteur
+
+Instead of colour-only themes, each profile answers **one rider's question** and shows only what that rider needs, in the order they need it.
+
+| Profile | For whom | What is shown | Why |
+|---|---|---|---|
+| **Dashboard / Écran de bord** | everyone (default) | everything around a central dial | the onboard-screen look |
+| **Daily commute / Trajet quotidien** | going to work, legal 25 km/h roads | huge speed, battery, range, trip, time | 2-second glances: nothing to read but the essentials |
+| **Touring & range / Balade & autonomie** | long rides | range first (full width), live Wh/km, battery, trip, average, motor | “will I make it home?” is the only question |
+| **Sport riding / Conduite sportive** | aggressive riding, private track | one screen: battery, motor °C, voltage (sag), power, G-force, 0-45 timer; **mode buttons + BOOST** | the readings that tell you when you are pushing the scooter too hard, controls you can hit with a glove |
+| **Technical / Technique** | tinkerers, diagnosis | voltage, current, power, Wh/km, motor, GPS vs scooter speed, odometer, headlight, details open | everything, 3 columns |
+| **Night / Nuit** | riding in the dark | dim amber on black, no glow, headlight state | blue/white light ruins night vision; dim red/amber does not |
+| **Bright sun / Plein soleil** | summer, direct sunlight | black on white, 2 px borders, no glow | a dark neon UI washes out in sunlight |
+
+**Sport riding controls** (thumb zone):
+- Mode buttons and BOOST are **at the bottom in portrait** and in a **side column in landscape**, on the **left by default** — the right thumb is on the throttle on the iX4 (thumb throttle), so the left thumb is the free one. Can be switched to the right (*Style → Sport profile controls*).
+- Targets are **≥ 84 CSS px ≈ 22 mm** (portrait), ≥ 72 px in landscape: research on touchscreens recommends 19–22 mm per button (fingertip 16–20 mm), more with gloves.
+- **BOOST: one tap to start, one tap to stop.** It is refused during an alert (hot motor, low battery/voltage) or with the 25 km/h limiter on. Raising the speed limit while moving is refused, except Boost; lowering is always allowed.
+- Labels say what the button does: mode name + its speed cap (“RACE 35 km/h”), to avoid the classic ride-mode labelling confusion.
+
+**Discreet 25 km/h limiter (“police mode”)** — long-press the gauge:
+- **1 s** → the screen switches *immediately* to the Daily commute profile and hides everything above 25 km/h (Boost, Sport, Extreme, 0-45 timer, records, top speed); the scooter is set to **ECO + 25 km/h max in Sport**, read back.
+- Not connected yet? The limit is saved and applied **as soon as the scooter connects**; if someone presses the scooter's own mode button (Race 35) or raises the limit from another app, it is **put back within 1 s**. Survives app restarts.
+- **3 s** + confirmation → removed, previous profile restored. Also available as a visible button in *Scooter → 25 km/h limiter*.
+- Verified automatically (demo): activation while riding, screen hidden items, short press does not remove it, persistence after reload, activation before connection then auto-apply on connection, 3 s removal.
+
+Sources: [KTM TFT pre-set home screens](https://www.ktm.com/tech-guide/tft), [Motorcycle cluster design — for bikers, by bikers](https://medium.com/@autoustwo/motorcycle-cluster-design-for-bikers-by-bikers-f892bdcebdec), [Reimagining motorcycle clusters](https://core77.com/posts/80463/Reimagining-the-Design-of-Motorcycle-Clusters), [Continental MultiViu Sports](https://www.rideapart.com/news/553267/continental-multiviu-sports-tft-display/), [Information overload on motorcycles](https://www.cyclegear.com/common-tread/information-overload-are-motorcycle-electronics-a-dangerous-distraction), [NHTSA visual-manual distraction guidelines (2 s / 12 s)](https://www.nhtsa.gov/document/visual-manual-nhtsa-driver-distraction-guidelines-vehicle-electronic-devices-0), [touchscreen button size study (19–22 mm)](https://public.websites.umich.edu/~fredfeng/files/IJHCI_Feng2018_AcceptedManuscript.pdf), [NPS: dark adaptation and red light](https://nps.gov/articles/dark-adaptation-of-the-human-eye-and-the-value-of-red-flashlights.htm), [scooter throttle layouts](https://riderguide.com/guides/throttles/).
+
+<img src="docs/profiles.jpg" width="820" alt="iX4 Custom rider profiles: sport riding, touring, night, bright sun">
 
 ## Compatibility / Compatibilité
 
@@ -109,15 +143,15 @@ Everything is precached on first visit (HTML, CSS, JS, translations, icons, FAQ)
 5. Anti-loop: GitHub Pages caches files for 10 min on its CDN; the app will not auto-reload twice for the same version within 15 min.
 6. **iPhone**: if an update seems stuck, close the app from the app switcher and reopen it. Safety net: **tap the iX4 logo 5 times** → unregisters the service worker, clears the app cache (not your data) and reloads with a cache-buster.
 
-Tested: simulated deploys 1.1.0 → 1.1.1 (silent, applied, old cache purged, records + calibration kept) and 1.1.1 → 1.2.0 (banner, update on tap).
+Tested on a local copy: a simulated patch release (applied silently, old cache purged, records + calibration kept), a simulated minor release (banner, update on tap) and a step back to a lower published version (followed silently, data kept).
 
-**Release**: bump the version in `package.json`, `app/version.json`, `APP_VERSION` in `app/app.js`, `V` in `app/sw.js` (tests enforce it), update `CHANGELOG.md`, push to `main`. **Rollback**: revert the bad commit but publish it with a **higher** version number (e.g. 1.2.1 containing the 1.1.x code) — browsers only move forward. If old installs must not keep a broken version, raise `minRequiredVersion`.
+**Release**: bump the version in `package.json`, `app/version.json`, `APP_VERSION` in `app/app.js`, `V` in `app/sw.js` (tests enforce it), update `CHANGELOG.md`, push to `main`. **Rollback**: revert the bad commit and publish; phones follow the published version even if it is lower than theirs (silent update at a safe moment). To force everyone off a broken version immediately, raise `minRequiredVersion`.
 
 ## Optimizations / Optimisations
 
 | Lighthouse (lab, local server) | Before (1.0.0) | After (1.1.0, minified build) |
 |---|---|---|
-| Mobile — Perf / A11y / Best practices / SEO | 98 / 100 / 96 / 90 | **98 / 100 / 100 / 100** |
+| Mobile — Perf / A11y / Best practices / SEO | 98 / 100 / 96 / 90 | **97 / 100 / 100 / 100** |
 | Desktop — Perf / A11y / Best practices / SEO | 99 / 100 / 100 / 90 | **100 / 100 / 100 / 100** |
 | Mobile LCP · CLS · TBT | 1.7 s · 0.077 · 0 ms | 2.1 s · **0.012** · 0 ms |
 | Desktop LCP · CLS · TBT | 0.4 s · 0.048 · 0 ms | 0.5 s · **0.005** · 0 ms |
@@ -129,7 +163,7 @@ What was done: no framework and no build in the repo, **esbuild minification in 
 
 ## UI principles / Principes d'interface
 - **One screen, one job**: the dashboard shows speed, battery/range, timer, G-force and trip; secondary readings are in a collapsed “More readings”.
-- **Nothing hidden**: every button has a text label + icon; every complex reading has a **?** that explains it in one sentence; the 25 km/h limiter has a visible button (the long-press is only a shortcut).
+- **Nothing hidden**: every button has a text label + icon; every complex reading has a **?** that explains it in one sentence; the 25 km/h limiter has a visible button in *Scooter* (the long-press is a discreet shortcut, documented in its help).
 - **Empty state** “No scooter connected — Connect / Try the demo”; on iPhone it explains Bluefy instead of a dead button.
 - **4-screen first-run tour** (skippable, replayable from *More*), **bottom navigation** with 4 tabs, page title in the header, **Back** button on secondary screens, state in the URL hash (back gesture works, reload keeps the tab).
 - **Destructive actions** (reset records, clear history, reset trip, delete profile) are red and need **two taps** (“Sure? Tap again”).

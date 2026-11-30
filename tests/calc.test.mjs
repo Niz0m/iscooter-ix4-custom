@@ -20,7 +20,7 @@ test('versions SemVer', () => {
   assert.equal(C.updateKind('1.1.0', { currentVersion: '1.2.0', minRequiredVersion: '1.1.0' }), 'notify');
   assert.equal(C.updateKind('1.2.0', { currentVersion: '1.2.1', minRequiredVersion: '1.1.0' }), 'silent');
   assert.equal(C.updateKind('1.2.1', { currentVersion: '1.2.1' }), null);
-  assert.equal(C.updateKind('1.3.0', { currentVersion: '1.2.1' }), null); // version locale plus récente (dev)
+  assert.equal(C.updateKind('1.5.1', { currentVersion: '1.1.0' }), 'silent'); // retour arrière : on suit la version publiée
 });
 
 test('facteur température interpolé', () => {

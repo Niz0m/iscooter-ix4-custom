@@ -1,4 +1,4 @@
-﻿// Service Worker : tout marche sans réseau (zones blanches, parkings, sous-sols).
+// Service Worker : tout marche sans réseau (zones blanches, parkings, sous-sols).
 // Le nom du cache porte la version : changer la version = nouveau Service Worker = mise à jour + purge des anciens caches.
 const V = 'ix4custom-1.1.0';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'protocol.js', 'control.js', 'calc.js', 'gmeter.js', 'i18n.js', 'store.js',

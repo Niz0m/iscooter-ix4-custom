@@ -64,6 +64,14 @@
     <symbol id="i-mid" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1 .5-8A5.5 5.5 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
     <symbol id="i-summer" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g></symbol>
     <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 21h20zM12 10v5M12 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-batt" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="12" height="18" rx="2"/><path d="M10 2h4" stroke-linecap="round"/></g><rect x="9" y="12" width="6" height="7" fill="currentColor"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></g></symbol>
+    <symbol id="i-road" viewBox="0 0 24 24"><path d="M8 3 4 21M16 3l4 18M12 4v3M12 10v4M12 17v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></symbol>
+    <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="17" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></g></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M9 2h6M19 6l1.5-1.5"/></g></symbol>
   </defs>
 </svg>
 
@@ -75,6 +83,7 @@
   <span id="link" class="pill link off" role="status"><b class="dot"></b><span id="linkTxt" data-i18n="link.off">Déconnectée</span></span>
 </header>
 
+<div id="splash" aria-hidden="true"><b>iX4 CUSTOM</b><span data-i18n="splash.sub">TABLEAU DE BORD</span><i></i></div>
 <div id="banners" aria-live="polite"></div>
 <div id="lowBatt" class="lowbatt" role="alert" hidden><svg><use href="#i-warn"/></svg><b data-i18n="alert.lowBig">BATTERIE FAIBLE</b><span id="lowBattPct"></span></div>
 
@@ -86,19 +95,22 @@
     <div class="gauge-wrap" id="gauge">
       <svg class="gauge" viewBox="0 0 200 200" aria-hidden="true">
         <defs>
-          <linearGradient id="grad" x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0" stop-color="#39ff88"/><stop offset=".55" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff3b6b"/>
+          <linearGradient id="grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#2de2ff"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff2bd6"/>
           </linearGradient>
+          <radialGradient id="face" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#10264d"/><stop offset="1" stop-color="#050c1d"/></radialGradient>
         </defs>
-        <g id="ticks"></g>
+        <circle class="face" cx="100" cy="100" r="97"/>
         <path class="track" d="M 43.4 156.6 A 80 80 0 1 1 156.6 156.6"/>
         <path id="arc" class="arc" d="M 43.4 156.6 A 80 80 0 1 1 156.6 156.6" pathLength="100"/>
+        <circle class="inner" cx="100" cy="100" r="66"/>
+        <g id="ticks"></g>
         <line id="vmaxMark" class="vmax" x1="100" y1="12" x2="100" y2="26"/>
       </svg>
       <div class="gauge-c">
         <div id="speed" class="speed" role="img" aria-label="0">0</div>
-        <div class="unit" data-u="speed">km/h</div>
-        <div id="mode" class="badge">--</div>
+        <div class="unit"><span data-i18n="dash.maxShort">MAX</span> <span id="vmax">--</span> · <span data-u="speed">km/h</span></div>
+        <svg class="scoot"><use href="#i-scooter"/></svg>
       </div>
       <div id="tripMax" class="tripmax" title="Vitesse max du trajet"><small data-i18n="dash.tripMax">Max trajet</small><b><span id="tripMaxV">0</span> <span data-u="speed">km/h</span></b><span id="recBadge" class="rec" hidden><svg><use href="#i-star"/></svg><span data-i18n="dash.record">Record</span></span></div>
     </div>
@@ -115,32 +127,37 @@
     </div>
 
     <div id="live" class="live" hidden>
-      <div class="cards">
-        <div class="card batt" id="battCard">
-          <div class="k"><span data-i18n="dash.battery">Batterie</span><button class="help" type="button" data-help="help.range" data-i18n-aria="help.title" aria-label="Aide"><svg><use href="#i-help"/></svg></button></div>
-          <div class="big"><span id="batt">--</span><small>%</small></div>
-          <div class="segs" id="battSegs"></div>
-          <div class="range"><svg id="seasonIco"><use href="#i-mid"/></svg><span id="range">≈ -- km</span></div>
-          <div class="k2" id="rangeSrc"></div>
-        </div>
-        <div class="card chrono" id="chronoCard">
-          <div class="k"><span id="chronoTitle">0 → 45 km/h</span><button class="help" type="button" data-help="help.chrono" data-i18n-aria="help.title" aria-label="Aide"><svg><use href="#i-help"/></svg></button></div>
-          <div class="big"><span id="chrono">--</span><small> s</small></div>
-          <div class="k2"><span data-i18n="chrono.last">Dernier</span> <b id="chronoLast">--</b> · <span data-i18n="chrono.best">Record</span> <b id="chronoBest">--</b></div>
-          <div class="k2 fine" data-i18n="chrono.note">Mesuré par l'app (BLE) — précision ±0,2 s</div>
-        </div>
-        <div class="card gcard">
-          <div class="k"><span data-i18n="dash.g">Force G</span><button class="help" type="button" data-help="help.g" data-i18n-aria="help.title" aria-label="Aide"><svg><use href="#i-help"/></svg></button></div>
-          <div class="gball" id="gball" aria-hidden="true"><i class="ring r1"></i><i class="ring r2"></i><i class="cross"></i><b id="gdot" class="ok"></b></div>
-          <div class="gval"><span id="gVal">0.0</span> G</div>
-          <div class="k2" id="gHint" data-i18n="g.uncal">Pas calibré : touche « Calibrer le support »</div>
-        </div>
-        <div class="card stats">
-          <div><span class="k" data-i18n="dash.trip">Trajet</span><b><span id="trip">0.0</span> <small data-u="dist">km</small></b></div>
-          <div><span class="k" data-i18n="dash.time">Durée</span><b id="dur">0:00</b></div>
-          <div><span class="k" data-i18n="dash.motor">Moteur</span><b><span id="temp">--</span> <small>°C</small></b></div>
-          <div><span class="k" data-i18n="dash.power">Puissance</span><b><span id="watt">--</span> <small>W</small></b></div>
-        </div>
+      <div class="tiles L">
+        <div data-tile="batt" class="tile batt" id="battCard"><svg><use href="#i-batt"/></svg><b><span id="batt">--</span><small>%</small></b><div class="segs" id="battSegs"></div></div>
+        <div data-tile="trip" class="tile"><svg><use href="#i-pin"/></svg><b><span id="trip">0.0</span> <small data-u="dist">km</small></b><span class="lab" data-i18n="dash.trip">Trajet</span></div>
+        <div data-tile="odo" class="tile"><svg><use href="#i-road"/></svg><b><span id="odo">--</span> <small data-u="dist">km</small></b><span class="lab" data-i18n="dash.odo">Total</span></div>
+      </div>
+      <div class="tiles R">
+        <div data-tile="mode" class="tile modet"><span class="lab" data-i18n="set.k.mode">Mode</span><div id="mode" class="badge">--</div></div>
+        <div data-tile="dur" class="tile"><svg><use href="#i-clock"/></svg><b id="dur">0:00</b><span class="lab" data-i18n="dash.time">Durée</span></div>
+        <div data-tile="avg" class="tile"><svg><use href="#i-gauge"/></svg><b><span id="avg">0</span> <small data-u="speed">km/h</small></b><span class="lab" data-i18n="dash.avg">Moyenne</span></div>
+      </div>
+      <div class="tiles B">
+        <div data-tile="temp" class="tile hot"><svg><use href="#i-thermo"/></svg><b><span id="temp">--</span> <small>°C</small></b><span class="lab" data-i18n="dash.motor">Moteur</span></div>
+        <div data-tile="volt" class="tile volt"><svg><use href="#i-bolt"/></svg><b><span id="volt">--</span> <small>V</small></b><span class="lab" data-i18n="dash.volt">Tension</span></div>
+        <div data-tile="range" class="tile range"><svg id="seasonIco"><use href="#i-mid"/></svg><b id="range">≈ -- km</b><span class="lab"><span data-i18n="dash.range">Autonomie estimée</span><br><span id="rangeSrc"></span></span>
+          <button class="help" type="button" data-help="help.range" data-i18n-aria="help.title" aria-label="Aide"><svg><use href="#i-help"/></svg></button></div>
+        <div data-tile="chrono" class="tile chrono" id="chronoCard"><svg><use href="#i-timer"/></svg><b><span id="chrono">--</span> <small>s</small></b>
+          <span class="lab"><span id="chronoTitle">0 → 45 km/h</span><span class="cx"> · <span data-i18n="chrono.last">Dernier</span> <span id="chronoLast">--</span> · <span data-i18n="chrono.best">Record</span> <span id="chronoBest">--</span><br><span class="fine" data-i18n="chrono.note">Mesuré par l'app (BLE) — précision ±0,2 s</span></span></span>
+          <button class="help" type="button" data-help="help.chrono" data-i18n-aria="help.title" aria-label="Aide"><svg><use href="#i-help"/></svg></button></div>
+        <div data-tile="g" class="tile gtile"><div class="gball" id="gball" aria-hidden="true"><i class="ring r1"></i><i class="ring r2"></i><i class="cross"></i><b id="gdot" class="ok"></b></div>
+          <b><span id="gVal">0.0</span> <small>G</small></b><span class="lab" id="gHint" data-i18n="g.uncal">Pas calibré : touche « Calibrer le support »</span>
+          <button class="help" type="button" data-help="help.g" data-i18n-aria="help.title" aria-label="Aide"><svg><use href="#i-help"/></svg></button></div>
+        <div data-tile="power" class="tile pow"><svg><use href="#i-bolt"/></svg><b><span id="watt">--</span> <small>W</small></b><span class="lab" data-i18n="dash.power">Puissance</span></div>
+        <div data-tile="amp" class="tile"><svg><use href="#i-bolt"/></svg><b><span id="amp">--</span> <small>A</small></b><span class="lab" data-i18n="dash.amp">Courant</span></div>
+        <div data-tile="cons" class="tile"><svg><use href="#i-gauge"/></svg><b><span id="consV">--</span> <small id="consU">Wh/km</small></b><span class="lab" data-i18n="dash.cons">Consommation</span></div>
+        <div data-tile="light" class="tile"><svg><use href="#i-bulb"/></svg><b id="lightV">--</b><span class="lab" data-i18n="flag.light">Phare</span></div>
+        <div data-tile="gps" class="tile"><svg><use href="#i-pin"/></svg><b><span id="gps">--</span> <small data-u="speed">km/h</small></b><span class="lab">GPS</span></div>
+      </div>
+      <!-- ambiance Sport : modes et Boost à portée de pouce -->
+      <div class="sportbar">
+        <div class="seg4 quickmode" id="quickMode"></div>
+        <button id="boostBig" class="btn boost big" type="button" data-i18n-aria="boost.aria" aria-label="Lancer ou arrêter le Boost">BOOST</button>
       </div>
       <div class="actions dock">
         <button id="disconnect" class="btn" type="button"><svg><use href="#i-bt"/></svg><span id="discTxt" data-i18n="btn.disconnect">Déconnecter</span></button>
@@ -151,12 +168,6 @@
       <details class="card more">
         <summary data-i18n="dash.more">Plus de mesures</summary>
         <div class="grid">
-          <div><span class="k" data-i18n="dash.volt">Tension</span><b><span id="volt">--</span> <small>V</small></b></div>
-          <div><span class="k" data-i18n="dash.amp">Courant</span><b><span id="amp">--</span> <small>A</small></b></div>
-          <div><span class="k" data-i18n="dash.avg">Moyenne</span><b><span id="avg">0</span> <small data-u="speed">km/h</small></b></div>
-          <div><span class="k" data-i18n="dash.odo">Total</span><b><span id="odo">--</span> <small data-u="dist">km</small></b></div>
-          <div><span class="k" data-i18n="dash.cap">Vitesse limite</span><b><span id="vmax">--</span> <small data-u="speed">km/h</small></b></div>
-          <div><span class="k">GPS</span><b><span id="gps">--</span> <small data-u="speed">km/h</small></b></div>
           <div><span class="k" data-i18n="dash.peakG">G max</span><b id="pG">0.00</b></div>
           <div><span class="k" data-i18n="dash.minBatt">Batterie min</span><b><span id="pB">--</span> <small>%</small></b></div>
         </div>
@@ -253,13 +264,22 @@
 
 <!-- ===== PLUS ===== -->
 <section id="v-more" class="view" hidden>
+  <nav class="menu" aria-label="Plus">
+    <button type="button" data-goto="prefCard"><b data-i18n="pref.title">Affichage</b><small data-i18n="menu.pref">langue · unités · écran</small></button>
+    <button type="button" data-goto="alertCard"><b data-i18n="pref.alerts">Alertes</b><small data-i18n="menu.alerts">batterie · survitesse</small></button>
+    <button type="button" data-goto="tireCard"><b data-i18n="menu.tires">Pneus</b><small data-i18n="menu.tiresSub">pression · rappels</small></button>
+    <button type="button" data-goto="recCard"><b data-i18n="rec.title">Records</b><small data-i18n="menu.recs">vitesse · 0 → 45</small></button>
+    <button type="button" data-goto="demoCard"><b data-i18n="menu.demo">Simulation</b><small data-i18n="menu.demoSub">démo · saisie manuelle</small></button>
+    <button type="button" data-goto="styleCard"><b data-i18n="sty.title">Style</b><small data-i18n="menu.styleSub">thèmes · couleurs · tuiles</small></button>
+    <button type="button" data-goto="updCard"><b data-i18n="menu.sys">Système</b><small data-i18n="menu.sysSub">version · aide · FAQ</small></button>
+  </nav>
   <div id="installCard" class="card" hidden>
     <h2 data-i18n="inst.title">Installer l'appli</h2>
     <p id="installTxt" class="note" data-i18n="inst.txt">Une icône sur l'écran d'accueil, plein écran, marche sans réseau.</p>
     <button id="installBtn" class="btn primary" type="button" hidden data-i18n="inst.btn">Installer sur ce téléphone</button>
   </div>
 
-  <div class="card">
+  <div class="card" id="prefCard">
     <h2 data-i18n="pref.title">Affichage</h2>
     <div class="field"><label for="langSel" data-i18n="pref.lang">Langue</label><select id="langSel"><option value="fr">Français</option><option value="en">English</option></select></div>
     <div class="field"><label for="unitSel" data-i18n="pref.units">Unités</label><select id="unitSel"><option value="metric" data-i18n="pref.metric">km/h · km · bar</option><option value="imperial" data-i18n="pref.imperial">mph · miles · psi</option></select></div>
@@ -267,7 +287,7 @@
     <p id="wakeNote" class="note" hidden></p>
   </div>
 
-  <div class="card">
+  <div class="card" id="alertCard">
     <h2 data-i18n="pref.alerts">Alertes</h2>
     <div class="field"><label for="battSel" data-i18n="pref.battLow">Alerte batterie faible</label><select id="battSel"><option value="10">10 %</option><option value="15">15 %</option><option value="20">20 %</option></select></div>
     <p class="note" data-i18n="pref.battNote">20 % conseillé : rouler souvent sous 20 % use les cellules plus vite.</p>
@@ -284,13 +304,13 @@
     <p class="note" id="tireLast"></p>
   </div>
 
-  <div class="card">
+  <div class="card" id="recCard">
     <h2 data-i18n="rec.title">Records</h2>
     <p class="note"><span data-i18n="rec.vmax">Vitesse max (tous trajets)</span> : <b id="recVmax2">--</b> · <span data-i18n="rec.chrono">Meilleur 0 → 45</span> : <b id="recChrono2">--</b></p>
     <button id="resetRec" class="btn danger" type="button" data-i18n="rec.reset">Réinitialiser les records</button>
   </div>
 
-  <div class="card">
+  <div class="card" id="demoCard">
     <h2 data-i18n="demo.title">Sans trottinette</h2>
     <p class="note" data-i18n="demo.txt">La démo rejoue un trajet réaliste. La saisie manuelle laisse régler vitesse et batterie à la main (iPhone sans Bluetooth, essais).</p>
     <div class="actions"><button id="sim" class="btn" type="button" data-i18n="btn.demo">Essayer la démo</button><button id="manualBtn" class="btn ghost" type="button" data-i18n="demo.manual">Saisie manuelle</button></div>
@@ -300,14 +320,29 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="styleCard">
+    <h2 data-i18n="sty.title">Style</h2>
+    <p class="note" data-i18n="sty.txt">Choisis un thème tout prêt, puis ajuste à ta sauce. Tout est gardé sur le téléphone.</p>
+    <div class="k" data-i18n="lay.title">Ambiance</div>
+    <div id="layouts" class="layouts"></div>
+    <div class="field"><label for="sideSel" data-i18n="sty.side">Commandes du profil sportif</label><select id="sideSel"><option value="left" data-i18n="sty.left">À gauche (pouce libre)</option><option value="right" data-i18n="sty.right">À droite</option></select></div>
+    <div class="field"><label for="accentIn" data-i18n="sty.accent">Couleur principale</label><input id="accentIn" type="color"></div>
+    <div class="field"><label for="glowChk" data-i18n="sty.glow">Effet néon (halo)</label><input id="glowChk" type="checkbox" class="switch"></div>
+    <div class="field"><label for="animChk" data-i18n="sty.anim">Animation de démarrage</label><input id="animChk" type="checkbox" class="switch"></div>
+    <div class="field"><label for="sizeSel" data-i18n="sty.size">Taille de la jauge</label><select id="sizeSel"><option value="s" data-i18n="sty.s">Petite</option><option value="m" data-i18n="sty.m">Normale</option><option value="l" data-i18n="sty.l">Grande</option></select></div>
+    <div class="k" data-i18n="sty.tiles">Tuiles affichées</div>
+    <div id="tileChk" class="chips"></div>
+    <button id="styleReset" class="btn ghost" type="button" data-i18n="sty.reset">Revenir au style d'origine</button>
+  </div>
+
+  <div class="card" id="updCard">
     <h2 data-i18n="upd.title">Version et mises à jour</h2>
     <p class="note"><span data-i18n="upd.ver">Version</span> <b id="appVer"></b>. <span data-i18n="upd.txt">L'appli se met à jour toute seule quand le téléphone a du réseau.</span></p>
     <p id="iosUpd" class="note" hidden data-i18n="upd.ios">iPhone : pour forcer la mise à jour, ferme l'appli depuis le sélecteur d'apps puis rouvre-la.</p>
     <button id="updBtn" class="btn" type="button" data-i18n="upd.btn">Chercher une mise à jour</button>
   </div>
 
-  <div class="card">
+  <div class="card" id="helpCard">
     <h2 data-i18n="help.again">Aide</h2>
     <div class="actions"><button id="tourBtn" class="btn" type="button" data-i18n="help.tour">Revoir la présentation</button><a class="btn ghost" id="aboutLink" href="a-propos.html" data-i18n="help.faq">À propos et FAQ</a></div>
   </div>

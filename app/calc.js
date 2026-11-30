@@ -22,7 +22,10 @@ export function cmpVer(a, b) {
 /** 'force' (sous le minimum requis), 'notify' (majeure/mineure), 'silent' (correctif) ou null (à jour). */
 export function updateKind(installed, { currentVersion, minRequiredVersion } = {}) {
   if (minRequiredVersion && cmpVer(installed, minRequiredVersion) < 0) return 'force';
-  if (!currentVersion || cmpVer(installed, currentVersion) >= 0) return null;
+  if (!currentVersion) return null;
+  const c = cmpVer(installed, currentVersion);
+  if (c === 0) return null;
+  if (c > 0) return 'silent'; // version publiée plus ancienne (retour arrière) : on suit le site, sans bannière
   const [ma, mi] = installed.split('.'), [mb, mj] = currentVersion.split('.');
   return ma !== mb || mi !== mj ? 'notify' : 'silent';
 }

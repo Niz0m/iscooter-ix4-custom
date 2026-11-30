@@ -16,6 +16,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `version.json` + SemVer update flow (silent patches, notified minors, forced minimum), 5-tap logo hard refresh.
 - SEO: FR/EN meta, hreflang, Open Graph/Twitter image, JSON-LD, sitemap, robots, About/FAQ pages; promotion kit and blog post.
 - PNG and maskable icons, IndexedDB trip history, unit tests for every new calculation.
+- Onboard-screen dashboard: central dial with a thick gradient ring, speed number colored by speed, neon-outlined tiles around it, short splash, “More” tab opening on a grid of large tiles.
+- **7 rider profiles** (More → Style), each built for one kind of rider: Dashboard, Daily commute, Touring & range, Sport riding, Technical, Night (dim amber), Bright sun (black on white). Colour, glow, gauge size and visible tiles adjustable.
+- Sport riding profile: one screen with battery, motor temperature, voltage, power, G-force, 0-45 timer, mode buttons and a big one-tap BOOST button in the thumb zone (≥ 84 px ≈ 22 mm, left by default, switchable).
+- Discreet 25 km/h limiter: long-press the gauge 1 s (instant on screen, ECO + 25 km/h on the scooter, applied on connection if offline, kept after restart), 3 s to remove.
+- Consumption (Wh/km or Wh/mi), headlight, power, current and GPS tiles.
+- Automated UI checks: limiter flow, Boost, button sizes, English labels, every profile in portrait and landscape.
 
 ### Changed
 - New interface: bottom navigation, labelled buttons, help “?” on every complex reading, two-tap destructive actions, light theme, 48 px+ targets.
@@ -23,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Tyre target raised from 2.5 bar / 36 psi to 2.8–3.1 bar / 40–45 psi (standard); low-battery alert default 15 % → 20 %.
 - Demo values made realistic (odometer 842 km instead of 666 km, 13S voltage curve, 0–45 km/h in 11 s).
 - Pages build minifies JS/CSS with esbuild.
+- Update check follows the published version both ways (a phone on a newer test build goes back to the published one, silently, at a safe moment).
 
 ### Novice test
 Walk-through as a first-time user on a 375×812 phone view, French, no scooter:
