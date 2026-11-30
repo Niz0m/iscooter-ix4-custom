@@ -1,0 +1,4 @@
+# Données brutes : journal Bluetooth du téléphone (autres appareils, adresses) — jamais en public.
+captures/
+.claude/
+node_modules/

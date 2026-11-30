@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050b1a">
+<title>iX4 — Tableau de bord</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="splash"><div class="splash-in"><h1>TROTTINETTE</h1><p>TABLEAU DE BORD</p><i></i></div></div>
+
+<header class="top">
+  <span id="link" class="link off"><b class="dot"></b><span id="linkTxt">Déconnectée</span></span>
+  <span id="clock">--:--</span>
+  <span id="gpsTag" class="gps off">GPS <b class="bars"><i></i><i></i><i></i><i></i></b></span>
+</header>
+
+<main>
+<!-- ===== COMPTEUR ===== -->
+<section id="v-dash" class="view on">
+  <div id="alerts"></div>
+
+  <div class="dash">
+    <div class="col left">
+      <div class="card batt">
+        <div class="k">Batterie</div>
+        <div class="big"><span id="batt">--</span><small>%</small></div>
+        <div class="segs" id="battSegs"></div>
+      </div>
+      <div class="card"><div class="k">Trajet <em>calculé</em></div><div class="v"><span id="trip">0.0</span> <small>km</small></div></div>
+      <div class="card"><div class="k">Total <em>trajet trottinette <span id="tripSc">--</span> km</em></div><div class="v"><span id="odo">--</span> <small>km</small></div></div>
+    </div>
+
+    <div class="gauge-wrap" id="gauge">
+      <svg class="gauge" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <linearGradient id="grad" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#39ff88"/><stop offset=".55" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff3b6b"/>
+          </linearGradient>
+          <filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <g id="ticks"></g>
+        <path class="track" d="M 43.4 156.6 A 80 80 0 1 1 156.6 156.6"/>
+        <path id="arc" class="arc" d="M 43.4 156.6 A 80 80 0 1 1 156.6 156.6" pathLength="100" filter="url(#glow)"/>
+        <line id="vmaxMark" class="vmax" x1="100" y1="12" x2="100" y2="26"/>
+      </svg>
+      <div class="gauge-c">
+        <div id="speed" class="speed">0</div>
+        <div class="unit">km/h</div>
+        <div class="sub">MAX <span id="vmax">--</span> · GPS <span id="gps">--</span></div>
+      </div>
+      <div class="flags">
+        <span id="fLight" title="Phare">💡</span><span id="fBrake" title="Frein">⛔</span>
+        <span id="fCruise" title="Régulateur">⟳</span><span id="fLock" title="Verrou">🔒</span>
+        <span id="fKick" title="Démarrage avec élan">🦶</span><span id="fBrid" class="brid" title="">·</span>
+      </div>
+    </div>
+
+    <div class="col right">
+      <div class="card"><div class="k">Mode</div><div id="mode" class="badge">--</div></div>
+      <div class="card"><div class="k">Durée</div><div class="v" id="dur">0:00:00</div></div>
+      <div class="card"><div class="k">Moyenne</div><div class="v"><span id="avg">0</span> <small>km/h</small></div></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="k">🌡 Moteur</div><div class="v"><span id="temp">--</span> <small>°C</small></div></div>
+    <div class="card"><div class="k">⚡ Tension</div><div class="v"><span id="volt">--</span> <small>V</small></div></div>
+    <div class="card"><div class="k">Courant</div><div class="v"><span id="amp">--</span> <small>A</small></div></div>
+    <div class="card"><div class="k">Puissance</div><div class="v"><span id="watt">--</span> <small>W</small></div></div>
+  </div>
+
+  <div class="card gcard">
+    <div class="k">Force G <button id="calib" class="mini">Calibrer</button></div>
+    <div class="gbars">
+      <div><span>Accél.</span><b><i id="gAcc"></i></b><em id="gAccV">0.00</em></div>
+      <div><span>Frein</span><b><i id="gBrk"></i></b><em id="gBrkV">0.00</em></div>
+      <div><span>Latéral</span><b><i id="gLat"></i></b><em id="gLatV">0.00</em></div>
+    </div>
+  </div>
+
+  <div class="card peaks">
+    <div class="k">Pics du trajet</div>
+    <div class="pk"><div><b id="pV">0</b><small>km/h max</small></div><div><b id="pG">0.00</b><small>G max</small></div>
+      <div><b id="pT">--</b><small>°C max</small></div><div><b id="pB">--</b><small>% min</small></div><div><b id="pW">0</b><small>W max</small></div></div>
+  </div>
+
+  <div class="actions">
+    <button id="connect" class="btn primary">Connecter</button>
+    <button id="boostDash" class="btn boost">BOOST</button>
+    <button id="save" class="btn">Terminer et enregistrer</button>
+    <button id="reset" class="btn ghost">Remettre à zéro</button>
+  </div>
+</section>
+
+<!-- ===== RÉGLAGES ===== -->
+<section id="v-set" class="view">
+  <h2>Réglages</h2>
+
+  <div id="gate" class="card warn">
+    <div class="k">Avant la première écriture</div>
+    <ol class="note">
+      <li>Trottinette à l'arrêt, <b>roue arrière levée</b> et calée.</li>
+      <li>App officielle fermée.</li>
+      <li>Chaque réglage est relu sur la trottinette. S'il n'est pas confirmé, tout s'arrête.</li>
+      <li>Tes réglages d'origine sont sauvegardés au premier envoi.</li>
+    </ol>
+    <button id="gateOk" class="btn">J'ai compris, activer les réglages</button>
+  </div>
+
+  <div class="k sec">Modes</div>
+  <div id="profiles" class="profiles"></div>
+
+  <div class="card" id="boostCard">
+    <div class="k">Boost <em>SPORT · 45 km/h · départ arrêté, puis retour auto</em></div>
+    <div class="row">
+      <select id="boostSec"><option value="15">15 s</option><option value="30" selected>30 s</option><option value="60">60 s</option></select>
+      <button id="boostBtn" class="btn boost">BOOST</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="k">Vitesse max en Sport <span><b id="vmaxOut">25</b> km/h</span></div>
+    <p class="note">Ne joue qu'en mode SPORT. Marche (15), Éco (25) et Race (35) ont un plafond fixe.</p>
+    <input id="vmaxIn" type="range" min="1" max="45" value="25">
+    <button id="vmaxApply" class="btn">Appliquer</button>
+  </div>
+
+  <div class="card">
+    <div class="k">Mode de la trottinette</div>
+    <div class="seg4" id="modeBtns"></div>
+  </div>
+
+  <div class="card toggles">
+    <button data-k="cruise" class="tg">Régulateur</button>
+    <button data-k="kickStart" class="tg">Démarrage avec élan</button>
+    <button data-k="light" class="tg">Phare</button>
+    <button data-k="lock" class="tg">Verrou</button>
+  </div>
+
+  <div class="card">
+    <div class="k">Modes perso</div>
+    <div class="row"><input id="customName" placeholder="Nom (ex. Balade)" maxlength="20"><button id="customSave" class="btn">Enregistrer l'actuel</button></div>
+    <ul id="customList" class="clist"></ul>
+  </div>
+
+  <div class="card">
+    <div class="k">Réglages d'origine</div>
+    <p id="originTxt" class="note">Pas encore sauvegardés.</p>
+    <button id="originBtn" class="btn ghost">Restaurer l'origine</button>
+  </div>
+
+  <div class="card">
+    <div class="k">Impossible en Bluetooth</div>
+    <p class="note">L'iX4 n'expose ni courant max, ni force d'accélération, ni frein moteur. Le seul levier sur la nervosité est le <b>mode</b> : mesuré roue levée, Sport accélère le plus fort, Marche et Éco le plus doucement. Le reste demanderait de toucher au contrôleur.</p>
+  </div>
+</section>
+
+<!-- ===== TRAJETS ===== -->
+<section id="v-trips" class="view">
+  <h2>Historique</h2>
+  <div class="actions"><button id="expCsv" class="btn">Export CSV</button><button id="expJson" class="btn ghost">Export JSON</button></div>
+  <ul id="tripList" class="trips"></ul>
+</section>
+
+<!-- ===== INFOS ===== -->
+<section id="v-info" class="view">
+  <h2>Infos</h2>
+  <div class="card"><div class="k">Version <span id="appVer"></span></div>
+    <p class="note">L'appli se met à jour seule à l'ouverture si le téléphone a du réseau. Sans réseau, elle marche avec la dernière version.</p>
+    <button id="updBtn" class="btn">Mettre à jour maintenant</button></div>
+  <div class="card"><div class="k">Simulation</div>
+    <p class="note">Rejoue de fausses trames pour tester sans trottinette.</p>
+    <button id="sim" class="btn">Démarrer la simulation</button></div>
+  <div class="card"><div class="k">Codes d'erreur</div>
+    <p class="note">Aucun code de défaut n'a encore été identifié dans les trames de l'iX4. Il faudra provoquer un défaut connu pour le trouver.</p></div>
+  <div class="card"><div class="k">Dernières trames</div><pre id="raw"></pre>
+    <button id="recBtn" class="btn">Enregistrer les trames</button></div>
+  <p class="note">Seules 6 commandes vues dans l'app officielle peuvent être envoyées (liste blanche). Rien d'autre, jamais.</p>
+</section>
+</main>
+
+<nav class="tabs">
+  <button data-v="v-dash" class="on">⏱<span>Compteur</span></button>
+  <button data-v="v-set">🎛<span>Réglages</span></button>
+  <button data-v="v-trips">📊<span>Trajets</span></button>
+  <button data-v="v-info">⚙<span>Infos</span></button>
+</nav>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

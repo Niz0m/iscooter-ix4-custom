@@ -1,0 +1,9 @@
+{
+  "name": "ix4-dash",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/protocol.test.mjs tests/control.test.mjs",
+    "start": "python -m http.server 8080 -d app"
+  }
+}

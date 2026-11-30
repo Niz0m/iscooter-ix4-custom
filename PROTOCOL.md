@@ -1,0 +1,140 @@
+﻿# Protocole BLE iScooter iX4
+
+> L'iX4 n'utilise **ni** le protocole KCQ **ni** celui du i10 Max. C'est un 3e protocole.
+> ✅ = vu sur ta trottinette (sonde PC + journal HCI de l'app officielle, 2026-11-30).
+> ❓ = hypothèse. Sources : `captures/sonde_1.txt`, `captures/sonde_2.txt`, `captures/hci_att.txt`.
+
+## 1. Identification ✅
+
+| Élément | Valeur |
+|---|---|
+| Nom BLE | `ix4` |
+| Adresse | `XX:XX:XX:XX:XX:XX (la tienne)` |
+| Pub fabricant | id `0x3D6E` + 4 octets d'adresse + ASCII `:scoot-1` |
+| Appairage / chiffrement / mot de passe | **aucun** (ni pour lire, ni pour écrire : l'app n'envoie aucun code) |
+| Package app « iScooter Club » | inconnu (pas nécessaire : le journal HCI suffit) |
+
+## 2. Carte GATT ✅
+
+| Service | Car. | Handle | Propriétés | Rôle |
+|---|---|---|---|---|
+| `ff60` | `ff61` | 0x0015 (CCCD 0x0016) | notify | trames trottinette → téléphone |
+| `ff60` | `ff62` | 0x0018 | write, write-no-resp | **commandes** (l'app utilise write-no-resp) |
+| `ff60` | `ff63` | 0x001a | write-no-resp | jamais utilisée par l'app |
+| `ff20` | `ff21`, `ff22` | | read (vides) | jamais utilisées |
+
+Séquence de l'app : MTU 255 → découverte → abonnement `ff61` → commandes.
+
+## 3. Format de trame ✅
+
+```
+1A A1 | CMD | TYPE | LEN | DONNÉES (LEN octets) | CRC lo | CRC hi | 1F F1
+```
+
+| TYPE | Sens | Signification |
+|---|---|---|
+| `01` | → | lecture (LEN = 0) |
+| `02` | → | écriture |
+| `03` | ← | rapport périodique (télémétrie) |
+| `04` | ← | réponse à une lecture |
+| `05` | ← | accusé d'écriture (souvent LEN = 0) |
+
+**CRC-16/Modbus** (poly 0xA001, init 0xFFFF), petit-boutiste.
+- Téléphone → trottinette : CRC sur `CMD … fin des DONNÉES`. Vérifié sur toutes les commandes.
+- Trottinette → téléphone : CRC sur tout **sauf les 2 derniers octets avant le CRC** (bug du firmware, constant).
+  Le décodeur doit accepter cette règle, pas la « corriger ».
+
+Exemple : `1A A1 36 02 01 2D 6F E1 1F F1` = écrire vitesse max 45 km/h.
+
+## 4. Commandes ✅ (relevées dans l'app officielle, heures = tes notes)
+
+| CMD | Données | Effet | Preuve |
+|---|---|---|---|
+| `10` | lecture | **battement de cœur**, envoyé chaque seconde par l'app ; réponse `10 05 00` | toute la session |
+| `41` | `00` | envoyé à la connexion ; rôle ❓ | 18:49:29 |
+| `30` | `01` | envoyé à la connexion ; réponse `30 05 01 01` ; rôle ❓ (« app connectée » ?) | 18:49:29 |
+| `61` | lecture | réponse 10 octets `45 55 xx xx xx xx xx xx xx xx` : n° de série / version ❓ | 18:49:29 |
+| `62` | lecture | réponse `0f 2d` (15, 45) ❓ — peut-être bornes de vitesse | 18:49:29 |
+| `63` | lecture | réponse vide | 18:49:38 |
+| `36` | `vmax` (1 o, km/h) | **vitesse max** : `2D` = 45, `0F` = 15 → relu en télémétrie | 18:49:48, 18:50:22 |
+| `38` | `05 03` / `00 03` | **régulateur** ON / OFF (`05` = délai en s ❓, `03` ❓) | 18:50:46, 18:51:10 |
+| `39` | `01 00` / `00 00` | **démarrage avec élan** ON / OFF (`00` = démarrage à zéro) | 18:51:32, 18:51:50 |
+| `35` | `mode 00` | **mode** : `00` marche, `01` éco, `02` équilibré, `03` sport | 18:51:56 → 18:52:42 |
+| `33` | `00 FA 00 00 00 00` / six `00` | **phare** ON / OFF (`FA` = 250 : luminosité ❓) | 18:52:52, 18:53:16 |
+| `32` | `02` / `00` | **verrou temporaire** / déverrouillage | 18:53:26, 18:53:44 |
+
+**Une seule vitesse max** (CMD 36), et elle **ne joue qu'en mode Sport** ✅.
+Plafonds mesurés roue levée (`captures/trames_plafonds_modes.txt`) :
+
+| Mode | vmax = 45 | vmax = 20 | vmax = 15 |
+|---|---|---|---|
+| 0 Marche | 15 | — | — |
+| 1 Éco | 25 | **25** | — |
+| 2 Race (« équilibré » dans l'app) | 35 | **35** | — |
+| 3 Sport | 45 | — | 15 (HCI 19:02) |
+
+Accélération roue levée (≈ 0 → 20 km/h) : Sport 1,4 s, Race 1,4 s, Éco/Marche ≈ 2 s.
+Courant de pointe roue levée : Sport 2,3 A, Éco 1,0 A → le mode règle aussi la nervosité.
+
+### Liste noire (jamais envoyées par l'app)
+- `32` avec une autre valeur que `00`/`02` (ex. `01` = verrou permanent ❓).
+- Tout CMD absent du tableau ci-dessus (pas de fuzzing).
+- `ff63` (possible canal de mise à jour firmware).
+
+## 5. Télémétrie ✅
+
+Deux rapports périodiques, ~3 Hz chacun, envoyés **sans rien demander**.
+
+### CMD `20` (état), DONNÉES = octets 5…22
+
+| Octet | Champ | Preuve |
+|---|---|---|
+| 5 | **phare** : `0x18` allumé par l'app, `0x19` par le bouton, `00` éteint | sonde_2 + HCI |
+| 6 | bit 3 (`0x08`) **frein** ; bit 5 (`0x20`) **verrouillé** | sonde_2, HCI 18:53:27 |
+| 8 | **batterie %** | |
+| 9 + 13 | **vitesse** ×0,1 km/h : octet bas en **9**, octet haut en **13** (0x1C2 = 45,0 km/h = écran trottinette) | capture `trames-ix4-…18-31-14`, tests |
+| 10 | varie avec la gâchette (1b → c0 → 2e → 00), **pas la vitesse** ❓ (cause du « 3155 km/h ») | idem |
+| 12 | **vitesse max réglée** (km/h) : 25 → 45 → 15 suit CMD 36 | HCI |
+| 15 | bits 0-1 **mode** (0 marche…3 sport) ; bit 4 (`0x10`) verrou | HCI, tests |
+| 16 | bit 6 (`0x40`) **régulateur** ; bit 7 (`0x80`) **démarrage avec élan** | HCI, tests |
+| 17-19 | `20 20 20` constant ❓ | |
+| 20 | `02` constant ❓ | |
+
+### CMD `21` (moteur / batterie)
+
+| Octet | Champ | Preuve |
+|---|---|---|
+| 5-6 | **puissance** LE ×0,1 W (cf = 20,7 W ; 9b = 15,5 W ; 67 = 10,3 W) = tension × courant ✓ | sonde_2, calcul |
+| 7-8 | **tension** LE /100 (5190 = 51,9 V) | app : 51,9 V ✅ |
+| 9-10 | **courant** LE ×0,01 A (28 = 0,40 A ; 1e = 0,30 A ; 14 = 0,20 A) | app : 0,3 A à 14 km/h roue levée ✅ |
+| 13-14 | **odomètre total** LE en **km entiers** (`9a 02` = 666) | app : 666,00 km ✅ |
+| 19 | **température moteur** °C (`19` = 25) | app : 25 °C ✅ |
+| 20 | `0f` = 15 constant ❓ (temp. contrôleur ?) | |
+| 11-12 | **trajet** LE ×0,1 km (3 → 5 pendant ~120 m roue levée) | capture haute vitesse ✅ (unité à reconfirmer en roulant) |
+
+Infos app (écran Détails) : contrôleur `XF13.EU.1.00`, tableau de bord `XF03.EU.1.00`,
+version communication `1.00`. La réponse à CMD 61 contient `45 55` = « EU » (identifiant ❓).
+Vitesse : l'app affiche 15 km/h quand la trame dit `0x96` = 150 → ×0,1 km/h ✅.
+Avec vmax = 15, la roue levée plafonne à 15 km/h → **CMD 36 est bien appliquée** ✅.
+
+## 6. Réglable / lisible / impossible
+
+| Paramètre | BLE écriture | BLE lecture | Remarque |
+|---|---|---|---|
+| Vitesse max (1-45 km/h) | ✅ CMD 36 | ✅ | une seule valeur |
+| Mode (4) | ✅ CMD 35 | ✅ | |
+| Régulateur | ✅ CMD 38 | ✅ | |
+| Démarrage à zéro / avec élan | ✅ CMD 39 | ✅ | |
+| Phare | ✅ CMD 33 | ✅ | |
+| Verrou | ✅ CMD 32 | ✅ | |
+| Vitesse, batterie %, tension, frein | — | ✅ | tension réelle |
+| Courant / puissance | — | ✅ | 0,01 A / 0,1 W |
+| Température moteur | — | ✅ | °C |
+| Odomètre total | — | ✅ | km entiers |
+| Trajet / temps de trajet | — | ❓ | trajet à trouver en roulant ; temps : calculé par l'app |
+| Courant max, rampe d'accélération, freinage régén. | ❌ rien vu dans l'app | | demanderait l'APK ou le contrôleur |
+
+## Annexe — protocoles écartés
+
+- **KCQ** (`fff0`/`fff6`/`fff7`, `AA CC … EE`) : absent sur l'iX4.
+- **i10 Max** (`6d581e70-…`, auth `+PM?`/`CODE=`) : absent sur l'iX4.

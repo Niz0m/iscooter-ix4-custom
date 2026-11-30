@@ -1,0 +1,124 @@
+// Réglages de la trottinette : profils, Boost, bridage. Sans DOM (testé dans Node).
+// Chaque écriture est VÉRIFIÉE en relisant la télémétrie ; sinon erreur et arrêt de la séquence.
+import { CMD, CONFIRM, VMAX_MAX, capOf } from './protocol.js';
+
+export const BRIDAGE_KMH = 25;
+export const LABEL = { vmax: 'Vitesse max', mode: 'Mode', cruise: 'Régulateur', kickStart: 'Démarrage', light: 'Phare', lock: 'Verrou' };
+
+// Ce que l'iX4 permet VRAIMENT : mode (plafond fixe 15/25/35, ou Sport = vitesse max 1-45), régulateur, démarrage avec élan.
+// Pas de courant max ni de rampe en BLE : le mode règle aussi la nervosité (Sport le plus vif, Marche/Éco les plus doux).
+// `vmax` ne joue qu'en Sport ; on le règle quand même dans Pluie pour qu'un appui sur le bouton Sport reste prudent.
+export const PROFILES = {
+  pluie: { name: 'Pluie', mode: 0, vmax: 15, cruise: false, kickStart: true,
+    why: 'Mode MARCHE : 15 km/h fixés par la trottinette et l\'accélération la plus douce. Démarrage avec élan (pas de patinage), pas de régulateur.' },
+  eco: { name: 'Éco', mode: 1, cruise: true, kickStart: false,
+    why: 'Mode ÉCO : 25 km/h fixes, accélération douce, régulateur pour une vitesse stable = meilleure autonomie.' },
+  sport: { name: 'Sport', mode: 3, vmax: 40, cruise: true, kickStart: false,
+    why: 'Mode SPORT (accélération la plus vive) bridé à 40 km/h, au-dessus du mode Race (35).' },
+  extreme: { name: 'Extrême', mode: 3, vmax: VMAX_MAX, cruise: false, kickStart: false, risky: true,
+    why: `Tout ce que l'iX4 accepte : SPORT + ${VMAX_MAX} km/h. Régulateur coupé pour garder la main. Coupé auto si alerte.` },
+};
+const KEYS = ['mode', 'vmax', 'cruise', 'kickStart']; // ordre d'envoi : le mode d'abord (peut toucher la vitesse)
+
+export function makeControl({ state, write, storage, delay = (ms) => new Promise((r) => setTimeout(r, ms)), timeout = 3000 }) {
+  let queue = Promise.resolve();
+  const send = (frame) => (queue = queue.catch(() => {}).then(() => write(frame)));
+  const get = (k, d) => { try { return JSON.parse(storage.getItem('ix4.' + k)) ?? d; } catch { return d; } };
+  const put = (k, v) => storage.setItem('ix4.' + k, JSON.stringify(v));
+  const moving = () => (state.speed ?? 0) > 1;
+  const boost = { end: 0, saved: null };
+  let busy = false;
+
+  async function waitFor(fn) {
+    for (const t0 = Date.now(); Date.now() - t0 < timeout; await delay(100)) if (fn()) return true;
+    return fn();
+  }
+  async function set(key, value) {
+    if (CONFIRM[key](state, value)) return;
+    await send(CMD[key](value)); // CMD lève une erreur si la valeur est hors liste blanche
+    if (!(await waitFor(() => CONFIRM[key](state, value)))) throw new Error(`${LABEL[key]} : non confirmé par la trottinette`);
+  }
+  const bridage = () => get('bridage', false);
+  // Bridé : Race (35 fixe) interdit → Éco ; vitesse max ≤ 25 pour que le bouton Sport reste à 25.
+  const clamp = (p) => (!bridage() ? p
+    : { ...p, mode: p.mode === 2 ? 1 : p.mode, vmax: Math.min(p.vmax ?? state.vmax ?? BRIDAGE_KMH, BRIDAGE_KMH) });
+  const capNow = () => capOf(state.mode, state.vmax);
+  const capFor = (p) => capOf(p.mode ?? state.mode, p.vmax ?? state.vmax);
+  const bridageBroken = () => state.vmax > BRIDAGE_KMH || state.mode === 2;
+  async function run(fn) {
+    if (busy) throw new Error('Un réglage est déjà en cours');
+    busy = true;
+    try { return await fn(); } finally { busy = false; }
+  }
+  async function applyRaw(p) { for (const k of KEYS) if (p[k] != null) await set(k, p[k]); }
+
+  return {
+    send, set, moving, bridage, boost,
+    snapshot: () => ({ mode: state.mode, vmax: state.vmax, cruise: state.cruise, kickStart: state.kickStart }),
+    /** Sauvegarde les réglages d'origine (une seule fois). */
+    saveOrigin() { if (!get('origin', null) && state.vmax != null) put('origin', this.snapshot()); return get('origin', null); },
+    origin: () => get('origin', null),
+
+    /** Applique un profil. `danger` = alerte en cours (température, batterie…). */
+    apply(p, { danger = false } = {}) {
+      return run(async () => {
+        if (p.risky && danger) throw new Error('Alerte en cours : Extrême bloqué');
+        p = clamp(p);
+        if (moving()) {
+          if (capFor(p) > capNow()) throw new Error('En roulant, on ne peut que réduire la vitesse (sauf Boost)');
+          p = { mode: p.mode, vmax: p.vmax }; // démarrage/régulateur : seulement à l'arrêt
+        }
+        await applyRaw(p);
+        put('active', p.key ?? null);
+      });
+    },
+
+    /** Un seul réglage manuel (à l'arrêt, sauf phare et baisse de vitesse). */
+    setOne(key, value) {
+      return run(async () => {
+        if (key === 'vmax' && bridage() && value > BRIDAGE_KMH) throw new Error(`Bridé : ${BRIDAGE_KMH} km/h max`);
+        if (key === 'mode' && bridage() && value === 2) throw new Error(`Bridé : Race (35 km/h) interdit`);
+        const lowering = (key === 'vmax' || key === 'mode') && capFor({ [key]: value }) <= capNow();
+        if (moving() && key !== 'light' && !lowering) throw new Error('Arrête-toi pour changer ce réglage');
+        await set(key, value);
+        put('active', null);
+      });
+    },
+
+    startBoost(sec, { danger = false } = {}) {
+      return run(async () => {
+        if (bridage()) throw new Error('Bridage actif : Boost interdit');
+        if (danger) throw new Error('Alerte en cours : Boost interdit');
+        if (boost.end) return;
+        boost.saved = { mode: state.mode, vmax: state.vmax, kickStart: state.kickStart };
+        // Plein potentiel BLE : SPORT + 45 km/h + démarrage à zéro (l'élan n'agit qu'au départ, sans risque en roulant).
+        await applyRaw({ mode: 3, vmax: VMAX_MAX, kickStart: false });
+        boost.end = Date.now() + sec * 1000;
+      });
+    },
+    async stopBoost() {
+      if (!boost.end) return;
+      boost.end = 0;
+      await run(() => applyRaw(clamp(boost.saved)));
+    },
+
+    /** Mode police : ÉCO (25 fixe) + vitesse max ≤ 25 (le bouton Sport reste à 25). Vérifié par relecture.
+     *  Seule fuite possible : le bouton de mode de la trottinette vers Race (35) → `tick` remet ÉCO. */
+    async setBridage(on) {
+      put('bridage', on);
+      if (!on) return;
+      boost.end = 0;
+      await run(() => applyRaw({ mode: 1, vmax: Math.min(state.vmax ?? BRIDAGE_KMH, BRIDAGE_KMH) }));
+      put('active', null);
+    },
+
+    /** À appeler régulièrement : fin du Boost, coupure si alerte, bridage maintenu. */
+    async tick({ danger = false } = {}) {
+      if (busy) return null;
+      if (boost.end && (Date.now() > boost.end || danger)) { await this.stopBoost(); return danger ? 'Boost coupé (alerte)' : 'Fin du Boost'; }
+      if (danger && get('active', null) === 'extreme') { await this.apply({ ...PROFILES.sport, key: 'sport' }); return 'Extrême coupé (alerte) → Sport'; }
+      if (bridage() && bridageBroken() && !boost.end) { await this.setBridage(true); return 'Bridage ré-appliqué'; }
+      return null;
+    },
+  };
+}

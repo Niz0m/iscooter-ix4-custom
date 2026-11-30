@@ -1,0 +1,14 @@
+{
+  "name": "iX4 — Tableau de bord",
+  "short_name": "iX4",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#040915",
+  "theme_color": "#040915",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

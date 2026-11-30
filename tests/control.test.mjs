@@ -1,0 +1,98 @@
+// Fausse trottinette : applique les trames reçues à son état, comme la vraie (vu dans le journal HCI).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseFrame } from '../app/protocol.js';
+import { makeControl, PROFILES } from '../app/control.js';
+
+function fake({ ignore = [] } = {}) {
+  const state = { speed: 0, mode: 0, vmax: 25, cruise: false, kickStart: false, light: false, locked: false };
+  const sent = [];
+  const write = async (u8) => {
+    const f = parseFrame(u8); sent.push(f.cmd);
+    if (ignore.includes(f.cmd)) return;
+    const d = f.data;
+    ({ 0x36: () => (state.vmax = d[0]), 0x35: () => (state.mode = d[0]), 0x38: () => (state.cruise = d[0] !== 0),
+      0x39: () => (state.kickStart = d[0] === 1), 0x33: () => (state.light = d[1] !== 0), 0x32: () => (state.locked = d[0] === 2) })[f.cmd]?.();
+  };
+  const mem = {};
+  const storage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => (mem[k] = v) };
+  const c = makeControl({ state, write, storage, delay: () => new Promise((r) => setTimeout(r, 1)), timeout: 50 });
+  return { state, sent, c, mem };
+}
+
+test('profil Sport appliqué et vérifié', async () => {
+  const { state, c } = fake();
+  await c.apply({ ...PROFILES.sport, key: 'sport' });
+  assert.deepEqual([state.mode, state.vmax, state.cruise, state.kickStart], [3, 40, true, false]);
+});
+
+test('commande ignorée par la trottinette → erreur, pas de faux succès', async () => {
+  const { c } = fake({ ignore: [0x36] });
+  await assert.rejects(c.apply(PROFILES.sport), /Vitesse max : non confirmé/);
+});
+
+test('bridage : 25 max, Boost interdit, profil bridé, persiste', async () => {
+  const { state, c, mem } = fake();
+  state.vmax = 40;
+  await c.setBridage(true);
+  assert.equal(state.vmax, 25); assert.equal(state.mode, 1);
+  await c.apply(PROFILES.extreme);
+  assert.deepEqual([state.mode, state.vmax], [3, 25]); // Sport bridé à 25
+  await c.apply({ mode: 2 });
+  assert.equal(state.mode, 1); // Race (35 fixe) remplacé par Éco
+  await assert.rejects(c.setOne('mode', 2), /Race/);
+  state.mode = 2; // quelqu'un appuie sur le bouton de mode de la trottinette
+  assert.match(await c.tick(), /Bridage ré-appliqué/);
+  assert.equal(state.mode, 1);
+  await assert.rejects(c.startBoost(30), /Bridage/);
+  await assert.rejects(c.setOne('vmax', 30), /Bridé/);
+  state.vmax = 45; // quelqu'un remonte la vitesse avec l'app officielle
+  assert.match(await c.tick(), /Bridage ré-appliqué/);
+  assert.equal(state.vmax, 25);
+  assert.equal(mem['ix4.bridage'], 'true');
+});
+
+test('Boost : plafond puis retour auto ; coupé par une alerte ; interdit si alerte', async () => {
+  const { state, c } = fake();
+  await c.apply(PROFILES.pluie); // élan activé
+  await c.startBoost(0.05);
+  assert.deepEqual([state.mode, state.vmax, state.kickStart], [3, 45, false]);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.match(await c.tick(), /Fin du Boost/);
+  assert.deepEqual([state.mode, state.vmax, state.kickStart], [0, 15, true]);
+  await c.apply(PROFILES.eco);
+  await c.startBoost(60);
+  assert.match(await c.tick({ danger: true }), /coupé/);
+  assert.deepEqual([state.mode, state.vmax], [1, 15]);
+  await assert.rejects(c.startBoost(30, { danger: true }), /Alerte/);
+});
+
+test('Extrême bloqué si alerte, et coupé vers Sport si alerte en route', async () => {
+  const { state, c } = fake();
+  await assert.rejects(c.apply(PROFILES.extreme, { danger: true }), /Alerte/);
+  await c.apply({ ...PROFILES.extreme, key: 'extreme' });
+  assert.equal(state.vmax, 45);
+  assert.match(await c.tick({ danger: true }), /Sport/);
+  assert.equal(state.vmax, 40);
+});
+
+test('en roulant : pas de hausse de vitesse, pas de verrou', async () => {
+  const { state, c, sent } = fake();
+  state.speed = 20;
+  await assert.rejects(c.setOne('lock', true), /Arrête-toi/);
+  await assert.rejects(c.apply(PROFILES.extreme), /réduire/);
+  state.mode = 3; state.vmax = 30;
+  await assert.rejects(c.setOne('mode', 2), /Arrête-toi/); // Race = 35 > 30
+  await c.setOne('vmax', 20); // réduire : permis
+  await c.setOne('mode', 0); // Marche = 15 : permis
+  assert.deepEqual([state.mode, state.vmax], [0, 20]);
+  assert.ok(!sent.includes(0x32));
+});
+
+test('sauvegarde des réglages d\'origine une seule fois', async () => {
+  const { state, c } = fake();
+  const o = c.saveOrigin();
+  state.vmax = 40;
+  assert.deepEqual(c.saveOrigin(), o);
+  assert.equal(o.vmax, 25);
+});
