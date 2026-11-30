@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://niz0m.github.io/iscooter-ix4-custom/</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://niz0m.github.io/iscooter-ix4-custom/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://niz0m.github.io/iscooter-ix4-custom/?lang=en"/>
+  </url>
+  <url>
+    <loc>https://niz0m.github.io/iscooter-ix4-custom/?lang=en</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://niz0m.github.io/iscooter-ix4-custom/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://niz0m.github.io/iscooter-ix4-custom/?lang=en"/>
+  </url>
+  <url>
+    <loc>https://niz0m.github.io/iscooter-ix4-custom/a-propos.html</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://niz0m.github.io/iscooter-ix4-custom/a-propos.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://niz0m.github.io/iscooter-ix4-custom/about.html"/>
+  </url>
+  <url>
+    <loc>https://niz0m.github.io/iscooter-ix4-custom/about.html</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://niz0m.github.io/iscooter-ix4-custom/a-propos.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://niz0m.github.io/iscooter-ix4-custom/about.html"/>
+  </url>
+</urlset>
