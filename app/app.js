@@ -401,7 +401,12 @@ const tickClock = () => { $('clock').textContent = new Date().toLocaleTimeString
 tickClock(); setInterval(tickClock, 10000);
 setTimeout(() => $('splash').classList.add('gone'), 1300);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-const APP_VERSION = '2026-11-30.7'; // à changer à chaque publication
+// Bouton « Installer » : Chrome propose l'installation, on l'affiche en gros au lieu du menu ⋮.
+let installEvt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
+addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('Appli installée : ouvre-la depuis l\'écran d\'accueil'); });
+$('installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').hidden = true; };
+const APP_VERSION = '2026-11-30.8'; // à changer à chaque publication
 $('appVer').textContent = APP_VERSION;
 $('updBtn').onclick = async () => {
   if (!navigator.onLine) return toast('Pas de réseau : mise à jour impossible pour l\'instant');

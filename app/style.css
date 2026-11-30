@@ -113,6 +113,8 @@ h2 { font-weight: 400; letter-spacing: .2em; text-transform: uppercase; font-siz
 .pk b { display: block; font-size: 1.15rem; color: var(--yellow); text-shadow: 0 0 8px rgba(255, 210, 63, .5); }
 .pk small { font-size: .62rem; color: var(--dim); }
 
+.install { width: 100%; margin-bottom: 10px; font-size: 1.05rem; }
+
 /* ---------- alerts ---------- */
 .alert { border: 1px solid var(--red); background: rgba(255, 59, 107, .12); color: #ffd0dc; border-radius: var(--r);
   padding: 10px 12px; margin-bottom: 8px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 59, 107, .35);

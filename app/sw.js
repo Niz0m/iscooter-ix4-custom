@@ -1,5 +1,5 @@
-// Cache hors-ligne : sur la route privée il n'y a peut-être pas de réseau.
-const V = 'ix4-v6';
+﻿// Cache hors-ligne : sur la route privée il n'y a peut-être pas de réseau.
+const V = 'neonscoot-v1';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'protocol.js', 'control.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
