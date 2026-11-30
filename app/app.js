@@ -1,130 +1,251 @@
-﻿// Tableau de bord + réglages iX4. Écritures : uniquement via control.js (liste blanche + relecture).
+// iX4 Custom — tableau de bord + réglages. Écritures BLE : uniquement via control.js (liste blanche + relecture).
 import { SERVICE, NOTIFY, WRITE, MODES, MODE_CAP, capOf, CMD, parseFrame, decodeReport, buildFrame, hex } from './protocol.js';
 import { makeControl, PROFILES, BRIDAGE_KMH } from './control.js';
+import { UNITS, toSpeed, toDist, toPress, fromPress, updateKind, estimateRange, makeConsumption, seasonalTemp, season,
+  TIRE_PROFILES, REMIND_DAYS, tireDue, makeChrono } from './calc.js';
+import { makeFrame, project, averageStill, level } from './gmeter.js';
+import { t, lang, pickLang, setLang, applyI18n } from './i18n.js';
+import { allTrips, addTrip, clearTrips } from './store.js';
 
+const APP_VERSION = '1.1.0'; // = package.json = version.json = sw.js (vérifié par les tests)
 const $ = (id) => document.getElementById(id);
-const GAUGE_MAX = 50; // km/h en bout de jauge
-// shortcut: seuils prudents choisis à la main, à ajuster après de vraies sorties.
-const ALERT = { tempWarn: 80, tempHot: 100, battLow: 15, voltLow: 42 };
+const ls = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem('ix4.' + k)) ?? d; } catch { return d; } },
+  put: (k, v) => localStorage.setItem('ix4.' + k, JSON.stringify(v)),
+};
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ALERT = { tempWarn: 80, tempHot: 100, voltLow: 42 }; // 42 V = 3,23 V/cellule en 13S : fin de décharge sous charge
 
-const S = {}; // dernier état reçu (fusion des trames 0x20 et 0x21)
-let trip = loadTrip();
-let device = null, wantLink = false, simTimer = null, wakeLock = null;
+const prefs = { units: 'metric', battLow: 20, over: 0, wake: true, tireProf: 'std', tireDays: 14, weather: false, ...ls.get('prefs', {}) };
+const savePrefs = () => ls.put('prefs', prefs);
+const U = () => prefs.units;
+
+/* ---------------- état ---------------- */
+const S = {}; // dernière télémétrie (trames 0x20 + 0x21)
+let trip = ls.get('trip', null) || newTrip();
+let realTrip = null; // trajet réel mis de côté pendant la démo
+const records = { vmax: 0, chrono: {}, ...ls.get('records', {}) };
+let chronoLast = ls.get('chronoLast', null);
+const chrono = makeChrono();
+const cons = makeConsumption(ls.get('cons', {}));
+let device = null, wantLink = false, simTimer = null, manualOn = false;
+const ble = () => !!device?.gatt.connected;
+const linked = () => ble() || !!simTimer || manualOn;
+const real = () => ble(); // records et historique : seulement avec la vraie trottinette
+
+/* ---------------- formats ---------------- */
+const nf = (v, d = 0) => (v == null || Number.isNaN(v) ? '--' : v.toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d }));
+const spd = (kmh) => toSpeed(kmh, U());
+const dst = (km) => toDist(km, U());
+const hm = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
+const pressTxt = (p) => (U() === 'imperial'
+  ? `${nf(toPress(p.min, 'imperial'))}–${nf(toPress(p.max, 'imperial'))} psi (${nf(p.min, 1)}–${nf(p.max, 1)} bar)`
+  : `${nf(p.min, 1)}–${nf(p.max, 1)} bar (${nf(toPress(p.min, 'imperial'))}–${nf(toPress(p.max, 'imperial'))} psi)`);
+const cache = new Map();
+function set(id, v) { if (cache.get(id) !== v) { cache.set(id, v); $(id).textContent = v; } } // écrit seulement si ça change
 
 /* ---------------- jauge ---------------- */
-const ang = (v) => (225 - (270 * Math.min(v, GAUGE_MAX)) / GAUGE_MAX) * Math.PI / 180;
+let gaugeMax = 50;
+const ang = (v) => (225 - (270 * Math.min(Math.max(v, 0), gaugeMax)) / gaugeMax) * Math.PI / 180;
 const pt = (v, r) => [100 + r * Math.cos(ang(v)), 100 - r * Math.sin(ang(v))];
-(function drawTicks() {
+function drawGauge() {
+  gaugeMax = U() === 'imperial' ? 30 : 50;
   let h = '';
-  for (let v = 0; v <= GAUGE_MAX; v += 2.5) {
-    const maj = v % 10 === 0;
-    const [x1, y1] = pt(v, maj ? 62 : 66), [x2, y2] = pt(v, 70);
+  for (let v = 0; v <= gaugeMax; v += 2.5) {
+    const maj = v % 10 === 0, [x1, y1] = pt(v, maj ? 62 : 66), [x2, y2] = pt(v, 70);
     h += `<line class="${maj ? 'maj' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
     if (maj) { const [tx, ty] = pt(v, 53); h += `<text x="${tx}" y="${ty}">${v}</text>`; }
   }
   $('ticks').innerHTML = h;
-  $('battSegs').innerHTML = '<i></i>'.repeat(10);
-})();
+  for (const el of document.querySelectorAll('[data-u]')) el.textContent = UNITS[U()][el.dataset.u];
+  cache.clear();
+}
+$('battSegs').innerHTML = '<i></i>'.repeat(10);
 
-/* ---------------- rendu ---------------- */
-const fmt = (v, d = 0) => (v == null || Number.isNaN(v) ? '--' : v.toFixed(d));
-const hms = (s) => { s = Math.floor(s); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+/* ---------------- animation de démarrage : 0 → 45 km/h en 1,2 s puis retour avec rebond (0,8 s) ---------------- */
+let sweep = reduceMotion ? null : { t0: performance.now() };
+const easeOut = (p) => 1 - (1 - p) ** 3;
+function bounceOut(p) { // retombée avec un petit rebond
+  const n = 7.5625, d = 2.75;
+  if (p < 1 / d) return n * p * p;
+  if (p < 2 / d) return n * (p -= 1.5 / d) * p + 0.75;
+  if (p < 2.5 / d) return n * (p -= 2.25 / d) * p + 0.9375;
+  return n * (p -= 2.625 / d) * p + 0.984375;
+}
+function sweepValue(now) {
+  const e = (now - sweep.t0) / 1000, top = spd(45);
+  if (e < 1.2) return top * easeOut(e / 1.2);
+  if (e < 2.0) return top * (1 - bounceOut((e - 1.2) / 0.8));
+  sweep = null; return null;
+}
+
+/* ---------------- rendu (requestAnimationFrame : s'arrête tout seul en arrière-plan) ---------------- */
+let shown = 0, lastFrameT = performance.now(), lastSlow = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastFrameT) / 1000); lastFrameT = now;
+  const target = sweep ? sweepValue(now) : null;
+  const want = target ?? spd(S.speed ?? 0);
+  shown = target != null ? target : shown + (want - shown) * Math.min(1, dt * 12); // interpolation douce entre trames
+  $('arc').style.strokeDasharray = `${(Math.min(shown, gaugeMax) / gaugeMax) * 100} 101`;
+  $('arc').style.opacity = shown < 0.3 ? 0 : 1;
+  set('speed', String(Math.round(shown)));
+  renderG();
+  if (now - lastSlow > 200) { lastSlow = now; render(); }
+  requestAnimationFrame(frame);
+}
 
 function render() {
   const sp = S.speed ?? 0;
-  $('speed').textContent = Math.round(sp);
-  $('arc').style.strokeDasharray = `${(Math.min(sp, GAUGE_MAX) / GAUGE_MAX) * 100} 101`;
-  $('arc').style.opacity = sp < 0.5 ? 0 : 1; // sinon les bouts arrondis dessinent des points à 0 km/h
-  const cap = S.mode != null && S.vmax != null ? capOf(S.mode, S.vmax) : null; // vrai plafond (fixe sauf en Sport)
+  $('speed').setAttribute('aria-label', `${Math.round(spd(sp))} ${UNITS[U()].speed}`);
+  const cap = S.mode != null && S.vmax != null ? capOf(S.mode, S.vmax) : null;
+  $('vmaxMark').style.opacity = cap == null ? 0 : 1;
   if (cap != null) {
-    const [x1, y1] = pt(cap, 74), [x2, y2] = pt(cap, 88);
-    const mk = $('vmaxMark');
+    const [x1, y1] = pt(spd(cap), 74), [x2, y2] = pt(spd(cap), 88), mk = $('vmaxMark');
     mk.setAttribute('x1', x1); mk.setAttribute('y1', y1); mk.setAttribute('x2', x2); mk.setAttribute('y2', y2);
   }
-  $('vmax').textContent = fmt(cap);
-  $('batt').textContent = fmt(S.battery);
-  document.querySelector('.batt').classList.toggle('low', S.battery != null && S.battery <= ALERT.battLow);
+  set('vmax', cap == null ? '--' : nf(spd(cap)));
+  const m = $('mode'); set('mode', S.mode != null ? MODES[S.mode] : '--'); m.className = `badge m${S.mode ?? ''}`;
+  // batterie + autonomie
+  set('batt', nf(S.battery));
+  const low = S.battery != null && S.battery <= prefs.battLow;
+  $('battCard').classList.toggle('low', low);
   [...$('battSegs').children].forEach((el, i) => el.classList.toggle('f', S.battery != null && i < Math.round(S.battery / 10)));
-  $('odo').textContent = fmt(S.odo); $('tripSc').textContent = fmt(S.trip, 1);
-  const m = $('mode'); m.textContent = S.mode != null ? MODES[S.mode] : '--'; m.className = `badge m${S.mode ?? ''}`;
-  $('temp').textContent = fmt(S.motorTemp); $('volt').textContent = fmt(S.voltage, 1);
-  $('amp').textContent = fmt(S.current, 1); $('watt').textContent = fmt(S.power);
-  for (const [id, k] of [['fLight', 'light'], ['fBrake', 'brake'], ['fCruise', 'cruise'], ['fLock', 'locked'], ['fKick', 'kickStart']])
-    $(id).classList.toggle('on', !!S[k]);
+  $('lowBatt').hidden = !(low && linked());
+  set('lowBattPct', `${nf(S.battery)} %`);
+  renderRange();
+  // vitesse max du trajet + record
+  set('tripMaxV', nf(spd(trip.vmax)));
+  $('tripMax').classList.toggle('up', sp > 1 && sp >= trip.vmax - 0.05);
+  $('recBadge').hidden = !(real() && sp > 1 && records.vmax > 0 && sp >= records.vmax);
+  // chrono
+  renderChrono();
+  // trajet
+  set('trip', nf(dst(trip.dist), 1)); set('dur', hm(trip.moveSec));
+  set('avg', nf(trip.moveSec > 5 ? spd(trip.dist / (trip.moveSec / 3600)) : 0));
+  set('temp', nf(S.motorTemp)); set('watt', nf(S.power)); set('volt', nf(S.voltage, 1)); set('amp', nf(S.current, 1));
+  set('odo', nf(S.odo == null ? null : dst(S.odo))); set('pG', nf(trip.gmax, 2)); set('pB', nf(trip.bmin));
+  for (const [id, k] of [['fLight', 'light'], ['fBrake', 'brake'], ['fCruise', 'cruise'], ['fLock', 'locked'], ['fKick', 'kickStart']]) $(id).classList.toggle('on', !!S[k]);
   $('fBrid').classList.toggle('on', ctl.bridage());
-  document.body.classList.toggle('police', ctl.bridage()); // mode police : cache tout ce qui dépasse 25 km/h
-  renderSettings();
-  $('trip').textContent = trip.dist.toFixed(2); $('dur').textContent = hms(trip.moveSec);
-  $('avg').textContent = trip.moveSec > 5 ? (trip.dist / (trip.moveSec / 3600)).toFixed(0) : '0';
-  $('pV').textContent = trip.vmax.toFixed(0); $('pG').textContent = trip.gmax.toFixed(2);
-  $('pT').textContent = fmt(trip.tmax); $('pB').textContent = fmt(trip.bmin); $('pW').textContent = trip.wmax.toFixed(0);
-  renderAlerts();
+  document.body.classList.toggle('police', ctl.bridage());
+  document.body.classList.toggle('overspeed', !!prefs.over && linked() && sp > prefs.over);
+  $('empty').hidden = linked(); $('live').hidden = !linked(); $('tripMax').hidden = !linked();
+  renderSettings(); renderAlerts();
 }
 
-const danger = () => S.motorTemp >= ALERT.tempWarn || (S.battery != null && S.battery <= ALERT.battLow)
-  || (S.voltage > 0 && S.voltage < ALERT.voltLow);
+/* ---------------- autonomie (formule complète : calc.js estimateRange + README) ---------------- */
+function currentTemp() {
+  const w = ls.get('weather', null), now = Date.now();
+  if (w && now - w.at < 48 * 3600e3) return { t: w.t, src: now - w.at < 3 * 3600e3 ? 'live' : 'cache', age: Math.round((now - w.at) / 3600e3) };
+  return { t: seasonalTemp(new Date().getMonth(), w?.lat ?? 45), src: 'season' };
+}
+let rangeNow = null;
+function renderRange() {
+  const T = currentTemp(), tp = TIRE_PROFILES[prefs.tireProf], tires = ls.get('tires', {});
+  rangeNow = estimateRange({ soc: S.battery, temp: T.t, whKm: cons.whKm(), measuredKm: cons.s.km, mode: S.mode ?? 1, bar: tires.bar, targetBar: tp.min });
+  set('range', rangeNow ? `≈ ${nf(dst(rangeNow.lo))}–${nf(dst(rangeNow.hi))} ${UNITS[U()].dist}` : `≈ -- ${UNITS[U()].dist}`);
+  const s = season(T.t); if ($('seasonIco').dataset.s !== s) { $('seasonIco').dataset.s = s; $('seasonIco').innerHTML = `<use href="#i-${s}"/>`; }
+  set('rangeSrc', T.src === 'season' ? t('range.season', { t: nf(T.t) }) : T.src === 'cache' ? t('range.cache', { t: nf(T.t), h: T.age }) : t('range.live', { t: nf(T.t) }));
+}
 
+/* ---------------- chrono 0 → 45 et records ---------------- */
+function chronoTarget() {
+  const cap = S.mode != null && S.vmax != null ? capOf(S.mode, S.vmax) : 45;
+  return cap >= 10 && cap < 45 ? cap : 45; // bridé ou mode lent : 0 → plafond
+}
+function renderChrono() {
+  const c = chrono, card = $('chronoCard');
+  set('chronoTitle', `0 → ${c.state === 'idle' ? chronoTarget() : c.target} km/h`);
+  card.classList.toggle('run', c.state === 'run'); card.classList.toggle('done', c.state === 'done');
+  set('chrono', c.state === 'run' ? nf(c.elapsed / 1000, 1) : c.state === 'done' ? nf(c.result, 1) : chronoLast ? nf(chronoLast.s, 1) : '--');
+  const best = records.chrono[chronoLast?.target ?? 45];
+  set('chronoLast', chronoLast ? `${nf(chronoLast.s, 1)} s` : '--'); set('chronoBest', best ? `${nf(best, 1)} s` : '--');
+  set('recVmax', records.vmax ? nf(spd(records.vmax)) : '--'); set('recChrono', records.chrono[45] ? nf(records.chrono[45], 1) : '--');
+  set('recVmax2', records.vmax ? `${nf(spd(records.vmax))} ${UNITS[U()].speed}` : '--');
+  set('recChrono2', records.chrono[45] ? `${nf(records.chrono[45], 1)} s` : '--');
+}
+function feedChrono(tMs, kmh) {
+  const was = chrono.state;
+  chrono.feed(tMs, kmh, chronoTarget());
+  if (was !== 'done' && chrono.state === 'done') {
+    chronoLast = { target: chrono.target, s: Math.round(chrono.result * 10) / 10, at: Date.now() };
+    if (!real()) return toast(t('chrono.demo', { s: nf(chronoLast.s, 1) }));
+    ls.put('chronoLast', chronoLast);
+    const best = records.chrono[chrono.target];
+    if (!best || chronoLast.s < best) { records.chrono[chrono.target] = chronoLast.s; ls.put('records', records); toast(t('chrono.newRec', { s: nf(chronoLast.s, 1) })); haptic(60); }
+  }
+}
+
+/* ---------------- alertes ---------------- */
+const danger = () => S.motorTemp >= ALERT.tempWarn || (S.battery != null && S.battery <= prefs.battLow) || (S.voltage > 0 && S.voltage < ALERT.voltLow);
+let badSpeed = 0;
 function renderAlerts() {
   const a = [];
-  if (S.motorTemp >= ALERT.tempHot) a.push(`🔥 Moteur très chaud (${S.motorTemp} °C) — ralentis et laisse refroidir`);
-  else if (S.motorTemp >= ALERT.tempWarn) a.push(`🌡 Moteur chaud (${S.motorTemp} °C)`);
-  if (S.battery != null && S.battery <= ALERT.battLow) a.push(`🔋 Batterie faible (${S.battery} %)`);
-  if (S.voltage != null && S.voltage > 0 && S.voltage < ALERT.voltLow) a.push(`⚡ Tension basse (${S.voltage.toFixed(1)} V)`);
-  if (S.locked) a.push('🔒 Trottinette verrouillée');
-  if (badSpeed) a.push(`⚠ Vitesse illisible (${badSpeed} trames ignorées) — décodage > 25 km/h à confirmer`);
-  const html = a.map((t) => `<div class="alert">${t}</div>`).join('');
-  if ($('alerts').innerHTML !== html) $('alerts').innerHTML = html;
+  if (S.motorTemp >= ALERT.tempHot) a.push(t('alert.hot', { t: S.motorTemp }));
+  else if (S.motorTemp >= ALERT.tempWarn) a.push(t('alert.warm', { t: S.motorTemp }));
+  if (S.voltage > 0 && S.voltage < ALERT.voltLow) a.push(t('alert.volt', { v: nf(S.voltage, 1) }));
+  if (S.locked) a.push(t('alert.locked'));
+  if (badSpeed) a.push(t('alert.badSpeed', { n: badSpeed }));
+  const html = a.map((x) => `<div class="alert" role="alert"><svg><use href="#i-warn"/></svg>${x}</div>`).join('');
+  if (cache.get('alerts') !== html) { cache.set('alerts', html); $('alerts').innerHTML = html; }
 }
 
 /* ---------------- trames ---------------- */
 const rawLog = [];
 const rec = { on: false, t0: 0, lines: [] };
-let badSpeed = 0;
 function onFrame(u8) {
+  const now = performance.now(); // horodatage à la réception : base du chrono
   rawLog.unshift(hex(u8)); rawLog.length = Math.min(rawLog.length, 12);
-  if (rec.on && rec.lines.length < 50000) rec.lines.push(`${((performance.now() - rec.t0) / 1000).toFixed(2)} ${hex(u8)}`);
+  if (rec.on && rec.lines.length < 50000) rec.lines.push(`${((now - rec.t0) / 1000).toFixed(2)} ${hex(u8)}`);
   const r = decodeReport(parseFrame(u8));
   if (!r) return;
-  // shortcut: décodage vitesse > 25 km/h pas encore confirmé ; une valeur absurde est ignorée au lieu de fausser trajet et pics.
+  // Vitesse brute = dixièmes de km/h (0x01C2 = 450 → 45,0 km/h, capture à 45 km/h). Valeur absurde ignorée.
   if (r.speed > 80) { delete r.speed; badSpeed++; }
   Object.assign(S, r);
+  if (r.speed != null) feedChrono(now, r.speed);
   if (r.motorTemp != null) trip.tmax = Math.max(trip.tmax ?? -99, r.motorTemp);
   if (r.battery != null) trip.bmin = Math.min(trip.bmin ?? 999, r.battery);
   if (r.power != null) trip.wmax = Math.max(trip.wmax, r.power);
+  if (r.odo != null) { const tr = ls.get('tires', {}); if (real() && tr.last && tr.odoAt == null) ls.put('tires', { ...tr, odoAt: r.odo }); }
 }
 
-/* ---------------- trajet (calculé depuis la vitesse) ---------------- */
+/* ---------------- trajet (intégré depuis la vitesse) ---------------- */
 function newTrip() { return { start: Date.now(), dist: 0, moveSec: 0, vmax: 0, gmax: 0, tmax: null, bmin: null, wmax: 0 }; }
-function loadTrip() { try { return JSON.parse(localStorage.getItem('ix4.trip')) || newTrip(); } catch { return newTrip(); } }
-let lastTick = performance.now(), lastSave = 0, lastSpeed = 0;
+let lastTick = performance.now(), lastSave = 0, lastSpeed = 0, dv = 0, recDirty = false;
 setInterval(() => {
   const now = performance.now(), dt = (now - lastTick) / 1000; lastTick = now;
   const sp = S.speed ?? 0;
-  if (dt < 2) { // évite un saut si l'onglet dormait
+  if (dt < 2 && linked()) { // pas de saut si l'onglet dormait
     trip.dist += (sp * dt) / 3600;
     if (sp > 1) trip.moveSec += dt;
+    if (S.power != null && !manualOn) cons.add(S.power, sp, dt);
   }
   trip.vmax = Math.max(trip.vmax, sp);
-  G.dv = (sp - lastSpeed) / Math.max(dt, 0.05); lastSpeed = sp;
-  render();
-  $('raw').textContent = rawLog.join('\n');
-  if (now - lastSave > 5000) { localStorage.setItem('ix4.trip', JSON.stringify(trip)); lastSave = now; }
+  if (real() && sp > records.vmax) { records.vmax = sp; recDirty = true; }
+  dv = (sp - lastSpeed) / Math.max(dt, 0.05); lastSpeed = sp;
+  if (now - lastSave > 5000 && real()) {
+    lastSave = now; ls.put('trip', trip); ls.put('cons', cons.s);
+    if (recDirty) { ls.put('records', records); recDirty = false; }
+  }
 }, 250);
 
-function trips() { try { return JSON.parse(localStorage.getItem('ix4.trips')) || []; } catch { return []; } }
-function saveTrip() {
-  if (trip.dist < 0.01 && trip.moveSec < 5) return toast('Trajet vide, rien à enregistrer');
-  const t = { ...trip, end: Date.now(), avg: trip.moveSec ? trip.dist / (trip.moveSec / 3600) : 0 };
-  localStorage.setItem('ix4.trips', JSON.stringify([t, ...trips()]));
-  resetTrip(); renderTrips(); toast('Trajet enregistré');
+async function saveTrip() {
+  if (!real()) return toast(t('trip.demo'));
+  if (trip.dist < 0.01 && trip.moveSec < 5) return toast(t('trip.empty'));
+  await addTrip({ ...trip, end: Date.now(), avg: trip.moveSec ? trip.dist / (trip.moveSec / 3600) : 0 });
+  resetTrip(); toast(t('trip.saved'));
 }
-function resetTrip() { trip = newTrip(); localStorage.setItem('ix4.trip', JSON.stringify(trip)); }
-function renderTrips() {
-  $('tripList').innerHTML = trips().map((t) => `<li class="card"><div class="k">${new Date(t.start).toLocaleString('fr-FR')}</div>
-    <div class="t"><div><b>${t.dist.toFixed(2)} km</b>distance</div><div><b>${hms(t.moveSec)}</b>en mouvement</div>
-    <div><b>${t.avg.toFixed(0)} km/h</b>moyenne</div><div><b>${t.vmax.toFixed(0)} km/h</b>max</div>
-    <div><b>${t.gmax.toFixed(2)} G</b>max</div><div><b>${t.tmax ?? '--'} °C</b>max</div></div></li>`).join('')
-    || '<p class="note">Aucun trajet enregistré.</p>';
+function resetTrip() { trip = newTrip(); if (real()) ls.put('trip', trip); }
+async function renderTrips() {
+  const list = await allTrips(), u = UNITS[U()];
+  $('tripList').innerHTML = list.map((x) => `<li class="card"><div class="k">${new Date(x.start).toLocaleString(lang)}</div>
+    <div class="t"><div><b>${nf(dst(x.dist), 1)} ${u.dist}</b>${t('trips.dist')}</div><div><b>${hm(x.moveSec)}</b>${t('trips.moving')}</div>
+    <div><b>${nf(spd(x.avg))} ${u.speed}</b>${t('trips.avg')}</div><div><b>${nf(spd(x.vmax))} ${u.speed}</b>${t('trips.max')}</div>
+    <div><b>${nf(x.gmax, 2)} G</b>${t('trips.gmax')}</div><div><b>${x.tmax ?? '--'} °C</b>${t('trips.tmax')}</div></div></li>`).join('')
+    || `<p class="note">${t('trips.none')}</p>`;
+  $('clearTrips').hidden = !list.length;
 }
 function download(name, text, type) {
   const a = document.createElement('a');
@@ -132,205 +253,283 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 const COLS = ['start', 'end', 'dist', 'moveSec', 'avg', 'vmax', 'gmax', 'tmax', 'bmin', 'wmax'];
-$('expCsv').onclick = () => download('trajets-ix4.csv',
-  [COLS.join(';'), ...trips().map((t) => COLS.map((c) => (c === 'start' || c === 'end' ? new Date(t[c]).toISOString() : t[c] ?? '')).join(';'))].join('\n'), 'text/csv');
-$('expJson').onclick = () => download('trajets-ix4.json', JSON.stringify(trips(), null, 2), 'application/json');
+$('expCsv').onclick = async () => download('trajets-ix4.csv',
+  [COLS.join(';'), ...(await allTrips()).map((x) => COLS.map((c) => (c === 'start' || c === 'end' ? new Date(x[c]).toISOString() : x[c] ?? '')).join(';'))].join('\n'), 'text/csv');
+$('expJson').onclick = async () => download('trajets-ix4.json', JSON.stringify(await allTrips(), null, 2), 'application/json');
 $('save').onclick = saveTrip;
-$('reset').onclick = () => { if (confirm('Remettre le trajet en cours à zéro ?')) resetTrip(); };
+confirm2($('reset'), () => { resetTrip(); toast(t('trip.reset')); });
+confirm2($('clearTrips'), async () => { await clearTrips(); renderTrips(); toast(t('trips.cleared')); });
+confirm2($('resetRec'), () => { records.vmax = 0; records.chrono = {}; chronoLast = null; ls.put('records', records); ls.put('chronoLast', null); cache.clear(); toast(t('rec.done')); });
 
 /* ---------------- Bluetooth ---------------- */
-function setLink(state, txt) { $('link').className = `link ${state}`; $('linkTxt').textContent = txt; }
+function setLink(state, key) { $('link').className = `pill link ${state}`; $('linkTxt').dataset.i18n = key; $('linkTxt').textContent = t(key); }
+let writeChar = null, helloSent = false;
 async function attach() {
-  setLink('wait', 'Connexion…');
+  setLink('wait', 'link.wait');
   const srv = await device.gatt.connect();
   const svc = await srv.getPrimaryService(SERVICE);
   const ch = await svc.getCharacteristic(NOTIFY);
-  ch.addEventListener('characteristicvaluechanged', (e) => {
-    const v = e.target.value; onFrame(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
-  });
-  await ch.startNotifications(); // s'abonner tout de suite (comme l'app officielle)
+  ch.addEventListener('characteristicvaluechanged', (e) => { const v = e.target.value; onFrame(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
+  await ch.startNotifications(); // télémétrie poussée par la trottinette (~3 trames/s) : aucun polling
   writeChar = await svc.getCharacteristic(WRITE);
   helloSent = false;
-  setLink('on', 'Connectée'); $('connect').textContent = 'Déconnecter';
-  keepAwake();
+  setLink('on', 'link.on'); onLinkChange();
   if (writeOk()) await hello();
 }
-
-/* ---------------- écriture ---------------- */
-let writeChar = null, helloSent = false;
 const writeOk = () => localStorage.getItem('ix4.writeOk') === '1';
 async function write(u8) {
   if (simTimer) return simWrite(u8);
-  if (!device?.gatt.connected || !writeChar) throw new Error('Trottinette non connectée');
+  if (!ble() || !writeChar) throw new Error(t('err.notLinked'));
   await writeChar.writeValueWithoutResponse(u8);
 }
-// Même début de session que l'app officielle : 41 00, 30 01, puis battement de cœur chaque seconde.
-async function hello() {
+async function hello() { // même début de session que l'app officielle : 41 00, 30 01, puis battement de cœur chaque seconde
   if (helloSent || simTimer) return;
   helloSent = true;
   for (const f of CMD.hello()) await ctl.send(f);
 }
-setInterval(() => { if (helloSent && device?.gatt.connected) ctl.send(CMD.heartbeat()).catch(() => {}); }, 1000);
-
+setInterval(() => { if (helloSent && ble()) ctl.send(CMD.heartbeat()).catch(() => {}); }, 1000);
 const ctl = makeControl({ state: S, write, storage: localStorage });
+const errTxt = (e) => (e.key ? t('ctl.' + e.key, { what: t('set.k.' + e.vars?.what) }) : e.message);
+const TICK = { 'Fin du Boost': 'ctl.boostEnd', 'Boost coupé (alerte)': 'ctl.boostCut', 'Extrême coupé (alerte) → Sport': 'ctl.extremeCut', 'Bridage ré-appliqué': 'ctl.bridAgain' };
 
 async function act(fn) {
-  if (!writeOk()) { document.querySelector('[data-v=v-set]').click(); return toast('Active d\'abord les réglages (en haut de la page).'); }
-  if (!simTimer && !device?.gatt.connected) return toast('Connecte d\'abord la trottinette.');
+  if (!writeOk()) { go('scooter'); return toast(t('set.gateFirst')); }
+  if (!simTimer && !ble()) return toast(t('err.notLinked'));
   try {
     await hello();
     const o = ctl.saveOrigin(); if (o) renderOrigin(o);
     await fn();
-    toast('✓ Confirmé par la trottinette');
-  } catch (e) { toast('✗ ' + e.message); }
+    toast(t('set.confirmed')); haptic(20);
+  } catch (e) { toast('✗ ' + errTxt(e)); }
 }
 setInterval(async () => {
-  try { const m = await ctl.tick({ danger: danger() }); if (m) toast(m); } catch (e) { toast('✗ ' + e.message); }
+  try { const m = await ctl.tick({ danger: danger() }); if (m) toast(t(TICK[m] ?? m)); } catch (e) { toast('✗ ' + errTxt(e)); }
 }, 1000);
-async function reconnectLoop() {
-  for (let wait = 1000; wantLink && device && !device.gatt.connected; wait = Math.min(wait * 2, 10000)) {
-    setLink('wait', 'Reconnexion…');
-    try { await attach(); return; } catch { await new Promise((r) => setTimeout(r, wait)); }
+const visible = () => (document.hidden ? new Promise((r) => document.addEventListener('visibilitychange', r, { once: true })) : null);
+async function reconnectLoop() { // backoff 1 → 2 → 4 → 8 → 10 s ; en pause quand l'appli est en arrière-plan
+  for (let wait = 1000; wantLink && device && !ble(); wait = Math.min(wait * 2, 10000)) {
+    await visible();
+    setLink('wait', 'link.retry');
+    try { await attach(); return; } catch { await sleep(wait); }
   }
 }
 async function connect() {
-  if (simTimer) stopSim();
-  if (device?.gatt.connected) { wantLink = false; device.gatt.disconnect(); return; }
-  if (!navigator.bluetooth) return toast('Bluetooth web indisponible : ouvre la page dans Chrome (Android), en HTTPS.');
+  if (!navigator.bluetooth) return help('help.ble');
+  const b = $('connect'); b.classList.add('busy');
   try {
     device ??= await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'ix4' }, { namePrefix: 'iX4' }], optionalServices: [SERVICE] });
-    device.ongattserverdisconnected = () => {
-      $('connect').textContent = 'Connecter';
-      if (wantLink) reconnectLoop(); else setLink('off', 'Déconnectée');
-    };
+    device.ongattserverdisconnected = onGattLost;
     wantLink = true;
+    if (simTimer) stopSim();
+    if (manualOn) toggleManual(false);
     await attach();
   } catch (e) {
-    setLink('off', 'Déconnectée');
-    if (e.name !== 'NotFoundError') { toast('Connexion impossible : ' + e.message); if (wantLink) reconnectLoop(); }
-  }
-  startSensors();
+    setLink('off', 'link.off');
+    if (e.name !== 'NotFoundError') { toast(t('err.connect', { m: e.message })); if (wantLink) reconnectLoop(); }
+  } finally { b.classList.remove('busy'); }
+  startGps();
+}
+function onGattLost() { onLinkChange(); if (wantLink) reconnectLoop(); else setLink('off', 'link.off'); }
+function disconnect() {
+  if (simTimer) return stopSim();
+  if (manualOn) return toggleManual(false);
+  wantLink = false; device?.gatt.disconnect(); setLink('off', 'link.off'); onLinkChange();
 }
 $('connect').onclick = connect;
+$('disconnect').onclick = disconnect;
 // Reconnexion auto après rechargement si Chrome se souvient de l'appareil.
 navigator.bluetooth?.getDevices?.().then((ds) => {
   device = ds.find((d) => /ix4/i.test(d.name || '')) || null;
-  if (device) { wantLink = true; device.ongattserverdisconnected = () => wantLink && reconnectLoop(); reconnectLoop(); }
+  if (device) { wantLink = true; device.ongattserverdisconnected = onGattLost; reconnectLoop(); }
 }).catch(() => {});
+function onLinkChange() {
+  set('discTxt', t(simTimer ? 'btn.stopDemo' : manualOn ? 'btn.stopManual' : 'btn.disconnect'));
+  wakeSync(); render();
+  if (!linked() && pendingUpdate) maybeApplyUpdate();
+}
 
-async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && (device?.gatt.connected || simTimer)) keepAwake(); });
+/* ---------------- écran toujours allumé (Wake Lock) ---------------- */
+let wakeLock = null;
+const wakeSupported = 'wakeLock' in navigator;
+async function wakeSync() {
+  const want = prefs.wake && linked() && !document.hidden;
+  try {
+    if (want && !wakeLock && wakeSupported) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; renderWake(); });
+    } else if (!want && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { wakeLock = null; } // refus (économie d'énergie, onglet caché) : on réessaiera au prochain retour
+  renderWake();
+}
+function renderWake() {
+  $('wakeBtn').setAttribute('aria-pressed', String(!!prefs.wake && wakeSupported));
+  $('wakeChk').checked = !!prefs.wake;
+  set('wakeTxt', t(!wakeSupported ? 'wake.na' : prefs.wake ? (wakeLock ? 'wake.on' : 'btn.wake') : 'wake.off'));
+  $('wakeNote').hidden = wakeSupported; $('wakeNote').textContent = t(isIOS ? 'wake.iosNote' : 'wake.naNote');
+}
+function setWake(on) { prefs.wake = on; savePrefs(); wakeSync(); }
+$('wakeBtn').onclick = () => (wakeSupported ? setWake(!prefs.wake) : help('help.wake'));
+$('wakeChk').onchange = (e) => setWake(e.target.checked);
+document.addEventListener('visibilitychange', wakeSync);
 
-/* ---------------- GPS ---------------- */
-let gpsWatch = null;
+/* ---------------- GPS + météo (Open-Meteo, sans clé, CC BY 4.0) ---------------- */
+let gpsWatch = null, lastPos = null;
 function startGps() {
   if (gpsWatch != null || !navigator.geolocation) return;
   gpsWatch = navigator.geolocation.watchPosition((p) => {
-    const ok = p.coords.accuracy < 25;
-    $('gpsTag').className = `gps ${ok ? 'on' : 'off'}`;
-    $('gps').textContent = p.coords.speed != null ? (p.coords.speed * 3.6).toFixed(0) : '--';
-  }, () => { $('gpsTag').className = 'gps off'; }, { enableHighAccuracy: true, maximumAge: 1000 });
+    lastPos = p.coords;
+    set('gps', p.coords.speed != null && p.coords.accuracy < 25 ? nf(spd(p.coords.speed * 3.6)) : '--');
+    if (prefs.weather) refreshWeather();
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 1000 });
 }
+let weatherBusy = false;
+async function refreshWeather(force = false) {
+  const w = ls.get('weather', null);
+  if (weatherBusy || !navigator.onLine || (!force && w && Date.now() - w.at < 3600e3)) return;
+  weatherBusy = true;
+  try {
+    const c = lastPos ?? (await new Promise((ok, ko) => navigator.geolocation.getCurrentPosition((p) => ok(p.coords), ko, { maximumAge: 3600e3, timeout: 15000 })));
+    // Position arrondie à ~1 km : assez pour la météo, rien de plus n'est envoyé.
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.latitude.toFixed(2)}&longitude=${c.longitude.toFixed(2)}&current=temperature_2m`);
+    const tC = (await r.json())?.current?.temperature_2m;
+    if (typeof tC === 'number') ls.put('weather', { t: tC, at: Date.now(), lat: Math.round(c.latitude) });
+  } catch { /* hors ligne ou refus : on garde la dernière mesure, l'autonomie reste affichée */ }
+  weatherBusy = false; cache.delete('rangeSrc');
+}
+if (prefs.weather) refreshWeather();
+setInterval(() => prefs.weather && refreshWeather(), 15 * 60e3);
 
-/* ---------------- Force G (capteurs du téléphone) ---------------- */
-const G = { g0: null, cal: [], lat: null, fwd: null, sign: 1, corr: 0, acc: 0, brk: 0, latV: 0, dv: 0 };
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const sub = (a, b) => a.map((x, i) => x - b[i]);
-const mul = (a, k) => a.map((x) => x * k);
-const norm = (a) => mul(a, 1 / (Math.hypot(...a) || 1));
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-
-function calibrate() { G.g0 = null; G.cal = []; G.corr = 0; toast('Calibration : ne bouge pas pendant 1 s'); }
+/* ---------------- G-mètre (capteurs du téléphone) ---------------- */
+const GM = { f: ls.get('gcal', null), cur: { lon: 0, lat: 0, g: 0 }, samples: null, on: false, corr: 0 };
+const screenAngle = () => screen.orientation?.angle ?? window.orientation ?? 0;
+if (GM.f) GM.f = { ...makeFrame(GM.f.g0, screenAngle()), sign: GM.f.sign ?? 1 };
 function onMotion(e) {
   const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
   const v = [a.x, a.y, a.z];
-  if (!G.g0) {
-    G.cal.push(v);
-    if (G.cal.length >= 50) { // ~1 s
-      G.g0 = mul(G.cal.reduce((s, x) => s.map((y, i) => y + x[i])), 1 / G.cal.length);
-      const gU = norm(G.g0);
-      G.lat = norm(sub([1, 0, 0], mul(gU, gU[0]))); // axe X du téléphone, à plat par rapport à la gravité
-      G.fwd = norm(cross(G.lat, gU));
-      toast('Force G calibrée');
-    }
-    return;
+  if (GM.samples) { GM.samples.push(v); return; }
+  if (!GM.f) return;
+  const p = project(v, GM.f), k = 0.15; // lissage ~60 Hz → ~0,1 s
+  // Sens avant inconnu (téléphone retourné, iOS inversé) : on le déduit des accélérations mesurées par la trottinette.
+  if (Math.abs(dv) > 2 && Math.abs(p.lon) > 0.05) {
+    GM.corr = Math.max(-10, Math.min(10, GM.corr + Math.sign(p.lon) * Math.sign(dv)));
+    if (GM.corr <= -8) { GM.f.sign *= -1; GM.corr = 0; ls.put('gcal', { g0: GM.f.g0, sign: GM.f.sign }); }
   }
-  const lin = sub(v, G.g0);
-  const lon = (G.sign * dot(lin, G.fwd)) / 9.81, lat = dot(lin, G.lat) / 9.81;
-  // Sens avant inconnu (téléphone tourné ?) : on le déduit de la vitesse de la trottinette.
-  if (Math.abs(G.dv) > 2) { G.corr += Math.sign(lon) * Math.sign(G.dv); if (G.corr < -8) { G.sign *= -1; G.corr = 0; } }
-  const k = 0.2; // lissage
-  G.acc += k * (Math.max(lon, 0) - G.acc); G.brk += k * (Math.max(-lon, 0) - G.brk); G.latV += k * (Math.abs(lat) - G.latV);
-  trip.gmax = Math.max(trip.gmax, G.acc, G.brk, G.latV);
-  for (const [bar, val] of [['gAcc', G.acc], ['gBrk', G.brk], ['gLat', G.latV]]) {
-    $(bar).style.width = `${Math.min(val / 1, 1) * 100}%`; $(bar + 'V').textContent = val.toFixed(2);
-  }
+  GM.cur.lon += k * (p.lon - GM.cur.lon); GM.cur.lat += k * (p.lat - GM.cur.lat);
+  GM.cur.g = Math.hypot(GM.cur.lon, GM.cur.lat);
+  if (linked()) trip.gmax = Math.max(trip.gmax, GM.cur.g);
 }
-let sensorsOn = false;
-async function startSensors() {
-  startGps();
-  if (sensorsOn) return; sensorsOn = true;
-  try { if (DeviceMotionEvent?.requestPermission) await DeviceMotionEvent.requestPermission(); } catch {}
-  addEventListener('devicemotion', onMotion);
+async function sensorsOn() {
+  if (GM.on) return true;
+  if (typeof DeviceMotionEvent === 'undefined') return false;
+  try { if (DeviceMotionEvent.requestPermission && (await DeviceMotionEvent.requestPermission()) !== 'granted') return false; } catch { return false; }
+  addEventListener('devicemotion', onMotion); GM.on = true; return true;
 }
-$('calib').onclick = () => { startSensors(); calibrate(); };
+async function calibrate() {
+  const b = $('calib');
+  if (!(await sensorsOn())) return help('help.gsensor');
+  b.classList.add('busy'); toast(t('g.hold'));
+  GM.samples = []; await sleep(1200);
+  const g0 = averageStill(GM.samples); GM.samples = null; b.classList.remove('busy');
+  if (!g0) return toast(t('g.moved'));
+  GM.f = makeFrame(g0, screenAngle()); GM.cur = { lon: 0, lat: 0, g: 0 };
+  ls.put('gcal', { g0, sign: 1 }); toast(t('g.done')); haptic(30);
+}
+function renderG() {
+  const R = 30, c = GM.cur, d = $('gdot');
+  const x = Math.max(-1, Math.min(1, c.lat)) * R, y = -Math.max(-1, Math.min(1, c.lon)) * R; // 1 G = bord du cercle
+  d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  const lv = level(c.g); if (d.className !== lv) d.className = lv;
+  set('gVal', nf(c.g, 1));
+  set('gHint', GM.f ? t('g.lat', { v: nf(Math.abs(c.lat), 1) }) : t('g.uncal'));
+}
+$('calib').onclick = calibrate;
+addEventListener('orientationchange', () => { if (GM.f) GM.f = { ...makeFrame(GM.f.g0, screenAngle()), sign: GM.f.sign }; });
+screen.orientation?.addEventListener?.('change', () => { if (GM.f) GM.f = { ...makeFrame(GM.f.g0, screenAngle()), sign: GM.f.sign }; });
+if (GM.f && typeof DeviceMotionEvent !== 'undefined' && !DeviceMotionEvent.requestPermission) sensorsOn(); // Android : pas de permission
+// iPhone : la permission capteurs exige un geste ; on la redemande au premier toucher si un support est déjà calibré.
+addEventListener('pointerdown', () => { if (GM.f && !GM.on) sensorsOn(); }, { once: true });
 
-/* ---------------- simulation (sans trottinette) ---------------- */
+/* ---------------- démo (sans trottinette) ---------------- */
 const SIM = { mode: 3, vmax: 45, cruise: false, kick: false, light: false, lock: false };
 async function simWrite(u8) { // réagit comme la vraie trottinette (vu dans le journal HCI)
-  const f = parseFrame(u8); const d = f.data;
+  const f = parseFrame(u8), d = f.data;
   setTimeout(() => ({ 0x36: () => (SIM.vmax = d[0]), 0x35: () => (SIM.mode = d[0]), 0x38: () => (SIM.cruise = d[0] !== 0),
     0x39: () => (SIM.kick = d[0] === 1), 0x33: () => (SIM.light = d[1] !== 0), 0x32: () => (SIM.lock = d[0] === 2) })[f.cmd]?.(), 150);
 }
+// Trajet réaliste (commence par 3 s à l'arrêt, comme une vraie connexion) : 0 → 45 km/h en ~11 s (Sport), croisière ~40 km/h à ~610 W (≈ 15 Wh/km), batterie 87 % qui baisse,
+// tension 13S cohérente (4,2 V/cellule à 100 %), moteur qui chauffe jusqu'à ~58 °C, compteur total 842 km.
 function simFrames(t) {
-  const cyc = t % 40; // 0-12 s accélération, 12-28 croisière, 28-34 freinage, 34-40 arrêt
-  let sp = cyc < 12 ? cyc * 3.2 : cyc < 28 ? 38 + 2 * Math.sin(t) : cyc < 34 ? Math.max(0, 38 - (cyc - 28) * 6.5) : 0;
-  sp = SIM.lock ? 0 : Math.min(sp, capOf(SIM.mode, SIM.vmax));
-  const amps = cyc < 12 ? 14 : cyc < 28 ? 7 : 0.2, volt = 51.9 - amps * 0.06, pw = volt * amps;
+  const cap = SIM.lock ? 0 : capOf(SIM.mode, SIM.vmax), cyc = (t + 41) % 44, top = Math.min(cap, 50 * (1 - Math.exp(-14 / 4.8)));
+  const cruise = Math.min(cap, 40 + 2 * Math.sin(t));
+  const sp = cyc < 14 ? Math.min(cap, 50 * (1 - Math.exp(-cyc / 4.8))) : cyc < 30 ? cruise : cyc < 37 ? Math.max(0, Math.max(top, cruise) - (cyc - 30) * 7) : 0;
+  const soc = Math.max(5, 87 - Math.floor(t / 40));
+  const amps = cyc < 14 && sp < cap - 0.5 ? 16 : cyc < 30 && sp > 1 ? 12 : 0.2;
+  const volt = 13 * (3.45 + 0.75 * soc / 100) - amps * 0.05, pw = volt * amps;
   const s10 = Math.round(sp * 10), v100 = Math.round(volt * 100), a100 = Math.round(amps * 100), p10 = Math.round(pw * 10);
-  const brake = cyc >= 28 && cyc < 34 ? 0x08 : 0;
+  const brake = cyc >= 30 && cyc < 37 ? 0x08 : 0, temp = 28 + Math.round(30 * (1 - Math.exp(-t / 600)));
   return [
-    buildFrame(0x20, 0x03, [SIM.light ? 0x18 : 0, brake | (SIM.lock ? 0x20 : 0), 0, 83 - Math.floor(t / 60), s10 & 255, 0x93, 0, SIM.vmax, s10 >> 8, 0,
+    buildFrame(0x20, 0x03, [SIM.light ? 0x18 : 0, brake | (SIM.lock ? 0x20 : 0), 0, soc, s10 & 255, 0x93, 0, SIM.vmax, s10 >> 8, 0,
       SIM.mode | (SIM.lock ? 0x10 : 0), (SIM.cruise ? 0x40 : 0) | (SIM.kick ? 0x80 : 0), 0x20, 0x20, 0x20, 2, 3, 0x0d]),
-    buildFrame(0x21, 0x03, [p10 & 255, p10 >> 8, v100 & 255, v100 >> 8, a100 & 255, a100 >> 8, Math.floor(t / 10), 0, 0x9a, 0x02, 0, 0, 0, 0, 25 + Math.floor(t / 20), 0x0f, 3, 0x0d]),
+    buildFrame(0x21, 0x03, [p10 & 255, p10 >> 8, v100 & 255, v100 >> 8, a100 & 255, a100 >> 8, Math.floor(t / 10) & 255, 0, 842 & 255, 842 >> 8, 0, 0, 0, 0, temp, 0x0f, 3, 0x0d]),
   ];
 }
-function stopSim() { clearInterval(simTimer); simTimer = null; $('sim').textContent = 'Démarrer la simulation'; setLink('off', 'Déconnectée'); }
-$('sim').onclick = () => {
-  if (simTimer) return stopSim();
+function startSim() {
+  if (ble()) return toast(t('demo.busy'));
+  if (manualOn) toggleManual(false);
+  realTrip = trip; trip = newTrip();
   const t0 = performance.now();
   simTimer = setInterval(() => simFrames((performance.now() - t0) / 1000).forEach(onFrame), 300);
-  $('sim').textContent = 'Arrêter la simulation'; setLink('on', 'Simulation'); keepAwake();
-};
+  $('sim').textContent = t('btn.stopDemo'); setLink('on', 'link.demo'); go('dash'); onLinkChange();
+}
+function stopSim() {
+  clearInterval(simTimer); simTimer = null; trip = realTrip ?? trip; realTrip = null;
+  for (const k of Object.keys(S)) delete S[k];
+  $('sim').textContent = t('btn.demo'); setLink('off', 'link.off'); onLinkChange();
+}
+$('sim').onclick = () => (simTimer ? stopSim() : startSim());
+$('demoBtn').onclick = startSim;
+// Saisie manuelle : pour profiter du tableau de bord sans Bluetooth (iPhone/Safari).
+function toggleManual(on = !manualOn) {
+  if (on && ble()) return toast(t('demo.busy'));
+  if (on && simTimer) stopSim();
+  manualOn = on; $('manual').hidden = !on;
+  $('manualBtn').textContent = t(on ? 'btn.stopManual' : 'demo.manual');
+  if (on) { realTrip = trip; trip = newTrip(); S.battery = +$('manBatt').value; S.speed = +$('manSpeed').value; setLink('on', 'link.manual'); }
+  else { trip = realTrip ?? trip; realTrip = null; for (const k of Object.keys(S)) delete S[k]; setLink('off', 'link.off'); }
+  onLinkChange();
+}
+$('manualBtn').onclick = () => toggleManual();
+$('manSpeed').oninput = (e) => { S.speed = +e.target.value; set('manSpeedV', e.target.value); feedChrono(performance.now(), S.speed); };
+$('manBatt').oninput = (e) => { S.battery = +e.target.value; set('manBattV', e.target.value); };
 
 /* ---------------- enregistreur de trames (pour l'analyse) ---------------- */
 $('recBtn').onclick = () => {
-  if (!rec.on) { Object.assign(rec, { on: true, t0: performance.now(), lines: [] }); $('recBtn').textContent = '⏺ Arrêter l\'enregistrement'; return; }
-  rec.on = false; $('recBtn').textContent = 'Enregistrer les trames';
-  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-  download(`trames-ix4-${stamp}.txt`, rec.lines.join('\n'), 'text/plain');
-  toast(`${rec.lines.length} trames exportées`);
+  if (!rec.on) { Object.assign(rec, { on: true, t0: performance.now(), lines: [] }); $('recBtn').textContent = t('adv.stop'); return; }
+  rec.on = false; $('recBtn').textContent = t('adv.rec');
+  download(`trames-ix4-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`, rec.lines.join('\n'), 'text/plain');
+  toast(t('adv.saved', { n: rec.lines.length }));
 };
+setInterval(() => { if (!$('v-more').hidden) set('raw', rawLog.join('\n')); }, 1000);
 
-/* ---------------- réglages (UI) ---------------- */
-const customs = () => { try { return JSON.parse(localStorage.getItem('ix4.custom')) || []; } catch { return []; } };
+/* ---------------- réglages trottinette ---------------- */
+const customs = () => ls.get('custom', []);
+const pname = (k, p) => (k && t(`prof.${k}.name`) !== `prof.${k}.name` ? t(`prof.${k}.name`) : p.name);
 const matches = (p) => p.mode === S.mode && (p.mode !== 3 || Math.min(p.vmax, ctl.bridage() ? BRIDAGE_KMH : 99) === S.vmax)
   && p.cruise === S.cruise && p.kickStart === S.kickStart;
-const desc = (p) => `${MODES[p.mode]} · ${capOf(p.mode, p.vmax)} km/h · ${p.cruise ? 'régul.' : 'sans régul.'} · ${p.kickStart ? 'élan' : 'départ arrêté'}`;
-
+const desc = (p) => `${MODES[p.mode]} · ${capOf(p.mode, p.vmax)} km/h · ${t(p.cruise ? 'prof.cruise' : 'prof.noCruise')} · ${t(p.kickStart ? 'prof.kick' : 'prof.zero')}`;
 function buildSettings() {
   $('profiles').innerHTML = Object.entries(PROFILES).map(([k, p]) =>
-    `<button class="prof${p.risky ? ' risky' : ''}" data-p="${k}" title="${p.why}"><b>${p.name}</b><small>${desc(p)}</small><small>${p.why}</small></button>`).join('');
+    `<button class="prof${p.risky ? ' risky' : ''}" type="button" data-p="${k}"><b>${pname(k, p)}</b><small>${desc(p)}</small><small>${t(`prof.${k}.why`)}</small></button>`).join('');
   $('profiles').querySelectorAll('.prof').forEach((b) => b.onclick = () => {
-    const p = PROFILES[b.dataset.p];
-    if (p.risky && !confirm(`${p.name} : ${p.vmax} km/h. Casque, gants, route dégagée ?`)) return;
-    act(() => ctl.apply({ ...p, key: b.dataset.p }, { danger: danger() }));
+    const k = b.dataset.p, p = PROFILES[k];
+    if (p.risky && !confirm(t('prof.riskyAsk', { n: pname(k, p), v: p.vmax }))) return;
+    act(() => ctl.apply({ ...p, key: k }, { danger: danger() }));
   });
-  $('modeBtns').innerHTML = MODES.map((m, i) => `<button data-m="${i}">${m}<br><small>${MODE_CAP[i] ?? 'réglable'}${MODE_CAP[i] ? ' km/h' : ''}</small></button>`).join('');
+  $('modeBtns').innerHTML = MODES.map((m, i) => `<button type="button" data-m="${i}">${m}<br><small>${MODE_CAP[i] ? MODE_CAP[i] + ' km/h' : t('set.adjustable')}</small></button>`).join('');
   $('modeBtns').querySelectorAll('button').forEach((b) => b.onclick = () => act(() => ctl.setOne('mode', +b.dataset.m)));
   document.querySelectorAll('.tg').forEach((b) => b.onclick = () => {
     const k = b.dataset.k, cur = k === 'lock' ? S.locked : S[k];
-    if (cur == null) return toast('État inconnu : attends la télémétrie');
+    if (cur == null) return toast(t('set.waitData'));
     act(() => ctl.setOne(k, !cur));
   });
   renderCustoms();
@@ -339,77 +538,276 @@ function buildSettings() {
 }
 function renderCustoms() {
   $('customList').innerHTML = customs().map((p, i) =>
-    `<li><button class="btn" data-a="${i}"><b>${p.name}</b> <small>${desc(p)}</small></button><button class="btn ghost" data-d="${i}" style="flex:0 0 56px">✕</button></li>`).join('');
+    `<li><button class="btn" type="button" data-a="${i}"><b>${p.name}</b>&nbsp;<small>${desc(p)}</small></button><button class="btn danger del" type="button" data-d="${i}">${t('btn.delete')}</button></li>`).join('');
   $('customList').querySelectorAll('[data-a]').forEach((b) => b.onclick = () => act(() => ctl.apply(customs()[+b.dataset.a], { danger: danger() })));
-  $('customList').querySelectorAll('[data-d]').forEach((b) => b.onclick = () => {
-    const c = customs(); if (!confirm(`Supprimer « ${c[+b.dataset.d].name} » ?`)) return;
-    c.splice(+b.dataset.d, 1); localStorage.setItem('ix4.custom', JSON.stringify(c)); renderCustoms();
-  });
+  $('customList').querySelectorAll('[data-d]').forEach((b) => confirm2(b, () => { const c = customs(); c.splice(+b.dataset.d, 1); ls.put('custom', c); renderCustoms(); }));
 }
-const renderOrigin = (o) => { $('originTxt').textContent = desc(o); };
-
+const renderOrigin = (o) => { delete $('originTxt').dataset.i18n; $('originTxt').textContent = desc(o); };
 function renderSettings() {
+  if ($('v-set').hidden) return;
+  $('setNeedLink').hidden = linked();
+  for (const el of $('v-set').querySelectorAll('.card:not(#gate):not(#setNeedLink), .profiles')) el.classList.toggle('locked', !linked() && !el.querySelector('#originBtn'));
   $('profiles').querySelectorAll('.prof').forEach((b) => b.classList.toggle('on', matches(PROFILES[b.dataset.p])));
   $('modeBtns').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.m === S.mode));
   document.querySelectorAll('.tg').forEach((b) => b.classList.toggle('on', !!(b.dataset.k === 'lock' ? S.locked : S[b.dataset.k])));
   $('vmaxIn').max = ctl.bridage() ? BRIDAGE_KMH : 45;
+  const brid = ctl.bridage(); $('bridBtn').setAttribute('aria-pressed', String(brid)); set('bridBtn', t(brid ? 'set.bridOff' : 'set.bridOn'));
   const left = ctl.boost.end ? Math.max(0, Math.ceil((ctl.boost.end - Date.now()) / 1000)) : 0;
   for (const id of ['boostBtn', 'boostDash']) {
-    $(id).classList.toggle('on', !!left); $(id).textContent = left ? `BOOST ${left}s — stop` : 'BOOST';
+    $(id).classList.toggle('on', !!left); set(id, left ? t('set.boostLeft', { s: left }) : 'BOOST');
     $(id).disabled = !left && (ctl.bridage() || danger());
   }
 }
-
-$('gateOk').onclick = () => { localStorage.setItem('ix4.writeOk', '1'); $('gate').hidden = true; toast('Réglages activés. Un réglage à la fois, roue levée.'); };
+$('gateOk').onclick = () => { localStorage.setItem('ix4.writeOk', '1'); $('gate').hidden = true; toast(t('gate.done')); };
 $('vmaxIn').oninput = () => { $('vmaxOut').textContent = $('vmaxIn').value; };
 $('vmaxApply').onclick = () => act(() => ctl.setOne('vmax', +$('vmaxIn').value));
 const boostClick = () => (ctl.boost.end ? act(() => ctl.stopBoost()) : act(() => ctl.startBoost(+$('boostSec').value, { danger: danger() })));
 $('boostBtn').onclick = boostClick; $('boostDash').onclick = boostClick;
 $('customSave').onclick = () => {
   const name = $('customName').value.trim();
-  if (!name || S.vmax == null) return toast(name ? 'Attends la télémétrie' : 'Donne un nom');
-  const p = { name, ...ctl.snapshot() };
-  localStorage.setItem('ix4.custom', JSON.stringify([...customs(), p])); $('customName').value = ''; renderCustoms(); toast(`« ${name} » enregistré`);
+  if (!name || S.vmax == null) return toast(t(name ? 'set.waitData' : 'set.needName'));
+  ls.put('custom', [...customs(), { name, ...ctl.snapshot() }]); $('customName').value = ''; renderCustoms(); toast(t('set.customSaved', { n: name }));
 };
-$('originBtn').onclick = () => { const o = ctl.origin(); if (!o) return toast('Rien à restaurer'); act(() => ctl.apply(o)); };
-
-// Mode police (bridage 25 km/h) : appui long (1,5 s) sur la jauge. Discret : un petit point, Extrême/Boost cachés.
-let pressT = null;
-$('gauge').addEventListener('pointerdown', () => {
-  pressT = setTimeout(() => {
-    try { navigator.vibrate?.(80); } catch {}
-    if (!ctl.bridage()) act(() => ctl.setBridage(true));
-    else if (confirm('Quitter le mode police ?')) { ctl.setBridage(false); toast('Mode police levé (la vitesse ne remonte pas toute seule)'); }
-  }, 1500);
-});
+$('originBtn').onclick = () => { const o = ctl.origin(); if (!o) return toast(t('set.originNone')); act(() => ctl.apply(o)); };
+function toggleBridage() {
+  if (!ctl.bridage()) return act(() => ctl.setBridage(true));
+  if (confirm(t('set.bridAsk'))) { ctl.setBridage(false); toast(t('set.bridLifted')); }
+}
+$('bridBtn').onclick = toggleBridage;
+let pressT = null; // raccourci : appui long (1,5 s) sur le compteur
+$('gauge').addEventListener('pointerdown', () => { pressT = setTimeout(() => { haptic(80); toggleBridage(); }, 1500); });
 $('gauge').addEventListener('contextmenu', (e) => e.preventDefault());
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('gauge').addEventListener(ev, () => clearTimeout(pressT));
-buildSettings();
 
-/* ---------------- divers ---------------- */
-function toast(msg) {
-  const d = document.createElement('div'); d.className = 'alert'; d.style.animation = 'none'; d.textContent = msg;
-  Object.assign(d.style, { position: 'fixed', left: '12px', right: '12px', bottom: '84px', zIndex: 40, background: '#0a1630', borderColor: 'var(--neon)', color: 'var(--txt)' });
-  document.body.append(d); setTimeout(() => d.remove(), 3000);
+/* ---------------- préférences (onglet Plus) ---------------- */
+function buildPrefs() {
+  $('langSel').value = lang; $('unitSel').value = U(); $('battSel').value = String(prefs.battLow);
+  $('overSel').innerHTML = `<option value="0">${t('pref.off')}</option>` + [25, 30, 35, 40, 45].map((v) => `<option value="${v}">${nf(spd(v))} ${UNITS[U()].speed}</option>`).join('');
+  $('overSel').value = String(prefs.over);
+  $('tireProf').value = prefs.tireProf;
+  $('tireDays').innerHTML = REMIND_DAYS.map((d) => `<option value="${d}">${t('tire.days', { d })}</option>`).join('');
+  $('tireDays').value = String(prefs.tireDays);
+  renderTires(); renderWake();
 }
-document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
-  document.querySelectorAll('.tabs button, .view').forEach((el) => el.classList.remove('on'));
-  b.classList.add('on'); $(b.dataset.v).classList.add('on');
-  if (b.dataset.v === 'v-trips') renderTrips();
-});
-const tickClock = () => { $('clock').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
-tickClock(); setInterval(tickClock, 10000);
-setTimeout(() => $('splash').classList.add('gone'), 1300);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-// Bouton « Installer » : Chrome propose l'installation, on l'affiche en gros au lieu du menu ⋮.
+$('langSel').onchange = async (e) => { prefs.lang = e.target.value; savePrefs(); await setLang(prefs.lang); afterLang(); };
+$('unitSel').onchange = (e) => { prefs.units = e.target.value; savePrefs(); drawGauge(); buildPrefs(); };
+$('battSel').onchange = (e) => { prefs.battLow = +e.target.value; savePrefs(); };
+$('overSel').onchange = (e) => { prefs.over = +e.target.value; savePrefs(); };
+$('tireProf').onchange = (e) => { prefs.tireProf = e.target.value; savePrefs(); renderTires(); };
+$('tireDays').onchange = (e) => { prefs.tireDays = +e.target.value; savePrefs(); renderTires(); };
+
+/* ---------------- pneus ---------------- */
+function renderTires() {
+  const p = TIRE_PROFILES[prefs.tireProf], tr = ls.get('tires', {});
+  $('tireTarget').textContent = t('tire.target', { p: pressTxt(p) });
+  $('tireIn').step = U() === 'imperial' ? '1' : '0.1';
+  $('tireIn').placeholder = nf(toPress(p.min, U()), U() === 'imperial' ? 0 : 1);
+  $('tireLast').textContent = tr.last ? t('tire.lastTxt', { d: new Date(tr.last).toLocaleDateString(lang), p: tr.bar ? `${nf(toPress(tr.bar, U()), U() === 'imperial' ? 0 : 1)} ${UNITS[U()].press}` : '—' }) : t('tire.never');
+}
+function tireChecked(value) {
+  const v = parseFloat(String(value).replace(',', '.'));
+  const bar = Number.isFinite(v) && v > 0 ? fromPress(v, U()) : TIRE_PROFILES[prefs.tireProf].min;
+  ls.put('tires', { last: Date.now(), bar, odoAt: S.odo ?? null }); renderTires(); toast(t('tire.thanks')); haptic(20);
+}
+$('tireOk').onclick = () => tireChecked($('tireIn').value);
+function tireBanners() {
+  // Premier lancement : le premier rappel vient le lendemain (pas de bannière avant même d'avoir vu l'appli).
+  if (!ls.get('tires', null)) ls.put('tires', { last: Date.now() - (prefs.tireDays - 1) * 86400e3 });
+  const tr = ls.get('tires', {}), due = tireDue({ last: tr.last ?? 0, days: prefs.tireDays, temp: currentTemp().t, odo: S.odo, odoAt: tr.odoAt });
+  const p = TIRE_PROFILES[prefs.tireProf];
+  if (due.pressure && !banner.has('tire')) {
+    banner('tire', `<p><b>${t('tire.bannerT')}</b> ${t('tire.bannerX', { p: pressTxt(p) })}</p>
+      <div class="field"><label for="tireBIn">${t('tire.measured')} (${UNITS[U()].press})</label><input id="tireBIn" type="number" inputmode="decimal" step="${U() === 'imperial' ? 1 : 0.1}" placeholder="${nf(toPress(p.min, U()), U() === 'imperial' ? 0 : 1)}"></div>
+      <div class="actions"><button class="btn primary" type="button" data-ok>${t('tire.ok')}</button><button class="btn ghost" type="button" data-later>${t('btn.later')}</button></div>`,
+    (el) => { el.querySelector('[data-ok]').onclick = () => { tireChecked(el.querySelector('input').value); closeBanner('tire'); }; }, 'warn');
+  }
+  if (due.tread && !banner.has('tread')) {
+    banner('tread', `<p>${t('tire.tread', { km: nf(dst(500)), u: UNITS[U()].dist })}</p><div class="actions"><button class="btn primary" type="button" data-ok>${t('tire.treadOk')}</button><button class="btn ghost" type="button" data-later>${t('btn.later')}</button></div>`,
+      (el) => { el.querySelector('[data-ok]').onclick = () => { ls.put('tires', { ...ls.get('tires', {}), odoAt: S.odo }); closeBanner('tread'); }; }, 'warn');
+  }
+}
+
+/* ---------------- bannières ---------------- */
+const bannerEls = new Map();
+function banner(id, html, wire, cls = '') {
+  closeBanner(id);
+  const el = document.createElement('div'); el.className = `banner ${cls}`; el.innerHTML = html;
+  el.querySelector('[data-later]')?.addEventListener('click', () => closeBanner(id));
+  wire?.(el); $('banners').append(el); bannerEls.set(id, el);
+}
+banner.has = (id) => bannerEls.has(id);
+function closeBanner(id) { bannerEls.get(id)?.remove(); bannerEls.delete(id); }
+
+/* ---------------- divers UI ---------------- */
+function toast(msg) {
+  document.querySelector('.toast')?.remove();
+  const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg;
+  document.body.append(d); setTimeout(() => d.remove(), 3200);
+}
+function haptic(ms = 8) { try { navigator.vibrate?.(ms); } catch { /* iPhone : pas de vibration web */ } }
+document.addEventListener('pointerdown', (e) => { if (e.target.closest('.btn, .tabs a, .prof, .tg, .seg4 button')) haptic(); });
+// Action destructive : deux appuis (« Sûr ? ») avant d'agir.
+function confirm2(btn, fn) {
+  btn.addEventListener('click', () => {
+    if (btn.classList.contains('arm')) { clearTimeout(btn._t); btn.classList.remove('arm'); btn.textContent = btn._lbl; fn(); return; }
+    btn._lbl = btn.textContent; btn.classList.add('arm'); btn.textContent = t('btn.sure');
+    btn._t = setTimeout(() => { btn.classList.remove('arm'); btn.textContent = btn._lbl; }, 4000);
+  });
+}
+function help(key) {
+  $('helpTitle').textContent = t(key + '.t');
+  let html = `<p>${t(key + '.x')}</p>`;
+  if (key === 'help.range') {
+    const T = currentTemp(), w = cons.whKm();
+    html += `<p>${t('range.detail', { t: nf(T.t), wh: w && cons.s.km >= 3 ? nf(w, 1) : '—', km: nf(dst(cons.s.km), 1) })}</p>
+      <p><button class="btn" type="button" id="weatherBtn">${t(prefs.weather ? 'range.wxNow' : 'range.wxOn')}</button></p>
+      <p class="fine">${t('range.attr')} <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>`;
+  }
+  if (key === 'help.ble' && isIOS) html += `<p><a class="btn primary" href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noopener">Bluefy</a></p>`;
+  $('helpBody').innerHTML = html;
+  $('weatherBtn')?.addEventListener('click', async (e) => {
+    prefs.weather = true; savePrefs(); e.target.classList.add('busy');
+    await refreshWeather(true); e.target.classList.remove('busy'); $('helpDlg').close(); render();
+    toast(ls.get('weather', null) ? t('range.wxOk', { t: nf(ls.get('weather').t) }) : t('range.wxFail'));
+  });
+  $('helpDlg').showModal();
+}
+document.addEventListener('click', (e) => { const h = e.target.closest('[data-help]'); if (h) help(h.dataset.help); });
+
+/* ---------------- navigation (#dash, #scooter, #trips, #more) : 2 niveaux max, retour Android/iOS natif ---------------- */
+const ROUTES = { dash: ['v-dash', 'nav.dash'], scooter: ['v-set', 'nav.set'], trips: ['v-trips', 'nav.trips'], more: ['v-more', 'nav.more'] };
+function go(r) { if (location.hash.slice(1) !== r) location.hash = r; else route(); }
+function route() {
+  const r = ROUTES[location.hash.slice(1)] ? location.hash.slice(1) : 'dash', [view, title] = ROUTES[r];
+  for (const [, [v]] of Object.entries(ROUTES)) $(v).hidden = v !== view;
+  document.querySelectorAll('.tabs a').forEach((a) => { const on = a.dataset.v === view; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  $('pageTitle').dataset.i18n = title; $('pageTitle').textContent = t(title);
+  $('backBtn').hidden = r === 'dash';
+  if (r === 'trips') renderTrips();
+  if (r === 'more') buildPrefs();
+  cache.clear(); render(); scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+$('backBtn').onclick = () => go('dash');
+
+/* ---------------- présentation au premier lancement (4 écrans, « Passer » toujours visible) ---------------- */
+const TOUR = [['tour.1', 'i-gauge'], ['tour.2', 'i-bt'], ['tour.3', 'i-target'], ['tour.4', 'i-gear']];
+let tourI = 0;
+function showTour(i = 0) {
+  tourI = i;
+  const [k, ico] = TOUR[i];
+  $('tourTitle').textContent = t(k + '.t'); $('tourTxt').textContent = t(k + (k === 'tour.2' && isIOS ? '.ios' : '.x'));
+  $('tourIco').innerHTML = `<use href="#${ico}"/>`;
+  $('tourDots').innerHTML = TOUR.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('');
+  $('tourNext').textContent = t(i === TOUR.length - 1 ? 'tour.go' : 'tour.next');
+  if (!$('tour').open) $('tour').showModal();
+}
+const endTour = () => { $('tour').close(); ls.put('toured', true); };
+$('tourNext').onclick = () => (tourI < TOUR.length - 1 ? showTour(tourI + 1) : endTour());
+$('tourSkip').onclick = endTour;
+$('tour').addEventListener('cancel', () => ls.put('toured', true));
+$('tourBtn').onclick = () => showTour(0);
+
+/* ---------------- installation, hors ligne, compatibilité ---------------- */
 let installEvt = null;
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
-addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('Appli installée : ouvre-la depuis l\'écran d\'accueil'); });
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; $('installCard').hidden = false; });
+addEventListener('appinstalled', () => { $('installCard').hidden = true; toast(t('inst.done')); });
 $('installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').hidden = true; };
-const APP_VERSION = '2026-11-30.10'; // à changer à chaque publication
-$('appVer').textContent = APP_VERSION;
+const netBadge = () => { $('offline').hidden = navigator.onLine; };
+addEventListener('online', () => { netBadge(); checkUpdate(); if (prefs.weather) refreshWeather(); });
+addEventListener('offline', netBadge);
+function compat() {
+  $('installCard').hidden = standalone || !(isIOS || installEvt);
+  if (isIOS && !standalone) { $('installTxt').textContent = t('inst.ios'); }
+  $('iosUpd').hidden = !isIOS;
+  if (!navigator.bluetooth) {
+    $('connect').hidden = true; $('demoBtn').classList.add('primary');
+    $('noBle').hidden = false; $('noBle').textContent = t(isIOS ? 'noble.ios' : 'noble.other');
+    delete $('emptyTxt').dataset.i18n; $('emptyTxt').textContent = t('empty.noBle');
+  }
+}
+
+/* ---------------- mise à jour automatique (version.json + Service Worker) ---------------- */
+let pendingUpdate = null, lastCheck = 0, wantReload = false;
+async function checkUpdate() {
+  if (!navigator.onLine || Date.now() - lastCheck < 60e3) return;
+  lastCheck = Date.now();
+  try {
+    const v = await (await fetch('version.json', { cache: 'no-store' })).json();
+    const kind = updateKind(APP_VERSION, v);
+    if (!kind) return;
+    const reg = await navigator.serviceWorker?.getRegistration();
+    await reg?.update().catch(() => {});
+    pendingUpdate = { kind, version: v.currentVersion };
+    maybeApplyUpdate();
+  } catch { /* hors ligne : on réessaiera */ }
+}
+// Correctif : appliqué sans rien demander, mais jamais pendant une session Bluetooth (on attend la déconnexion).
+// Nouvelle version : bannière « Mettre à jour / Plus tard » (Plus tard = pas avant 24 h). Obligatoire : pas de « Plus tard ».
+function maybeApplyUpdate() {
+  const u = pendingUpdate; if (!u) return;
+  if (u.kind === 'silent') { if (!linked()) applyUpdate(); return; }
+  const snooze = ls.get('updSnooze', {});
+  if (u.kind === 'notify' && snooze.v === u.version && Date.now() - snooze.at < 86400e3) return;
+  if (banner.has('upd')) return;
+  banner('upd', `<p><b>${t(u.kind === 'force' ? 'upd.forceT' : 'upd.newT', { v: u.version })}</b> ${t(u.kind === 'force' ? 'upd.forceX' : 'upd.newX')}</p>
+    <div class="actions"><button class="btn primary" type="button" data-go>${t('upd.now')}</button>${u.kind === 'force' ? '' : `<button class="btn ghost" type="button" data-later>${t('btn.later')}</button>`}</div>`,
+  (el) => {
+    el.querySelector('[data-go]').onclick = () => ((S.speed ?? 0) > 1 ? toast(t('upd.stopFirst')) : applyUpdate(true));
+    el.querySelector('[data-later]')?.addEventListener('click', () => ls.put('updSnooze', { v: u.version, at: Date.now() }));
+  }, u.kind === 'force' ? 'force' : '');
+}
+async function applyUpdate(manual = false) {
+  // Anti-boucle : GitHub Pages garde les fichiers 10 min en cache CDN ; si version.json est neuf mais pas encore app.js,
+  // on ne relance pas un rechargement automatique pour la même version avant 15 min.
+  const last = ls.get('updTry', {}), v = pendingUpdate?.version;
+  if (!manual && last.v === v && Date.now() - last.at < 15 * 60e3) return;
+  ls.put('updTry', { v, at: Date.now() });
+  wantReload = true;
+  const reg = await navigator.serviceWorker?.getRegistration();
+  const sw = reg?.waiting ?? (await new Promise((r) => { // attend la fin du téléchargement du nouveau Service Worker (15 s max)
+    const inst = reg?.installing; if (!inst) return r(null);
+    inst.addEventListener('statechange', () => inst.state === 'installed' && r(inst));
+    setTimeout(() => r(null), 15000);
+  }));
+  if (sw) sw.postMessage('skip'); else location.reload(); // controllerchange → rechargement
+}
+navigator.serviceWorker?.addEventListener('controllerchange', () => { if (wantReload) location.reload(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+addEventListener('focus', checkUpdate);
 $('updBtn').onclick = async () => {
-  if (!navigator.onLine) return toast('Pas de réseau : mise à jour impossible pour l\'instant');
-  try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch {}
-  location.reload();
+  if (!navigator.onLine) return toast(t('upd.offline'));
+  $('updBtn').classList.add('busy'); lastCheck = 0; await checkUpdate(); $('updBtn').classList.remove('busy');
+  if (!pendingUpdate) toast(t('upd.upToDate', { v: APP_VERSION }));
+  else if (pendingUpdate.kind === 'silent') applyUpdate(true);
 };
+// Ceinture de sécurité (iPhone surtout) : 5 appuis rapides sur le logo = vider le cache de l'appli et recharger.
+// Les données (calibration, records, trajets) sont dans localStorage/IndexedDB : elles restent.
+let taps = [];
+$('logo').onclick = async () => {
+  const now = Date.now(); taps = [...taps.filter((x) => now - x < 2000), now];
+  if (taps.length < 5) return;
+  taps = [];
+  if (!navigator.onLine) return toast(t('upd.offline'));
+  toast(t('upd.hard'));
+  for (const r of (await navigator.serviceWorker?.getRegistrations()) ?? []) await r.unregister();
+  for (const k of (await caches?.keys()) ?? []) await caches.delete(k);
+  location.replace(`./?v=${Date.now()}${location.hash}`);
+};
+
+/* ---------------- démarrage ---------------- */
+function afterLang() {
+  document.title = t('meta.title'); document.querySelector('meta[name=description]').content = t('meta.desc');
+  drawGauge(); buildSettings(); buildPrefs(); compat(); route(); onLinkChange(); renderTrips();
+  set('appVer', APP_VERSION); $('aboutLink').href = lang === 'fr' ? 'a-propos.html' : 'about.html';
+  const u = new URL(location.href); if (u.searchParams.has('v')) { u.searchParams.delete('v'); history.replaceState(null, '', u); }
+}
+drawGauge();
+requestAnimationFrame(frame); // l'aiguille démarre tout de suite, sans attendre le réseau
+netBadge();
+await setLang(pickLang(prefs.lang));
+afterLang();
+const demoLink = new URLSearchParams(location.search).has('demo'); // lien partageable « essayer la démo »
+if (demoLink) startSim(); else if (!ls.get('toured', false)) showTour(0);
+setTimeout(tireBanners, 2500); setInterval(tireBanners, 10 * 60e3);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => checkUpdate()).catch(() => {});
