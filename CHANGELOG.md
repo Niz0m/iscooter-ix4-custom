@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] — 2026-12-03
+
+### Changed
+- Interface entièrement redessinée dans le langage visuel d'Apple (iOS) : couleurs système, chiffres arrondis, tuiles façon app Santé, réglages en liste groupée façon Réglages, grands titres, barre d'onglets flottante en verre, interrupteurs et contrôles segmentés iOS. Plus de halos néon.
+- Tuiles du compteur : libellé, valeur, détail ; plus aucun texte coupé. La grille ne laisse plus de trou.
+- Compteur en paysage : jauge fixe à gauche, toutes les mesures à droite.
+- Barre du haut épurée (logo sur le compteur, retour + titre ailleurs), onglets du bas avec repère actif, vrais interrupteurs, sélecteurs, profils avec coche.
+- Thème clair plus contrasté ; palettes Nuit et Plein soleil adaptées.
+- Records en liste façon Réglages, écran de démarrage avec l'icône, état vide des trajets illustré, réglages lisibles même sans trottinette connectée.
+
 ## [1.2.0] — 2026-12-03
 
 ### Added
