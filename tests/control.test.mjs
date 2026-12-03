@@ -96,3 +96,27 @@ test('sauvegarde des réglages d\'origine une seule fois', async () => {
   assert.deepEqual(c.saveOrigin(), o);
   assert.equal(o.vmax, 25);
 });
+
+test('préchauffage : ÉCO à froid, profil choisi une fois chaud, Boost bloqué entre-temps', async () => {
+  const { state, c } = fake();
+  Object.assign(state, { mode: 3, vmax: 45, motorTemp: 18 });
+  c.setWarmup({ on: true, profile: 'sport' });
+  assert.match(await c.tick(), /Préchauffage/);
+  assert.equal(state.mode, 1);
+  await assert.rejects(c.startBoost(30), /Préchauffage/);
+  state.mode = 3; // bouton Sport de la trottinette pendant la chauffe
+  assert.match(await c.tick(), /ré-appliqué/); assert.equal(state.mode, 1);
+  state.motorTemp = 31; state.speed = 20; // chaud, en roulant
+  assert.match(await c.tick(), /Moteur chaud/);
+  assert.deepEqual([state.mode, state.vmax], [3, 40]);
+  assert.equal(await c.tick(), null);
+  c.warmReset(); assert.equal(await c.tick(), null); // reconnexion moteur déjà chaud : rien
+});
+
+test('préchauffage : rien sans liaison ni sans réglage', async () => {
+  const { state, c } = fake();
+  state.motorTemp = 10;
+  assert.equal(await c.tick(), null); // pas activé
+  c.setWarmup({ on: true, profile: 'sport' });
+  assert.equal(await c.tick({ live: false }), null);
+});

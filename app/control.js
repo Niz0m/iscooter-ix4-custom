@@ -3,6 +3,9 @@
 import { CMD, CONFIRM, VMAX_MAX, capOf } from './protocol.js';
 
 export const BRIDAGE_KMH = 25;
+// Préchauffage : ÉCO (25 km/h, accélération douce) tant que le moteur est sous WARM_C ; ensuite le profil choisi.
+// Sécurité : si la sonde ne monte pas (hiver), le profil est appliqué au bout de 10 min quand même.
+export const WARM_C = 30, WARM_MAX_MS = 10 * 60e3;
 // Erreurs : message FR (tests) + clé stable pour la traduction dans l'app.
 const fail = (key, msg, vars) => Object.assign(new Error(msg), { key, vars });
 export const LABEL = { vmax: 'Vitesse max', mode: 'Mode', cruise: 'Régulateur', kickStart: 'Démarrage', light: 'Phare', lock: 'Verrou' };
@@ -29,6 +32,8 @@ export function makeControl({ state, write, storage, delay = (ms) => new Promise
   const put = (k, v) => storage.setItem('ix4.' + k, JSON.stringify(v));
   const moving = () => (state.speed ?? 0) > 1;
   const boost = { end: 0, saved: null };
+  const warm = { phase: 'off', since: 0 }; // off → warming → done (remis à off à la déconnexion)
+  const warmCfg = () => ({ on: false, profile: 'sport', ...get('warmup', {}) });
   let busy = false;
 
   async function waitFor(fn) {
@@ -55,7 +60,9 @@ export function makeControl({ state, write, storage, delay = (ms) => new Promise
   async function applyRaw(p) { for (const k of KEYS) if (p[k] != null) await set(k, p[k]); }
 
   return {
-    send, set, moving, bridage, boost,
+    send, set, moving, bridage, boost, warm, warmCfg,
+    setWarmup(cfg) { put('warmup', cfg); if (!cfg.on) warm.phase = 'off'; },
+    warmReset() { warm.phase = 'off'; },
     snapshot: () => ({ mode: state.mode, vmax: state.vmax, cruise: state.cruise, kickStart: state.kickStart }),
     /** Sauvegarde les réglages d'origine (une seule fois). */
     saveOrigin() { if (!get('origin', null) && state.vmax != null) put('origin', this.snapshot()); return get('origin', null); },
@@ -91,6 +98,7 @@ export function makeControl({ state, write, storage, delay = (ms) => new Promise
       return run(async () => {
         if (bridage()) throw fail('bridBoost', 'Bridage actif : Boost interdit');
         if (danger) throw fail('alertBoost', 'Alerte en cours : Boost interdit');
+        if (warm.phase === 'warming') throw fail('warmBoost', 'Préchauffage en cours : Boost interdit');
         if (boost.end) return;
         boost.saved = { mode: state.mode, vmax: state.vmax, kickStart: state.kickStart };
         // Plein potentiel BLE : SPORT + 45 km/h + démarrage à zéro (l'élan n'agit qu'au départ, sans risque en roulant).
@@ -115,11 +123,34 @@ export function makeControl({ state, write, storage, delay = (ms) => new Promise
     },
 
     /** À appeler régulièrement : fin du Boost, coupure si alerte, bridage maintenu. */
-    async tick({ danger = false } = {}) {
+    async tick({ danger = false, live = true } = {}) {
       if (busy) return null;
       if (boost.end && (Date.now() > boost.end || danger)) { await this.stopBoost(); return danger ? 'Boost coupé (alerte)' : 'Fin du Boost'; }
       if (danger && get('active', null) === 'extreme') { await this.apply({ ...PROFILES.sport, key: 'sport' }); return 'Extrême coupé (alerte) → Sport'; }
       if (bridage() && bridageBroken() && !boost.end) { await this.setBridage(true); return 'Bridage ré-appliqué'; }
+      if (live) return this.warmTick({ danger });
+      return null;
+    },
+
+    /** Préchauffage moteur (appelé par tick). */
+    async warmTick({ danger = false } = {}) {
+      const cfg = warmCfg(), temp = state.motorTemp;
+      if (!cfg.on || temp == null || warm.phase === 'done' || boost.end) return null;
+      if (warm.phase === 'off') {
+        if (temp >= WARM_C) { warm.phase = 'done'; return null; } // déjà chaud
+        warm.phase = 'warming'; warm.since = Date.now();
+        await run(() => applyRaw({ mode: 1 }));
+        return 'Préchauffage';
+      }
+      if (temp >= WARM_C || Date.now() - warm.since > WARM_MAX_MS) {
+        const key = cfg.profile === 'extreme' && danger ? 'sport' : cfg.profile;
+        let p = clamp({ ...(PROFILES[key] ?? PROFILES.sport) });
+        if (moving()) p = { mode: p.mode, vmax: p.vmax }; // démarrage/régulateur : seulement à l'arrêt
+        await run(() => applyRaw(p));
+        warm.phase = 'done'; put('active', key);
+        return 'Moteur chaud';
+      }
+      if (capNow() > BRIDAGE_KMH) { await run(() => applyRaw({ mode: 1 })); return 'Préchauffage ré-appliqué'; }
       return null;
     },
   };

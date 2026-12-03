@@ -28,9 +28,25 @@ const R = (s) => decodeReport(parseFrame(fromHex(s)));
 
 test('repos : état 0x20', () => {
   assert.deepEqual(R('1a a1 20 03 12 00 00 00 53 00 00 00 19 00 00 00 00 20 20 20 02 03 0d 03 0a 1f f1'), {
-    light: false, brake: false, locked: false, battery: 83, speed: 0, vmax: 25,
+    light: false, rearLight: false, moodLight: false, rightIndicatorRaw: false, leftIndicatorRaw: false,
+    brake: false, locked: false, battery: 83, speed: 0, vmax: 25,
     mode: 0, cruise: false, kickStart: false,
   });
+});
+
+test('octet 5 = masque d\'éclairage (APK 1.0.20 + capture 2026-12-01)', () => {
+  const lights = (m) => {
+    const r = decodeReport(parseFrame(buildFrame(0x20, 0x03, [m, 0, 0, 83, 0, 0, 0, 25, 0, 0, 0, 0, 0x20, 0x20, 0x20, 2, 3, 0x0d])));
+    return [r.light, r.rearLight, r.moodLight, r.rightIndicatorRaw, r.leftIndicatorRaw];
+  };
+  //                      phare  arrière ambiance bit02  bit04
+  assert.deepEqual(lights(0x00), [false, false, false, false, false]);
+  assert.deepEqual(lights(0x02), [false, false, false, true, false]); // clignotant seul : phare éteint
+  assert.deepEqual(lights(0x04), [false, false, false, false, true]); // clignotant seul : phare éteint
+  assert.deepEqual(lights(0x08), [false, true, false, false, false]);
+  assert.deepEqual(lights(0x10), [true, false, false, false, false]);
+  assert.deepEqual(lights(0x18), [true, true, false, false, false]); // phare allumé par l'app
+  assert.deepEqual(lights(0x19), [true, true, true, false, false]); // phare allumé par le bouton
 });
 
 test('repos : moteur 0x21 (app : 51,9 V, 666 km, 25 °C)', () => {
@@ -90,5 +106,5 @@ test('buildFrame = octets exacts envoyés par l\'app', () => {
 
 test('réponses courtes de la trottinette acceptées', () => {
   assert.ok(parseFrame(fromHex('1a a1 36 05 00 3f 56 1f f1')));
-  assert.ok(parseFrame(fromHex('1a a1 61 04 0a 45 55 00 00 00 00 00 00 00 00 02 66 1f f1')));
+  assert.ok(parseFrame(fromHex('1a a1 61 04 0a 45 55 00 00 00 00 00 00 00 00 02 66 1f f1'))); // n° de série masqué (CRC règle trottinette recalculé)
 });

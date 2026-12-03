@@ -78,6 +78,28 @@ test('chrono : bruit, départ lancé, abandon', () => {
   assert.equal(brid.state, 'done'); near(brid.result, 4.8, 0.01);
 });
 
+test('chrono : temps 0→25 / 0→35 et essai raté remis à 0', () => {
+  const ok = run((s) => Math.max(0, (s - 2) * 4)); // 25 à 8,25 s → 6,0 s ; 35 à 10,75 s → 8,5 s
+  near(ok.splits[25], 6.0, 0.01); near(ok.splits[35], 8.5, 0.01); near(ok.splits[45], 11.0, 0.01);
+  const stall = run((s) => Math.min(42, s * 5)); // plafonne à 42 : jamais 45
+  assert.equal(stall.state, 'fail'); assert.equal(stall.elapsed, 0); assert.equal(stall.result, null);
+  near(stall.splits[25], 4.8, 0.01); near(stall.splits[35], 6.8, 0.01); assert.equal(stall.splits[45], undefined);
+  const drop = run((s) => (s < 4 ? s * 5 : Math.max(8, 20 - (s - 4) * 2))); // ralentit avant 25
+  assert.equal(drop.state, 'fail'); assert.deepEqual(drop.splits, {});
+});
+
+test('double appui à fond → Boost', () => {
+  const feed = (seq) => { const d = C.makeDoubleTap(); return seq.map(([t, a]) => d.feed(t, a)); };
+  // lâché, à fond, lâché, à fond en 1,3 s → détecté au 2e appui
+  assert.deepEqual(feed([[0, 0.2], [330, 20], [660, 0.5], [990, 0.3], [1320, 22]]), [false, false, false, false, true]);
+  // deux appuis trop espacés (> 2,5 s) : rien
+  assert.ok(!feed([[0, 0.2], [330, 20], [660, 0.5], [4000, 22]]).includes(true));
+  // gaz partiels (5 A) : rien
+  assert.ok(!feed([[0, 0.2], [330, 5], [660, 0.5], [990, 5]]).includes(true));
+  // à fond maintenu (pas de relâché entre) : rien
+  assert.ok(!feed([[0, 0.2], [330, 20], [660, 21], [990, 22]]).includes(true));
+});
+
 test('une seule version partout', () => {
   const v = JSON.parse(readFileSync('package.json')).version;
   assert.equal(JSON.parse(readFileSync('app/version.json')).currentVersion, v);

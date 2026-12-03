@@ -212,6 +212,17 @@
       <select id="boostSec"><option value="15">15 s</option><option value="30" selected>30 s</option><option value="60">60 s</option></select>
       <button id="boostBtn" class="btn boost" type="button">BOOST</button>
     </div>
+    <div class="field"><label for="tapBoost" data-i18n="set.tapBoost">Double appui rapide à fond sur l'accélérateur = Boost 30 s</label><input id="tapBoost" type="checkbox" class="switch"></div>
+  </div>
+
+  <div class="card" id="warmCard">
+    <div class="k"><span data-i18n="set.warm">Préchauffage du moteur</span><em data-i18n="set.warmSub">ÉCO doux jusqu'à 30 °C, puis le profil choisi</em></div>
+    <p class="note" data-i18n="set.warmTxt">À chaque connexion, tant que le moteur est froid : mode ÉCO (25 km/h, accélération douce), Boost bloqué. À 30 °C (ou après 10 min) le profil choisi est appliqué et on peut dépasser 25 km/h.</p>
+    <div class="row">
+      <label class="sr" for="warmProf" data-i18n="set.warmAfter">Profil une fois chaud</label>
+      <select id="warmProf"></select>
+      <button id="warmBtn" class="btn" type="button" aria-pressed="false" data-i18n="set.warmOn">Activer le préchauffage</button>
+    </div>
   </div>
 
   <div class="card">
@@ -255,6 +266,9 @@
 <section id="v-trips" class="view" hidden>
   <div class="card recs">
     <div><span class="k" data-i18n="rec.vmax">Vitesse max (tous trajets)</span><b><span id="recVmax">--</span> <small data-u="speed">km/h</small></b></div>
+    <div><span class="k" data-i18n="rec.gps">Vitesse max GPS</span><b><span id="recGps">--</span> <small data-u="speed">km/h</small></b></div>
+    <div><span class="k" data-i18n="rec.c25">Meilleur 0 → 25</span><b><span id="recC25">--</span> <small>s</small></b></div>
+    <div><span class="k" data-i18n="rec.c35">Meilleur 0 → 35</span><b><span id="recC35">--</span> <small>s</small></b></div>
     <div><span class="k" data-i18n="rec.chrono">Meilleur 0 → 45</span><b><span id="recChrono">--</span> <small>s</small></b></div>
   </div>
   <div class="actions"><button id="expCsv" class="btn" type="button" data-i18n="trips.csv">Exporter CSV</button><button id="expJson" class="btn ghost" type="button" data-i18n="trips.json">Exporter JSON</button></div>
@@ -306,7 +320,7 @@
 
   <div class="card" id="recCard">
     <h2 data-i18n="rec.title">Records</h2>
-    <p class="note"><span data-i18n="rec.vmax">Vitesse max (tous trajets)</span> : <b id="recVmax2">--</b> · <span data-i18n="rec.chrono">Meilleur 0 → 45</span> : <b id="recChrono2">--</b></p>
+    <p class="note"><span data-i18n="rec.vmax">Vitesse max (tous trajets)</span> : <b id="recVmax2">--</b> · <span data-i18n="rec.gps">Vitesse max GPS</span> : <b id="recGps2">--</b> · <span data-i18n="rec.chronos">Meilleurs 0 → 25 / 35 / 45</span> : <b id="recChrono2">--</b></p>
     <button id="resetRec" class="btn danger" type="button" data-i18n="rec.reset">Réinitialiser les records</button>
   </div>
 
