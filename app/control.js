@@ -3,12 +3,14 @@
 import { CMD, CONFIRM, VMAX_MAX, capOf } from './protocol.js';
 
 export const BRIDAGE_KMH = 25;
+// En roulant doucement (≤ 20 km/h), tous les réglages restent permis ; au-dessus, seulement réduire la vitesse.
+export const SLOW_KMH = 20;
 // Préchauffage : ÉCO (25 km/h, accélération douce) tant que le moteur est sous WARM_C ; ensuite le profil choisi.
 // Sécurité : si la sonde ne monte pas (hiver), le profil est appliqué au bout de 10 min quand même.
 export const WARM_C = 30, WARM_MAX_MS = 10 * 60e3;
 // Erreurs : message FR (tests) + clé stable pour la traduction dans l'app.
 const fail = (key, msg, vars) => Object.assign(new Error(msg), { key, vars });
-export const LABEL = { vmax: 'Vitesse max', mode: 'Mode', cruise: 'Régulateur', kickStart: 'Démarrage', light: 'Phare', lock: 'Verrou' };
+const LABEL = { vmax: 'Vitesse max', mode: 'Mode', cruise: 'Régulateur', kickStart: 'Démarrage', light: 'Phare', lock: 'Verrou' };
 
 // Ce que l'iX4 permet VRAIMENT : mode (plafond fixe 15/25/35, ou Sport = vitesse max 1-45), régulateur, démarrage avec élan.
 // Pas de courant max ni de rampe en BLE : le mode règle aussi la nervosité (Sport le plus vif, Marche/Éco les plus doux).
@@ -25,12 +27,12 @@ export const PROFILES = {
 };
 const KEYS = ['mode', 'vmax', 'cruise', 'kickStart']; // ordre d'envoi : le mode d'abord (peut toucher la vitesse)
 
-export function makeControl({ state, write, storage, delay = (ms) => new Promise((r) => setTimeout(r, ms)), timeout = 3000 }) {
+export function makeControl({ state, write, storage, sim = () => false, delay = (ms) => new Promise((r) => setTimeout(r, ms)), timeout = 3000 }) {
   let queue = Promise.resolve();
   const send = (frame) => (queue = queue.catch(() => {}).then(() => write(frame)));
   const get = (k, d) => { try { return JSON.parse(storage.getItem('ix4.' + k)) ?? d; } catch { return d; } };
   const put = (k, v) => storage.setItem('ix4.' + k, JSON.stringify(v));
-  const moving = () => (state.speed ?? 0) > 1;
+  const moving = () => !sim() && (state.speed ?? 0) > SLOW_KMH; // démo : rien de réel, tout est permis
   const boost = { end: 0, saved: null };
   const warm = { phase: 'off', since: 0 }; // off → warming → done (remis à off à la déconnexion)
   const warmCfg = () => ({ on: false, profile: 'sport', ...get('warmup', {}) });
@@ -88,7 +90,7 @@ export function makeControl({ state, write, storage, delay = (ms) => new Promise
         if (key === 'vmax' && bridage() && value > BRIDAGE_KMH) throw fail('bridMax', `Bridé : ${BRIDAGE_KMH} km/h max`);
         if (key === 'mode' && bridage() && value === 2) throw fail('bridRace', 'Bridé : Race (35 km/h) interdit');
         const lowering = (key === 'vmax' || key === 'mode') && capFor({ [key]: value }) <= capNow();
-        if (moving() && key !== 'light' && !lowering) throw fail('stopFirst', 'Arrête-toi pour changer ce réglage');
+        if (moving() && key !== 'light' && !lowering) throw fail('stopFirst', 'Ralentis sous 20 km/h pour changer ce réglage');
         await set(key, value);
         put('active', null);
       });

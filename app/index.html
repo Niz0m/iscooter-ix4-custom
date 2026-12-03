@@ -113,7 +113,7 @@
         <div class="cap"><span data-i18n="dash.maxShort">MAX</span> <span id="vmax">--</span></div>
         <svg class="scoot"><use href="#i-scooter"/></svg>
       </div>
-      <div id="tripMax" class="tripmax" title="Vitesse max du trajet"><small data-i18n="dash.tripMax">Max trajet</small><b><span id="tripMaxV">0</span> <span data-u="speed">km/h</span></b><span id="recBadge" class="rec" hidden><svg><use href="#i-star"/></svg><span data-i18n="dash.record">Record</span></span></div>
+      <div id="tripMax" class="tripmax"><small data-i18n="dash.tripMax">Max trajet</small><b><span id="tripMaxV">0</span> <span data-u="speed">km/h</span></b><span id="recBadge" class="rec" hidden><svg><use href="#i-star"/></svg><span data-i18n="dash.record">Record</span></span></div>
     </div>
 
     <!-- état vide : rien de connecté -->
@@ -157,8 +157,10 @@
       </div>
       <!-- ambiance Sport : modes et Boost à portée de pouce -->
       <div class="sportbar">
+        <div class="k2 sporthint" data-i18n="sport.modes">Mode de conduite : touche pour changer</div>
         <div class="seg4 quickmode" id="quickMode"></div>
         <button id="boostBig" class="btn boost big" type="button" data-i18n-aria="boost.aria" aria-label="Lancer ou arrêter le Boost">BOOST</button>
+        <div class="k2 sporthint" data-i18n="sport.boost">Boost : pleine vitesse quelques secondes, puis retour au réglage</div>
       </div>
       <div class="actions dock">
         <button id="disconnect" class="btn" type="button"><svg><use href="#i-bt"/></svg><span id="discTxt" data-i18n="btn.disconnect">Déconnecter</span></button>
@@ -343,9 +345,8 @@
     <p class="note" data-i18n="sty.txt">Choisis un thème tout prêt, puis ajuste à ta sauce. Tout est gardé sur le téléphone.</p>
     <div class="k" data-i18n="lay.title">Ambiance</div>
     <div id="layouts" class="layouts"></div>
-    <div class="field"><label for="sideSel" data-i18n="sty.side">Commandes du profil sportif</label><select id="sideSel"><option value="left" data-i18n="sty.left">À gauche (pouce libre)</option><option value="right" data-i18n="sty.right">À droite</option></select></div>
+    <div class="field"><label for="sideSel" data-i18n="sty.side">Boutons Mode et Boost (profil Sport, téléphone couché)</label><select id="sideSel"><option value="left" data-i18n="sty.left">À gauche (pouce libre)</option><option value="right" data-i18n="sty.right">À droite</option></select></div>
     <div class="field"><label for="accentIn" data-i18n="sty.accent">Couleur principale</label><input id="accentIn" type="color"></div>
-    <div class="field"><label for="glowChk" data-i18n="sty.glow">Effet néon (halo)</label><input id="glowChk" type="checkbox" class="switch"></div>
     <div class="field"><label for="animChk" data-i18n="sty.anim">Animation de démarrage</label><input id="animChk" type="checkbox" class="switch"></div>
     <div class="field"><label for="sizeSel" data-i18n="sty.size">Taille de la jauge</label><select id="sizeSel"><option value="s" data-i18n="sty.s">Petite</option><option value="m" data-i18n="sty.m">Normale</option><option value="l" data-i18n="sty.l">Grande</option></select></div>
     <div class="k" data-i18n="sty.tiles">Tuiles affichées</div>

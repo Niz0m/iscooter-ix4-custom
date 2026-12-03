@@ -123,7 +123,7 @@ main { padding: 4px 16px 24px; max-width: 1100px; margin: 0 auto; }
 /* ---------- compteur ---------- */
 .dash { display: grid; gap: 12px; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-flow: row dense; }
 .live, .L, .R, .B { display: contents; }
-.gauge-wrap { grid-column: 1 / -1; order: -2; position: relative; width: min(80vw, 37dvh, 380px); aspect-ratio: 1; margin: 0 auto 22px;
+.gauge-wrap { grid-column: 1 / -1; order: -2; position: relative; width: min(94vw, calc(var(--gs) * min(80vw, 37dvh, 380px))); aspect-ratio: 1; margin: 0 auto 22px;
   -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
 #empty { grid-column: 1 / -1; order: -1; }
 .sportbar { grid-column: 1 / -1; order: 99; }
@@ -226,8 +226,8 @@ details[open] > summary::after { transform: rotate(45deg); }
 #splash.gone { opacity: 0; pointer-events: none; }
 
 /* style perso */
-body[data-size="s"] .gauge-wrap { width: min(66vw, 29dvh, 300px); }
-body[data-size="l"] .gauge-wrap { width: min(92vw, 44dvh, 460px); }
+/* Taille de la jauge : un facteur appliqué à la largeur de chaque disposition (sinon les ambiances l'écrasent) */
+body { --gs: 1; } body[data-size="s"] { --gs: .8; } body[data-size="l"] { --gs: 1.2; }
 input[type=color] { width: 44px; height: 32px; border: 0; border-radius: 8px; background: none; padding: 0; cursor: pointer; }
 input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color]::-webkit-color-swatch { border: 0; border-radius: 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
@@ -245,12 +245,12 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
 .quickmode { margin: 0; }
 #quickMode button { min-height: 84px; font-size: 1rem; } /* ≥ 22 mm : visable avec des gants, en roulant */
 .btn.big { min-height: 88px; font-size: 1.375rem; letter-spacing: .1em; font-weight: 800; border-radius: 22px; }
-body[data-profile="tech"] .gauge-wrap { width: min(64vw, 29dvh, 320px); }
 body[data-profile="tour"] [data-tile="range"] > b, body[data-profile="night"] [data-tile="range"] > b, body[data-profile="sun"] [data-tile="range"] > b,
 body[data-profile="daily"] [data-tile="range"] > b { font-size: 2.25rem; }
-body[data-arr="flow"] .gauge-wrap { width: min(86vw, 42dvh, 440px); }
+body[data-arr="flow"] .gauge-wrap { width: min(94vw, calc(var(--gs) * min(86vw, 42dvh, 440px))); }
+body[data-profile="tech"] .gauge-wrap { width: min(94vw, calc(var(--gs) * min(64vw, 29dvh, 320px))); } /* après flow : Tech est aussi en flow */
 body[data-arr="sport"] .dash { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "g g g" "e e e" "t1 t2 t3" "t4 t5 t6" "sb sb sb" "d d d"; gap: 8px; }
-body[data-arr="sport"] .gauge-wrap { grid-area: g; width: min(76vw, 31dvh, 360px); }
+body[data-arr="sport"] .gauge-wrap { grid-area: g; width: min(94vw, calc(var(--gs) * min(76vw, 31dvh, 360px))); }
 body[data-arr="sport"] #empty { grid-area: e; } body[data-arr="sport"] .sportbar { grid-area: sb; display: grid; } body[data-arr="sport"] .dock { grid-area: d; }
 body[data-arr="sport"] [data-tile="batt"] { grid-area: t1; } body[data-arr="sport"] [data-tile="temp"] { grid-area: t2; }
 body[data-arr="sport"] [data-tile="volt"] { grid-area: t3; } body[data-arr="sport"] [data-tile="power"] { grid-area: t4; }
@@ -423,7 +423,7 @@ dialog[open] { animation: pop .3s var(--ease); }
 @media (orientation: landscape) and (min-width: 600px) {
   body:not([data-arr="sport"]) .dash { grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr); align-items: start; column-gap: 16px; }
   body:not([data-arr="sport"]) .gauge-wrap { grid-column: 1; grid-row: 1; position: sticky; top: calc(var(--top) + env(safe-area-inset-top) + 8px); margin: 0 auto;
-    width: min(100%, calc(100dvh - var(--top) - var(--nav) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px), 440px); }
+    width: min(100%, calc(var(--gs) / 1.2 * (100dvh - var(--top) - var(--nav) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px)), calc(var(--gs) * 440px)); }
   body:not([data-arr="sport"]) #empty { grid-column: 2; grid-row: 1; align-self: center; }
   body:not([data-arr="sport"]) .live { display: grid; grid-column: 2; grid-row: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; grid-auto-flow: row dense; }
   body[data-profile="tech"] .live { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
@@ -434,13 +434,12 @@ dialog[open] { animation: pop .3s var(--ease); }
   .tile { min-height: 0; padding: 12px 14px; } .tile > b { font-size: 1.5rem; }
   .gtile { padding-right: 64px; } .gball { width: 40px; height: 40px; right: 12px; bottom: 12px; } .gtile .sub { font-size: .75rem; }
   .B .chrono .cx { display: none; }
-  body[data-size="s"] .gauge-wrap { width: min(100%, 44dvh); } body[data-size="l"] .gauge-wrap { width: min(100%, 72dvh); }
   body[data-arr="sport"] .dash { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) repeat(2, minmax(0, .8fr));
     grid-template-areas: "sb g t1 t2" "sb g t3 t4" "sb g t5 t6" "e e e e" "d d d d"; align-items: stretch; }
   body[data-arr="sport"][data-side="right"] .dash { grid-template-columns: repeat(2, minmax(0, .8fr)) minmax(0, 1.1fr) minmax(0, 1fr);
     grid-template-areas: "t1 t2 g sb" "t3 t4 g sb" "t5 t6 g sb" "e e e e" "d d d d"; }
-  body[data-arr="sport"] .gauge-wrap { width: min(100%, 52dvh); align-self: center; }
-  body[data-arr="sport"] .sportbar { grid-template-rows: 1fr auto; }
+  body[data-arr="sport"] .gauge-wrap { width: min(100%, calc(var(--gs) * 52dvh)); align-self: center; }
+  body[data-arr="sport"] .sportbar { grid-template-rows: auto 1fr auto auto; }
   body[data-arr="sport"] .quickmode { grid-template-columns: 1fr 1fr; }
   body[data-arr="sport"] #quickMode button { min-height: 72px; } body[data-arr="sport"] .btn.big { min-height: 76px; }
 }
@@ -452,3 +451,4 @@ dialog[open] { animation: pop .3s var(--ease); }
   *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition: none !important; }
   body.overspeed::after { opacity: 1; }
 }
+.sporthint { text-align: center; margin: 0; }
