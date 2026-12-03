@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [1.3.0] — 2026-12-03
+## [1.2.1] — 2026-12-03
 
 ### Changed
 - Interface entièrement redessinée dans le langage visuel d'Apple (iOS) : couleurs système, chiffres arrondis, tuiles façon app Santé, réglages en liste groupée façon Réglages, grands titres, barre d'onglets flottante en verre, interrupteurs et contrôles segmentés iOS. Plus de halos néon.

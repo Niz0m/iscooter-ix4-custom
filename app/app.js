@@ -7,7 +7,7 @@ import { makeFrame, project, averageStill, level } from './gmeter.js';
 import { t, lang, pickLang, setLang, applyI18n } from './i18n.js';
 import { allTrips, addTrip, clearTrips } from './store.js';
 
-const APP_VERSION = '1.3.0'; // = package.json = version.json = sw.js (vérifié par les tests)
+const APP_VERSION = '1.2.1'; // = package.json = version.json = sw.js (vérifié par les tests)
 const $ = (id) => document.getElementById(id);
 const ls = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem('ix4.' + k)) ?? d; } catch { return d; } },
