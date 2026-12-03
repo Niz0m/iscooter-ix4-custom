@@ -12,7 +12,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 export const G0 = 9.80665;
 
 /** Droite de l'écran dans le repère du téléphone selon screen.orientation.angle (0/90/180/270). */
-export function screenRight(angle = 0) {
+function screenRight(angle = 0) {
   return { 0: [1, 0, 0], 90: [0, -1, 0], 180: [-1, 0, 0], 270: [0, 1, 0] }[((angle % 360) + 360) % 360] ?? [1, 0, 0];
 }
 

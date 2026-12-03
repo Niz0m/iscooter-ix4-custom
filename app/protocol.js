@@ -11,7 +11,7 @@ export const MODES = ['MARCHE', 'ÉCO', 'RACE', 'SPORT'];
 export const MODE_CAP = [15, 25, 35, null];
 export const capOf = (mode, vmax) => (mode === 3 ? vmax : MODE_CAP[mode]);
 
-export function crc16(bytes, start, end) {
+function crc16(bytes, start, end) {
   let c = 0xffff;
   for (let i = start; i < end; i++) {
     c ^= bytes[i];

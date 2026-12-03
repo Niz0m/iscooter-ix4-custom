@@ -113,7 +113,7 @@ function render() {
     mk.setAttribute('x1', x1); mk.setAttribute('y1', y1); mk.setAttribute('x2', x2); mk.setAttribute('y2', y2);
   }
   set('vmax', cap == null ? '--' : nf(spd(cap)));
-  const m = $('mode'); set('mode', S.mode != null ? MODES[S.mode] : '--'); m.className = `badge m${S.mode ?? ''}`;
+  const m = $('mode'); set('mode', S.mode != null ? modeName(S.mode) : '--'); m.className = `badge m${S.mode ?? ''}`;
   // batterie + autonomie
   set('batt', nf(S.battery));
   const low = S.battery != null && S.battery <= prefs.battLow;
@@ -310,7 +310,7 @@ async function hello() { // même début de session que l'app officielle : 41 00
   for (const f of CMD.hello()) await ctl.send(f);
 }
 setInterval(() => { if (helloSent && ble()) ctl.send(CMD.heartbeat()).catch(() => {}); }, 1000);
-const ctl = makeControl({ state: S, write, storage: localStorage });
+const ctl = makeControl({ state: S, write, storage: localStorage, sim: () => !!simTimer });
 const errTxt = (e) => (e.key ? t('ctl.' + e.key, { what: t('set.k.' + e.vars?.what) }) : e.message);
 const TICK = { 'Préchauffage': 'ctl.warmOn', 'Moteur chaud': 'ctl.warmDone', 'Préchauffage ré-appliqué': 'ctl.warmAgain', 'Fin du Boost': 'ctl.boostEnd', 'Boost coupé (alerte)': 'ctl.boostCut', 'Extrême coupé (alerte) → Sport': 'ctl.extremeCut', 'Bridage ré-appliqué': 'ctl.bridAgain' };
 
@@ -544,7 +544,8 @@ const customs = () => ls.get('custom', []);
 const pname = (k, p) => (k && t(`prof.${k}.name`) !== `prof.${k}.name` ? t(`prof.${k}.name`) : p.name);
 const matches = (p) => p.mode === S.mode && (p.mode !== 3 || Math.min(p.vmax, ctl.bridage() ? BRIDAGE_KMH : 99) === S.vmax)
   && p.cruise === S.cruise && p.kickStart === S.kickStart;
-const desc = (p) => `${MODES[p.mode]} · ${capOf(p.mode, p.vmax)} km/h · ${t(p.cruise ? 'prof.cruise' : 'prof.noCruise')} · ${t(p.kickStart ? 'prof.kick' : 'prof.zero')}`;
+const modeName = (i) => t('mode.' + i); // MARCHE/ÉCO… traduits (WALK/ECO… en anglais)
+const desc = (p) => `${modeName(p.mode)} · ${capOf(p.mode, p.vmax)} km/h · ${t(p.cruise ? 'prof.cruise' : 'prof.noCruise')} · ${t(p.kickStart ? 'prof.kick' : 'prof.zero')}`;
 function buildSettings() {
   $('profiles').innerHTML = Object.entries(PROFILES).map(([k, p]) =>
     `<button class="prof${p.risky ? ' risky' : ''}" type="button" data-p="${k}"><b>${pname(k, p)}</b><small>${desc(p)}</small><small>${t(`prof.${k}.why`)}</small></button>`).join('');
@@ -553,7 +554,7 @@ function buildSettings() {
     if (p.risky && !confirm(t('prof.riskyAsk', { n: pname(k, p), v: p.vmax }))) return;
     act(() => ctl.apply({ ...p, key: k }, { danger: danger() }));
   });
-  $('modeBtns').innerHTML = MODES.map((m, i) => `<button type="button" data-m="${i}">${m}<br><small>${MODE_CAP[i] ? MODE_CAP[i] + ' km/h' : t('set.adjustable')}</small></button>`).join('');
+  $('modeBtns').innerHTML = MODES.map((m, i) => `<button type="button" data-m="${i}">${modeName(i)}<br><small>${MODE_CAP[i] ? MODE_CAP[i] + ' km/h' : t('set.adjustable')}</small></button>`).join('');
   $('modeBtns').querySelectorAll('button').forEach((b) => b.onclick = () => act(() => ctl.setOne('mode', +b.dataset.m)));
   $('quickMode').innerHTML = $('modeBtns').innerHTML; // mêmes boutons de mode, sur le compteur (ambiance Sport)
   $('quickMode').querySelectorAll('button').forEach((b) => b.onclick = () => act(() => ctl.setOne('mode', +b.dataset.m)));
@@ -725,17 +726,24 @@ document.addEventListener('click', (e) => { const h = e.target.closest('[data-he
 /* ---------------- navigation (#dash, #scooter, #trips, #more) : 2 niveaux max, retour Android/iOS natif ---------------- */
 const ROUTES = { dash: ['v-dash', 'nav.dash'], scooter: ['v-set', 'nav.set'], trips: ['v-trips', 'nav.trips'], more: ['v-more', 'nav.more'] };
 function go(r) { if (location.hash.slice(1) !== r) location.hash = r; else route(); }
+// Position de défilement gardée par onglet pendant 2 min (aller-retour rapide) ; au-delà, ou en touchant l'onglet déjà ouvert : en haut (comme iOS).
+const KEEP_SCROLL_MS = 2 * 60e3, scrollMem = {};
+let curRoute = null;
 function route() {
   const r = ROUTES[location.hash.slice(1)] ? location.hash.slice(1) : 'dash', [view, title] = ROUTES[r];
+  if (curRoute && curRoute !== r) scrollMem[curRoute] = { y: scrollY, at: Date.now() };
+  const mem = curRoute !== r && scrollMem[r], backTo = mem && Date.now() - mem.at < KEEP_SCROLL_MS ? mem.y : 0;
+  curRoute = r;
   for (const [, [v]] of Object.entries(ROUTES)) $(v).hidden = v !== view;
   document.querySelectorAll('.tabs a').forEach((a) => { const on = a.dataset.v === view; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   $('pageTitle').dataset.i18n = title; $('pageTitle').textContent = t(title);
   $('backBtn').hidden = r === 'dash'; document.body.dataset.view = r;
   if (r === 'trips') renderTrips();
   if (r === 'more') buildPrefs();
-  cache.clear(); render(); scrollTo(0, 0);
+  cache.clear(); render(); scrollTo(0, backTo);
 }
 addEventListener('hashchange', route);
+document.querySelectorAll('.tabs a').forEach((a) => a.addEventListener('click', () => { if (a.classList.contains('on')) scrollTo({ top: 0, behavior: 'smooth' }); }));
 addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 24), { passive: true }); // barre du haut façon iOS
 $('backBtn').onclick = () => go('dash');
 
@@ -850,17 +858,17 @@ $('logo').onclick = async () => {
 // ambre peu lumineux la nuit, noir sur blanc au soleil, pouce droit pris par l'accélérateur.
 const TILE_KEYS = ['batt', 'trip', 'odo', 'mode', 'dur', 'avg', 'temp', 'volt', 'range', 'chrono', 'g', 'power', 'amp', 'gps', 'cons', 'light'];
 const PROFILES_UI = {
-  ecran: { arr: 'std', cols: 2, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff453a'], glow: true, tiles: ['batt', 'range', 'trip', 'dur', 'avg', 'mode', 'temp', 'volt', 'g', 'chrono', 'odo'] },
-  daily: { arr: 'flow', cols: 2, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff9f0a'], glow: true, tiles: ['batt', 'range', 'trip', 'dur'] },
-  tour: { arr: 'flow', cols: 2, pal: 'green', g: ['#30d158', '#ffd60a', '#ff9f0a'], glow: true, tiles: ['range', 'cons', 'batt', 'trip', 'avg', 'temp'] },
-  sport: { arr: 'sport', cols: 3, pal: 'red', g: ['#ff9f0a', '#ff453a', '#ff375f'], glow: true, tiles: ['batt', 'temp', 'volt', 'power', 'g', 'chrono'] },
-  tech: { arr: 'flow', cols: 3, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff453a'], glow: false, more: true,
+  ecran: { arr: 'std', cols: 2, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff453a'], tiles: ['batt', 'range', 'trip', 'dur', 'avg', 'mode', 'temp', 'volt', 'g', 'chrono', 'odo'] },
+  daily: { arr: 'flow', cols: 2, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff9f0a'], tiles: ['batt', 'range', 'trip', 'dur'] },
+  tour: { arr: 'flow', cols: 2, pal: 'green', g: ['#30d158', '#ffd60a', '#ff9f0a'], tiles: ['range', 'cons', 'batt', 'trip', 'avg', 'temp'] },
+  sport: { arr: 'sport', cols: 3, pal: 'red', g: ['#ff9f0a', '#ff453a', '#ff375f'], tiles: ['batt', 'temp', 'volt', 'power', 'g', 'chrono'] },
+  tech: { arr: 'flow', cols: 3, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff453a'], more: true,
     tiles: ['batt', 'volt', 'amp', 'power', 'cons', 'temp', 'range', 'odo', 'trip', 'avg', 'g', 'gps', 'mode', 'dur', 'chrono', 'light'] },
-  night: { arr: 'flow', cols: 2, pal: 'night', g: ['#8a3000', '#d05000', '#ff3b1f'], glow: false, tiles: ['batt', 'range', 'light', 'temp'] },
-  sun: { arr: 'flow', cols: 2, pal: 'sun', g: ['#0047a0', '#b06a00', '#c4001d'], glow: false, tiles: ['batt', 'range', 'temp', 'trip'] },
+  night: { arr: 'flow', cols: 2, pal: 'night', g: ['#8a3000', '#d05000', '#ff3b1f'], tiles: ['batt', 'range', 'light', 'temp'] },
+  sun: { arr: 'flow', cols: 2, pal: 'sun', g: ['#0047a0', '#b06a00', '#c4001d'], tiles: ['batt', 'range', 'temp', 'trip'] },
 };
 const ACCENT = { green: '#30d158', red: '#ff375f' }; // neon : couleurs de base ; night/sun : palette complète en CSS
-const STYLE0 = { profile: 'ecran', accent: null, glow: null, anim: true, size: 'm', side: 'left', hide: [] };
+const STYLE0 = { profile: 'ecran', accent: null, anim: true, size: 'm', side: 'left', hide: [] };
 let sty = { ...STYLE0, ...ls.get('style', {}) };
 if (!PROFILES_UI[sty.profile]) sty.profile = 'ecran'; // anciens réglages (ambiances 1.4)
 function applyStyle() {
@@ -872,7 +880,8 @@ function applyStyle() {
   else { r.removeProperty('--neon'); r.removeProperty('--neon-d'); }
   document.querySelectorAll('#grad stop').forEach((s, i) => s.setAttribute('stop-color', P.g[i]));
   r.setProperty('--c-mid', P.g[1]); r.setProperty('--c-hi', P.g[2]); // chiffre de vitesse aux couleurs de l'anneau
-  body.classList.toggle('noglow', !(sty.glow ?? P.glow));
+  $('sideSel').closest('.field').hidden = P.arr !== 'sport'; // ne sert qu'au profil Sport
+  $('accentIn').closest('.field').hidden = P.pal === 'night' || P.pal === 'sun'; // palettes fixes : la couleur n'y change rien
   document.querySelectorAll('[data-tile]').forEach((el) => {
     const i = P.tiles.indexOf(el.dataset.tile);
     el.hidden = i < 0 || sty.hide.includes(el.dataset.tile); el.style.order = i;
@@ -889,10 +898,10 @@ function buildStyle() {
   $('layouts').innerHTML = Object.keys(PROFILES_UI).map((k) =>
     `<button type="button" data-lay="${k}" aria-pressed="${sty.profile === k}"><b>${t('pf.' + k)}</b><small>${t('pf.' + k + '.x')}</small></button>`).join('');
   $('layouts').querySelectorAll('button').forEach((b) => b.onclick = () => {
-    const k = b.dataset.lay; sty = { ...sty, profile: k, accent: null, glow: null, hide: [] }; saveStyle(); toast(t('lay.done', { n: t('pf.' + k) }));
+    const k = b.dataset.lay; sty = { ...sty, profile: k, accent: null, hide: [] }; saveStyle(); toast(t('lay.done', { n: t('pf.' + k) }));
   });
   const P = PROFILES_UI[sty.profile];
-  $('accentIn').value = sty.accent || ACCENT[P.pal] || '#0a84ff'; $('glowChk').checked = sty.glow ?? P.glow;
+  $('accentIn').value = sty.accent || ACCENT[P.pal] || '#0a84ff';
   $('animChk').checked = sty.anim; $('sizeSel').value = sty.size; $('sideSel').value = sty.side;
   $('tileChk').innerHTML = P.tiles.map((k) => `<label><input type="checkbox" data-k="${k}" ${sty.hide.includes(k) ? '' : 'checked'}>${t('sty.t.' + k)}</label>`).join('');
   $('tileChk').querySelectorAll('input').forEach((c) => c.onchange = () => {
@@ -900,8 +909,7 @@ function buildStyle() {
   });
 }
 $('accentIn').oninput = (e) => { sty.accent = e.target.value; ls.put('style', sty); applyStyle(); };
-$('glowChk').onchange = (e) => { sty.glow = e.target.checked; saveStyle(); };
-$('animChk').onchange = (e) => { sty.anim = e.target.checked; saveStyle(); };
+$('animChk').onchange = (e) => { sty.anim = e.target.checked; saveStyle(); if (sty.anim && !reduceMotion) sweep = { t0: performance.now() + 300 }; }; // aperçu tout de suite
 $('sizeSel').onchange = (e) => { sty.size = e.target.value; saveStyle(); };
 $('sideSel').onchange = (e) => { sty.side = e.target.value; saveStyle(); };
 confirm2($('styleReset'), () => { sty = { ...STYLE0 }; saveStyle(); toast(t('sty.done')); });

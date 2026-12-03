@@ -78,11 +78,11 @@ test('Extrême bloqué si alerte, et coupé vers Sport si alerte en route', asyn
 
 test('en roulant : pas de hausse de vitesse, pas de verrou', async () => {
   const { state, c, sent } = fake();
-  state.speed = 20;
-  await assert.rejects(c.setOne('lock', true), /Arrête-toi/);
+  state.speed = 30;
+  await assert.rejects(c.setOne('lock', true), /Ralentis/);
   await assert.rejects(c.apply(PROFILES.extreme), /réduire/);
   state.mode = 3; state.vmax = 30;
-  await assert.rejects(c.setOne('mode', 2), /Arrête-toi/); // Race = 35 > 30
+  await assert.rejects(c.setOne('mode', 2), /Ralentis/); // Race = 35 > 30
   await c.setOne('vmax', 20); // réduire : permis
   await c.setOne('mode', 0); // Marche = 15 : permis
   assert.deepEqual([state.mode, state.vmax], [0, 20]);
@@ -106,7 +106,7 @@ test('préchauffage : ÉCO à froid, profil choisi une fois chaud, Boost bloqué
   await assert.rejects(c.startBoost(30), /Préchauffage/);
   state.mode = 3; // bouton Sport de la trottinette pendant la chauffe
   assert.match(await c.tick(), /ré-appliqué/); assert.equal(state.mode, 1);
-  state.motorTemp = 31; state.speed = 20; // chaud, en roulant
+  state.motorTemp = 31; state.speed = 30; // chaud, en roulant
   assert.match(await c.tick(), /Moteur chaud/);
   assert.deepEqual([state.mode, state.vmax], [3, 40]);
   assert.equal(await c.tick(), null);
@@ -119,4 +119,12 @@ test('préchauffage : rien sans liaison ni sans réglage', async () => {
   assert.equal(await c.tick(), null); // pas activé
   c.setWarmup({ on: true, profile: 'sport' });
   assert.equal(await c.tick({ live: false }), null);
+});
+
+test('sous 20 km/h : tous les réglages permis', async () => {
+  const { state, c } = fake();
+  state.speed = 18; state.mode = 1; state.vmax = 25;
+  await c.setOne('mode', 3); // hausse permise en roulant doucement
+  await c.setOne('cruise', true);
+  assert.deepEqual([state.mode, state.cruise], [3, true]);
 });

@@ -2,8 +2,8 @@
 // Sources et démonstrations : README, section « Sources & calculs ».
 
 /* ---------------- unités ---------------- */
-export const KM_PER_MI = 1.609344; // définition exacte du mile international
-export const PSI_PER_BAR = 14.5037738; // 1 bar = 100 000 Pa ; 1 psi = 6 894,757 Pa
+const KM_PER_MI = 1.609344; // définition exacte du mile international
+const PSI_PER_BAR = 14.5037738; // 1 bar = 100 000 Pa ; 1 psi = 6 894,757 Pa
 export const UNITS = {
   metric: { speed: 'km/h', dist: 'km', press: 'bar', k: 1, pd: 1 },
   imperial: { speed: 'mph', dist: 'mi', press: 'psi', k: 1 / KM_PER_MI, pd: 0 },
@@ -33,9 +33,9 @@ export function updateKind(installed, { currentVersion, minRequiredVersion } = {
 /* ---------------- autonomie ---------------- */
 // Batterie iX4 : 48 V × 15 Ah = 720 Wh nominal (13S, 54,6 V plein). On garde 90 % utilisables :
 // le BMS coupe avant 0 % réel et la tension s'effondre sous charge en fin de décharge.
-export const BATT_WH = 48 * 15, USABLE = 0.9;
+const BATT_WH = 48 * 15, USABLE = 0.9;
 // Wh/km par défaut (avant d'avoir mesuré la conduite) : moteur arrière 800 W, pneus tout-terrain 10x2.75, pilote ~80 kg.
-export const DEFAULT_WHKM = [11, 14, 18, 21]; // MARCHE, ÉCO, RACE, SPORT
+const DEFAULT_WHKM = [11, 14, 18, 21]; // MARCHE, ÉCO, RACE, SPORT
 // Capacité restituée selon la température (cellules NMC 18650/21700, décharge ~0,5 C).
 // Repères : ~100 % à 20-25 °C, ~85 % à 0 °C, ~70 % à -10 °C, ~50-55 % à -20 °C (voir README).
 const TEMP_CURVE = [[-20, 0.55], [-10, 0.71], [0, 0.85], [10, 0.95], [20, 1], [35, 1], [45, 0.97]];
@@ -54,7 +54,7 @@ const MONTH_T = [5, 6, 9, 12, 15, 19, 21, 21, 17, 13, 8, 5];
 export const seasonalTemp = (month, lat = 45) => MONTH_T[lat < 0 ? (month + 6) % 12 : month];
 export const season = (t) => (t < 5 ? 'winter' : t < 15 ? 'mid' : 'summer');
 // Pneus sous-gonflés : la résistance au roulement monte. Repli prudent : +1,5 % de conso par 0,1 bar sous la cible, max +15 %.
-export function pressureFactor(bar, targetBar) {
+function pressureFactor(bar, targetBar) {
   if (!bar || !targetBar || bar >= targetBar) return 1;
   return 1 / (1 + Math.min(0.15, ((targetBar - bar) / 0.1) * 0.015));
 }
@@ -97,7 +97,7 @@ export const TIRE_PROFILES = {
 /** Loi des gaz parfaits à volume constant : P_abs ∝ T (K). Pressions relatives en bar. */
 export const pressureAt = (bar, fromC, toC) => (bar + 1.01325) * ((toC + 273.15) / (fromC + 273.15)) - 1.01325;
 export const REMIND_DAYS = [7, 14, 21, 30];
-export const TREAD_KM = 500; // contrôle visuel usure / coupures tous les 500 km (pneu tout-terrain ≈ 2 000-3 000 km)
+const TREAD_KM = 500; // contrôle visuel usure / coupures tous les 500 km (pneu tout-terrain ≈ 2 000-3 000 km)
 /** Rappel dû ? Intervalle divisé par 2 (min 7 j) sous 5 °C : -20 °C d'écart = -0,27 bar à 3 bar. */
 export function tireDue({ last = 0, days = 14, temp, odo, odoAt, now = Date.now() }) {
   const effDays = temp != null && temp < 5 ? Math.max(7, Math.round(days / 2)) : days;
@@ -111,7 +111,7 @@ export function tireDue({ last = 0, days = 14, temp, odo, odoAt, now = Date.now(
 // (≈ 3 trames vitesse / s → erreur de chaque bout ≲ ±0,1 s ; avec la latence BLE variable, précision annoncée ±0,2 s).
 // Essai raté (state 'fail', chrono affiché à 0) : plus de 30 s, vitesse qui retombe de 3 km/h, ou plus de progrès pendant 3 s
 // (plafond atteint sous la cible, croisière). Les temps intermédiaires déjà passés restent valables.
-export const CHRONO_START_KMH = 1, CHRONO_CONFIRM_MS = 200;
+const CHRONO_START_KMH = 1, CHRONO_CONFIRM_MS = 200;
 export const CHRONO_SPLITS = [25, 35, 45], CHRONO_MAX_MS = 30000, CHRONO_STALL_MS = 3000, CHRONO_DROP_KMH = 3;
 const cross = (t0, v0, t1, v1, v) => (v1 === v0 ? t1 : t0 + ((v - v0) * (t1 - t0)) / (v1 - v0));
 export function makeChrono() {
@@ -142,7 +142,7 @@ export function makeChrono() {
 // La télémétrie ne donne pas la gâchette : on lit le COURANT (trame 21, ~3 / s). Gâchette lâchée = courant ≈ 0 ;
 // à fond = gros appel de courant. Deux montées « < 3 A → ≥ seuil » en moins de 2,5 s = double appui.
 // Seuil = max(8 A, 50 % du plus fort courant vu) pour ignorer les petites reprises de gaz.
-export const TAP_LOW_A = 3, TAP_MIN_HIGH_A = 8, TAP_WINDOW_MS = 2500;
+const TAP_LOW_A = 3, TAP_MIN_HIGH_A = 8, TAP_WINDOW_MS = 2500;
 export function makeDoubleTap() {
   let peak = 0, released = false, firstAt = -Infinity;
   return {
