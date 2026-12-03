@@ -46,9 +46,15 @@ export function decodeReport(f) {
   if (!f || f.type !== 0x03) return null;
   const d = f.raw;
   if (f.cmd === 0x20) {
-    const st = d[15];
+    const st = d[15], lit = d[5];
+    // Octet 5 = masque d'éclairage (Meter1CarLight1Dto de l'app officielle 1.0.20, voir PROTOCOL.md §5).
+    // Clignotants : noms APK gardés avec « Raw », côté réel encore à confirmer (capture : gauche → 0x02, droite → 0x04).
     return {
-      light: d[5] !== 0,
+      light: (lit & 0x10) !== 0, // phare avant (largeLight) ; un clignotant seul ne l'allume plus
+      rearLight: (lit & 0x08) !== 0,
+      moodLight: (lit & 0x01) !== 0,
+      rightIndicatorRaw: (lit & 0x02) !== 0,
+      leftIndicatorRaw: (lit & 0x04) !== 0,
       brake: !!(d[6] & 0x08),
       locked: !!(d[6] & 0x20) || !!(st & 0x10),
       battery: d[8],

@@ -56,9 +56,9 @@ Exemple : `1A A1 36 02 01 2D 6F E1 1F F1` = écrire vitesse max 45 km/h.
 | `10` | lecture | **battement de cœur**, envoyé chaque seconde par l'app ; réponse `10 05 00` | toute la session |
 | `41` | `00` | envoyé à la connexion ; rôle ❓ | 18:49:29 |
 | `30` | `01` | envoyé à la connexion ; réponse `30 05 01 01` ; rôle ❓ (« app connectée » ?) | 18:49:29 |
-| `61` | lecture | réponse 10 octets `45 55 xx xx xx xx xx xx xx xx` : n° de série / version ❓ | 18:49:29 |
-| `62` | lecture | réponse `0f 2d` (15, 45) ❓ — peut-être bornes de vitesse | 18:49:29 |
-| `63` | lecture | réponse vide | 18:49:38 |
+| `61` | lecture | **numéro de série** ✅ (APK : branche `0x61` → `snReadConvert` → `BleDataFac.getSn()`). Réponse 10 octets, jamais publiée en clair : masquer avant tout partage | 18:49:29, APK 1.0.20 |
+| `62` | lecture | **bornes de vitesse** ✅ : `0f 2d` → `SpeedLimitDto(minSpeed=15, maxSpeed=45)` (1er octet = min, 2e = max) ; = plage 15-45 km/h de l'app | 18:49:29, capture 2026-12-01, APK 1.0.20 |
+| `63` | lecture | **réglages d'éclairage** (format générique APK : `LightDto(lightMode, colorNum, brightness, lightData)`). Sur cet iX4 : ACK vide `TYPE 05, LEN 00`, **aucune donnée observée** | 18:49:38, capture 2026-12-01 |
 | `36` | `vmax` (1 o, km/h) | **vitesse max** : `2D` = 45, `0F` = 15 → relu en télémétrie | 18:49:48, 18:50:22 |
 | `38` | `05 03` / `00 03` | **régulateur** ON / OFF (`05` = délai en s ❓, `03` ❓) | 18:50:46, 18:51:10 |
 | `39` | `01 00` / `00 00` | **démarrage avec élan** ON / OFF (`00` = démarrage à zéro) | 18:51:32, 18:51:50 |
@@ -92,7 +92,7 @@ Deux rapports périodiques, ~3 Hz chacun, envoyés **sans rien demander**.
 
 | Octet | Champ | Preuve |
 |---|---|---|
-| 5 | **phare** : `0x18` allumé par l'app, `0x19` par le bouton, `00` éteint | sonde_2 + HCI |
+| 5 | **masque d'éclairage** ✅ (tableau ci-dessous) : `0x18` = phare + feu arrière (app), `0x19` = + ambiance (bouton), `00` = tout éteint | sonde_2 + HCI, APK 1.0.20, capture 2026-12-01 |
 | 6 | bit 3 (`0x08`) **frein** ; bit 5 (`0x20`) **verrouillé** | sonde_2, HCI 18:53:27 |
 | 8 | **batterie %** | |
 | 9 + 13 | **vitesse** ×0,1 km/h : octet bas en **9**, octet haut en **13** (0x1C2 = 45,0 km/h = écran trottinette) | capture `trames-ix4-…18-31-14`, tests |
@@ -100,8 +100,24 @@ Deux rapports périodiques, ~3 Hz chacun, envoyés **sans rien demander**.
 | 12 | **vitesse max réglée** (km/h) : 25 → 45 → 15 suit CMD 36 | HCI |
 | 15 | bits 0-1 **mode** (0 marche…3 sport) ; bit 4 (`0x10`) verrou | HCI, tests |
 | 16 | bit 6 (`0x40`) **régulateur** ; bit 7 (`0x80`) **démarrage avec élan** | HCI, tests |
-| 17-19 | `20 20 20` constant ❓ | |
-| 20 | `02` constant ❓ | |
+| 17 | `0x20` = **version communication** `1.00` ✅ | APK + écran Détails de l'app |
+| 18 | `0x20` = **version tableau de bord** `1.00` ✅ | idem |
+| 19 | `0x20` = **version contrôleur** `1.00` ✅ | idem |
+| 20 | `0x02` = **région** `EU` ✅ | idem |
+| 21 | `0x03` = **fournisseur tableau de bord** `XF03` ✅ → `XF03.EU.1.00` | idem |
+| 22 | `0x0d` = **fournisseur contrôleur** `XF13` ✅ → `XF13.EU.1.00` | idem |
+
+**Octet 5 : masque d'éclairage** (constructeur APK exact : `Meter1CarLight1Dto(moodLighting, rightLighting, leftLighting, rearLight, largeLight)`) :
+
+| Bit | Nom APK | Sens | Champ `decodeReport` |
+|---:|---|---|---|
+| `0x01` | `moodLighting` | éclairage d'ambiance | `moodLight` |
+| `0x02` | `rightLighting` | clignotant (côté à confirmer ⚠️) | `rightIndicatorRaw` |
+| `0x04` | `leftLighting` | clignotant (côté à confirmer ⚠️) | `leftIndicatorRaw` |
+| `0x08` | `rearLight` | feu arrière | `rearLight` |
+| `0x10` | `largeLight` | **phare avant** | `light` |
+
+Avant correction, `light` valait `octet 5 ≠ 0` : un clignotant seul faisait croire le phare allumé. `light` teste maintenant le bit `0x10`.
 
 ### CMD `21` (moteur / batterie)
 
@@ -116,7 +132,7 @@ Deux rapports périodiques, ~3 Hz chacun, envoyés **sans rien demander**.
 | 11-12 | **trajet** LE ×0,1 km (3 → 5 pendant ~120 m roue levée) | capture haute vitesse ✅ (unité à reconfirmer en roulant) |
 
 Infos app (écran Détails) : contrôleur `XF13.EU.1.00`, tableau de bord `XF03.EU.1.00`,
-version communication `1.00`. La réponse à CMD 61 contient `45 55` = « EU » (identifiant ❓).
+version communication `1.00`. La réponse à CMD 61 est le numéro de série (commence par `45 55` = « EU ») : masqué dans les fichiers publics.
 Vitesse : l'app affiche 15 km/h quand la trame dit `0x96` = 150 → ×0,1 km/h ✅.
 Avec vmax = 15, la roue levée plafonne à 15 km/h → **CMD 36 est bien appliquée** ✅.
 La vitesse est donc **toujours en km/h** dans la trame, quel que soit l'affichage choisi ; l'app convertit en mph à l'écran seulement (÷ 1,609344).
@@ -129,6 +145,28 @@ le battement de cœur `10` (1/s), comme l'app officielle.
 > EN: speed is always km/h ×0.1 in the frame (the app converts to mph for display only). The scooter pushes ~3 speed
 > frames per second; each frame is timestamped on arrival and feeds the 0-45 km/h timer. No polling, only the 1 Hz heartbeat.
 
+### À confirmer ⚠️ : clignotant gauche / droite
+
+Capture passive 2026-12-01 (un seul essai par côté, clignotants actionnés à la main, aucune écriture) :
+gauche annoncé → `0x02`, retour `0x00`, droite annoncé → `0x04`. Les noms de l'APK disent l'inverse
+(`0x02 = rightLighting`, `0x04 = leftLighting`). Causes possibles : noms APK inversés, point de vue du véhicule,
+câblage, ou ordre de l'essai. **Les champs gardent le suffixe `Raw` et l'interface n'affiche ni « gauche » ni « droite »**
+tant que plusieurs captures répétées ne tranchent pas.
+
+### Profil officiel iX4 (API de l'app, lecture seule)
+
+`POST /app-api/devices/queryFunc` avec `bluetoothName=ix4` renvoie exactement six fonctions :
+`cruise_control`, `zero_start`, `driving_mode` (0 marche, 1 économie, 2 équilibré, 3 sport), `gear_speed`,
+`switching_lights`, `bluetooth_disconnect_lock`.
+Absents : klaxon, commande de clignotants, récupération d'énergie, moteur simple/double, éclairage d'ambiance réglable,
+et toute mise à jour firmware (`bms_firmware_upgrade`, `controller_firmware_upgrade`, `instrument_firmware_upgrade`) —
+cohérent avec l'absence de ligne « mise à jour » dans l'app. **Aucune commande klaxon, clignotant ou firmware n'est donc
+ajoutée** ; la liste blanche (`CMD`) est inchangée.
+
+Sources : app Android iScooter Club 1.0.20 analysée statiquement (APK SHA-256
+`da018328b357f35e70a915ddce68bbb9a0b0495cf41bfd9c70236298eac41b6f`), capture BLE passive 2026-12-01 (lectures `61`-`63`
+et télémétrie uniquement), écran Détails de l'app officielle.
+
 ## 6. Réglable / lisible / impossible
 
 | Paramètre | BLE écriture | BLE lecture | Remarque |
@@ -137,7 +175,10 @@ le battement de cœur `10` (1/s), comme l'app officielle.
 | Mode (4) | ✅ CMD 35 | ✅ | |
 | Régulateur | ✅ CMD 38 | ✅ | |
 | Démarrage à zéro / avec élan | ✅ CMD 39 | ✅ | |
-| Phare | ✅ CMD 33 | ✅ | |
+| Phare | ✅ CMD 33 | ✅ | bit `0x10` de l'octet 5 |
+| Feu arrière, ambiance, clignotants | ❌ (absent du profil officiel) | ✅ | octet 5, côté des clignotants à confirmer |
+| N° de série, bornes de vitesse | — | ✅ CMD 61 / 62 | série à masquer |
+| Versions matériel (XF03/XF13, EU, 1.00) | — | ✅ | octets 17-22 du rapport `20` |
 | Verrou | ✅ CMD 32 | ✅ | |
 | Vitesse, batterie %, tension, frein | — | ✅ | tension réelle |
 | Courant / puissance | — | ✅ | 0,01 A / 0,1 W |

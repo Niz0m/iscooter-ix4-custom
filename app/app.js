@@ -1,13 +1,13 @@
 // iX4 Custom — tableau de bord + réglages. Écritures BLE : uniquement via control.js (liste blanche + relecture).
 import { SERVICE, NOTIFY, WRITE, MODES, MODE_CAP, capOf, CMD, parseFrame, decodeReport, buildFrame, hex } from './protocol.js';
-import { makeControl, PROFILES, BRIDAGE_KMH } from './control.js';
+import { makeControl, PROFILES, BRIDAGE_KMH, WARM_C } from './control.js';
 import { UNITS, toSpeed, toDist, toPress, fromPress, updateKind, estimateRange, makeConsumption, seasonalTemp, season,
-  TIRE_PROFILES, REMIND_DAYS, tireDue, makeChrono } from './calc.js';
+  TIRE_PROFILES, REMIND_DAYS, tireDue, makeChrono, makeDoubleTap, CHRONO_SPLITS } from './calc.js';
 import { makeFrame, project, averageStill, level } from './gmeter.js';
 import { t, lang, pickLang, setLang, applyI18n } from './i18n.js';
 import { allTrips, addTrip, clearTrips } from './store.js';
 
-const APP_VERSION = '1.1.0'; // = package.json = version.json = sw.js (vérifié par les tests)
+const APP_VERSION = '1.2.0'; // = package.json = version.json = sw.js (vérifié par les tests)
 const $ = (id) => document.getElementById(id);
 const ls = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem('ix4.' + k)) ?? d; } catch { return d; } },
@@ -19,7 +19,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ALERT = { tempWarn: 80, tempHot: 100, voltLow: 42 }; // 42 V = 3,23 V/cellule en 13S : fin de décharge sous charge
 
-const prefs = { units: 'metric', battLow: 20, over: 0, wake: true, tireProf: 'std', tireDays: 14, weather: false, ...ls.get('prefs', {}) };
+const prefs = { units: 'metric', battLow: 20, over: 0, wake: true, tireProf: 'std', tireDays: 14, weather: false, tapBoost: true, ...ls.get('prefs', {}) };
 const savePrefs = () => ls.put('prefs', prefs);
 const U = () => prefs.units;
 
@@ -27,9 +27,11 @@ const U = () => prefs.units;
 const S = {}; // dernière télémétrie (trames 0x20 + 0x21)
 let trip = ls.get('trip', null) || newTrip();
 let realTrip = null; // trajet réel mis de côté pendant la démo
-const records = { vmax: 0, chrono: {}, ...ls.get('records', {}) };
+const records = { vmax: 0, gps: 0, chrono: {}, ...ls.get('records', {}) };
 let chronoLast = ls.get('chronoLast', null);
 const chrono = makeChrono();
+let chronoZero = false; // dernier essai raté : le chrono reste à 0 jusqu'au prochain essai réussi
+const tap = makeDoubleTap();
 const cons = makeConsumption(ls.get('cons', {}));
 let device = null, wantLink = false, simTimer = null, manualOn = false;
 const ble = () => !!device?.gatt.connected;
@@ -165,23 +167,32 @@ function renderChrono() {
   const c = chrono, card = $('chronoCard');
   set('chronoTitle', `0 → ${c.state === 'idle' ? chronoTarget() : c.target} km/h`);
   card.classList.toggle('run', c.state === 'run'); card.classList.toggle('done', c.state === 'done');
-  set('chrono', c.state === 'run' ? nf(c.elapsed / 1000, 1) : c.state === 'done' ? nf(c.result, 1) : chronoLast ? nf(chronoLast.s, 1) : '--');
+  set('chrono', c.state === 'run' ? nf(c.elapsed / 1000, 1) : c.state === 'done' ? nf(c.result, 1)
+    : c.state === 'fail' || chronoZero ? nf(0, 1) : chronoLast ? nf(chronoLast.s, 1) : '--');
   const best = records.chrono[chronoLast?.target ?? 45];
   set('chronoLast', chronoLast ? `${nf(chronoLast.s, 1)} s` : '--'); set('chronoBest', best ? `${nf(best, 1)} s` : '--');
-  set('recVmax', records.vmax ? nf(spd(records.vmax)) : '--'); set('recChrono', records.chrono[45] ? nf(records.chrono[45], 1) : '--');
+  const rc = (k) => (records.chrono[k] ? nf(records.chrono[k], 1) : '--');
+  set('recVmax', records.vmax ? nf(spd(records.vmax)) : '--'); set('recGps', records.gps ? nf(spd(records.gps)) : '--');
+  set('recC25', rc(25)); set('recC35', rc(35)); set('recChrono', rc(45));
   set('recVmax2', records.vmax ? `${nf(spd(records.vmax))} ${UNITS[U()].speed}` : '--');
-  set('recChrono2', records.chrono[45] ? `${nf(records.chrono[45], 1)} s` : '--');
+  set('recGps2', records.gps ? `${nf(spd(records.gps))} ${UNITS[U()].speed}` : '--');
+  set('recChrono2', CHRONO_SPLITS.map((k) => `${rc(k)} s`).join(' / '));
 }
 function feedChrono(tMs, kmh) {
   const was = chrono.state;
   chrono.feed(tMs, kmh, chronoTarget());
-  if (was !== 'done' && chrono.state === 'done') {
-    chronoLast = { target: chrono.target, s: Math.round(chrono.result * 10) / 10, at: Date.now() };
-    if (!real()) return toast(t('chrono.demo', { s: nf(chronoLast.s, 1) }));
-    ls.put('chronoLast', chronoLast);
-    const best = records.chrono[chrono.target];
-    if (!best || chronoLast.s < best) { records.chrono[chrono.target] = chronoLast.s; ls.put('records', records); toast(t('chrono.newRec', { s: nf(chronoLast.s, 1) })); haptic(60); }
-  }
+  if (was === chrono.state || (chrono.state !== 'done' && chrono.state !== 'fail')) return;
+  const done = chrono.state === 'done', r1 = (x) => Math.round(x * 10) / 10;
+  chronoZero = !done;
+  if (done) chronoLast = { target: chrono.target, s: r1(chrono.result), at: Date.now() };
+  if (!real()) { if (done) toast(t('chrono.demo', { s: nf(chronoLast.s, 1) })); return; }
+  if (done) ls.put('chronoLast', chronoLast);
+  // Records 0→25, 0→35, 0→45 (et 0→plafond si bridé) : un essai raté garde les temps intermédiaires déjà passés.
+  const beaten = Object.entries(chrono.splits).map(([k, v]) => [+k, r1(v)]).filter(([k, v]) => !records.chrono[k] || v < records.chrono[k]);
+  if (!beaten.length) return;
+  for (const [k, v] of beaten) records.chrono[k] = v;
+  ls.put('records', records); haptic(60);
+  toast(t('chrono.newRec', { s: beaten.map(([k, v]) => `0 → ${k} : ${nf(v, 1)} s`).join(' · ') }));
 }
 
 /* ---------------- alertes ---------------- */
@@ -194,7 +205,8 @@ function renderAlerts() {
   if (S.voltage > 0 && S.voltage < ALERT.voltLow) a.push(t('alert.volt', { v: nf(S.voltage, 1) }));
   if (S.locked) a.push(t('alert.locked'));
   if (badSpeed) a.push(t('alert.badSpeed', { n: badSpeed }));
-  const html = a.map((x) => `<div class="alert" role="alert"><svg><use href="#i-warn"/></svg>${x}</div>`).join('');
+  let html = a.map((x) => `<div class="alert" role="alert"><svg><use href="#i-warn"/></svg>${x}</div>`).join('');
+  if (ctl.warm.phase === 'warming') html += `<div class="alert info" role="status"><svg><use href="#i-timer"/></svg>${t('warm.alert', { t: nf(S.motorTemp), w: WARM_C })}</div>`;
   if (cache.get('alerts') !== html) { cache.set('alerts', html); $('alerts').innerHTML = html; }
 }
 
@@ -209,7 +221,11 @@ function onFrame(u8) {
   if (!r) return;
   // Vitesse brute = dixièmes de km/h (0x01C2 = 450 → 45,0 km/h, capture à 45 km/h). Valeur absurde ignorée.
   if (r.speed > 80) { delete r.speed; badSpeed++; }
+  // Puissance = tension × courant (PROTOCOL.md) : > 1 000 W en pleine accélération est normal (800 W nominal, pointe ≈ 48 V × 25 A).
+  // Valeur incohérente avec V × I (trame abîmée) : on recalcule.
+  if (r.power != null && r.voltage > 0 && r.current != null && Math.abs(r.power - r.voltage * r.current) > 50 + 0.2 * r.voltage * r.current) r.power = Math.round(r.voltage * r.current * 10) / 10;
   Object.assign(S, r);
+  if (r.current != null && tap.feed(now, r.current) && prefs.tapBoost && writeOk() && !ctl.boost.end && (ble() || simTimer)) { haptic([40, 40, 40]); act(() => ctl.startBoost(30, { danger: danger() })); }
   if (r.speed != null) feedChrono(now, r.speed);
   if (r.motorTemp != null) trip.tmax = Math.max(trip.tmax ?? -99, r.motorTemp);
   if (r.battery != null) trip.bmin = Math.min(trip.bmin ?? 999, r.battery);
@@ -265,7 +281,7 @@ $('expJson').onclick = async () => download('trajets-ix4.json', JSON.stringify(a
 $('save').onclick = saveTrip;
 confirm2($('reset'), () => { resetTrip(); toast(t('trip.reset')); });
 confirm2($('clearTrips'), async () => { await clearTrips(); renderTrips(); toast(t('trips.cleared')); });
-confirm2($('resetRec'), () => { records.vmax = 0; records.chrono = {}; chronoLast = null; ls.put('records', records); ls.put('chronoLast', null); cache.clear(); toast(t('rec.done')); });
+confirm2($('resetRec'), () => { records.vmax = 0; records.gps = 0; records.chrono = {}; chronoLast = null; chronoZero = false; ls.put('records', records); ls.put('chronoLast', null); cache.clear(); toast(t('rec.done')); });
 
 /* ---------------- Bluetooth ---------------- */
 function setLink(state, key) { $('link').className = `pill link ${state}`; $('linkTxt').dataset.i18n = key; $('linkTxt').textContent = t(key); }
@@ -279,7 +295,7 @@ async function attach() {
   await ch.startNotifications(); // télémétrie poussée par la trottinette (~3 trames/s) : aucun polling
   writeChar = await svc.getCharacteristic(WRITE);
   helloSent = false;
-  setLink('on', 'link.on'); onLinkChange();
+  setLink('on', 'link.on'); onLinkChange(); startGps();
   if (writeOk()) await hello();
 }
 const writeOk = () => localStorage.getItem('ix4.writeOk') === '1';
@@ -296,7 +312,7 @@ async function hello() { // même début de session que l'app officielle : 41 00
 setInterval(() => { if (helloSent && ble()) ctl.send(CMD.heartbeat()).catch(() => {}); }, 1000);
 const ctl = makeControl({ state: S, write, storage: localStorage });
 const errTxt = (e) => (e.key ? t('ctl.' + e.key, { what: t('set.k.' + e.vars?.what) }) : e.message);
-const TICK = { 'Fin du Boost': 'ctl.boostEnd', 'Boost coupé (alerte)': 'ctl.boostCut', 'Extrême coupé (alerte) → Sport': 'ctl.extremeCut', 'Bridage ré-appliqué': 'ctl.bridAgain' };
+const TICK = { 'Préchauffage': 'ctl.warmOn', 'Moteur chaud': 'ctl.warmDone', 'Préchauffage ré-appliqué': 'ctl.warmAgain', 'Fin du Boost': 'ctl.boostEnd', 'Boost coupé (alerte)': 'ctl.boostCut', 'Extrême coupé (alerte) → Sport': 'ctl.extremeCut', 'Bridage ré-appliqué': 'ctl.bridAgain' };
 
 async function act(fn) {
   if (!writeOk()) { go('scooter'); return toast(t('set.gateFirst')); }
@@ -309,7 +325,9 @@ async function act(fn) {
   } catch (e) { toast('✗ ' + errTxt(e)); }
 }
 setInterval(async () => {
-  try { if (ctl.bridage() && ble()) await hello(); const m = await ctl.tick({ danger: danger() }); if (m) toast(t(TICK[m] ?? m)); } catch (e) { toast('✗ ' + errTxt(e)); }
+  try {
+    if ((ctl.bridage() || ctl.warmCfg().on) && ble() && writeOk()) await hello();
+    const m = await ctl.tick({ danger: danger(), live: writeOk() && (ble() || !!simTimer) }); if (m) toast(t(TICK[m] ?? m)); } catch (e) { toast('✗ ' + errTxt(e)); }
 }, 1000);
 const visible = () => (document.hidden ? new Promise((r) => document.addEventListener('visibilitychange', r, { once: true })) : null);
 async function reconnectLoop() { // backoff 1 → 2 → 4 → 8 → 10 s ; en pause quand l'appli est en arrière-plan
@@ -350,6 +368,7 @@ navigator.bluetooth?.getDevices?.().then((ds) => {
 }).catch(() => {});
 function onLinkChange() {
   set('discTxt', t(simTimer ? 'btn.stopDemo' : manualOn ? 'btn.stopManual' : 'btn.disconnect'));
+  if (!ble() && !simTimer) ctl.warmReset(); // prochaine connexion = nouveau préchauffage
   wakeSync(); render();
   if (!linked() && pendingUpdate) maybeApplyUpdate();
 }
@@ -384,7 +403,10 @@ function startGps() {
   if (gpsWatch != null || !navigator.geolocation) return;
   gpsWatch = navigator.geolocation.watchPosition((p) => {
     lastPos = p.coords;
-    set('gps', p.coords.speed != null && p.coords.accuracy < 25 ? nf(spd(p.coords.speed * 3.6)) : '--');
+    const g = p.coords.speed != null && p.coords.accuracy < 25 ? p.coords.speed * 3.6 : null;
+    set('gps', g == null ? '--' : nf(spd(g)));
+    // Record GPS : vraie trottinette connectée, bonne précision, cohérent avec le compteur (pas de saut GPS).
+    if (g != null && real() && p.coords.accuracy < 15 && g > records.gps && g <= 80 && (S.speed ?? 0) > 5 && g <= (S.speed ?? 0) + 8) { records.gps = g; recDirty = true; }
     if (prefs.weather) refreshWeather();
   }, () => {}, { enableHighAccuracy: true, maximumAge: 1000 });
 }
@@ -540,6 +562,8 @@ function buildSettings() {
     if (cur == null) return toast(t('set.waitData'));
     act(() => ctl.setOne(k, !cur));
   });
+  $('warmProf').innerHTML = Object.entries(PROFILES).filter(([k]) => k !== 'pluie' && k !== 'eco').map(([k, p]) => `<option value="${k}">${pname(k, p)}</option>`).join('');
+  $('warmProf').value = ctl.warmCfg().profile;
   renderCustoms();
   const o = ctl.origin(); if (o) renderOrigin(o);
   $('gate').hidden = writeOk();
@@ -565,9 +589,14 @@ function renderSettings() {
   $('modeBtns').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.m === S.mode));
   document.querySelectorAll('.tg').forEach((b) => b.classList.toggle('on', !!(b.dataset.k === 'lock' ? S.locked : S[b.dataset.k])));
   $('vmaxIn').max = ctl.bridage() ? BRIDAGE_KMH : 45;
+  const w = ctl.warmCfg(); $('warmBtn').setAttribute('aria-pressed', String(w.on)); set('warmBtn', t(w.on ? 'set.warmOff' : 'set.warmOn'));
+  $('tapBoost').checked = !!prefs.tapBoost;
   const brid = ctl.bridage(); $('bridBtn').setAttribute('aria-pressed', String(brid)); set('bridBtn', t(brid ? 'set.bridOff' : 'set.bridOn'));
 }
 $('gateOk').onclick = () => { localStorage.setItem('ix4.writeOk', '1'); $('gate').hidden = true; toast(t('gate.done')); };
+$('warmBtn').onclick = () => { const w = ctl.warmCfg(); ctl.setWarmup({ ...w, on: !w.on }); toast(t(w.on ? 'warm.offToast' : 'warm.onToast', { w: WARM_C })); render(); };
+$('warmProf').onchange = (e) => ctl.setWarmup({ ...ctl.warmCfg(), profile: e.target.value });
+$('tapBoost').onchange = (e) => { prefs.tapBoost = e.target.checked; savePrefs(); };
 $('vmaxIn').oninput = () => { $('vmaxOut').textContent = $('vmaxIn').value; };
 $('vmaxApply').onclick = () => act(() => ctl.setOne('vmax', +$('vmaxIn').value));
 const boostClick = () => (ctl.boost.end ? act(() => ctl.stopBoost()) : act(() => ctl.startBoost(+$('boostSec').value, { danger: danger() })));

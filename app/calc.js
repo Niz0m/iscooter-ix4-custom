@@ -106,29 +106,55 @@ export function tireDue({ last = 0, days = 14, temp, odo, odoAt, now = Date.now(
   return { pressure, tread, effDays };
 }
 
-/* ---------------- chrono 0 → cible ---------------- */
+/* ---------------- chrono 0 → cible (+ temps intermédiaires 0→25, 0→35, 0→45) ---------------- */
 // Départ : vitesse > 1 km/h confirmée 200 ms. Instant de départ et d'arrivée interpolés linéairement entre deux trames
 // (≈ 3 trames vitesse / s → erreur de chaque bout ≲ ±0,1 s ; avec la latence BLE variable, précision annoncée ±0,2 s).
+// Essai raté (state 'fail', chrono affiché à 0) : plus de 30 s, vitesse qui retombe de 3 km/h, ou plus de progrès pendant 3 s
+// (plafond atteint sous la cible, croisière). Les temps intermédiaires déjà passés restent valables.
 export const CHRONO_START_KMH = 1, CHRONO_CONFIRM_MS = 200;
+export const CHRONO_SPLITS = [25, 35, 45], CHRONO_MAX_MS = 30000, CHRONO_STALL_MS = 3000, CHRONO_DROP_KMH = 3;
 const cross = (t0, v0, t1, v1, v) => (v1 === v0 ? t1 : t0 + ((v - v0) * (t1 - t0)) / (v1 - v0));
 export function makeChrono() {
-  const c = { state: 'idle', t0: 0, elapsed: 0, result: null, target: 45, prev: null, armedAt: 0 };
-  // `t` = horodatage de réception de la trame (ms), `v` = km/h. États : idle → arming → run → done.
+  const c = { state: 'idle', t0: 0, elapsed: 0, result: null, target: 45, prev: null, armedAt: 0, splits: {}, peak: 0, peakAt: 0 };
+  // `t` = horodatage de réception de la trame (ms), `v` = km/h. États : idle → arming → run → done | fail.
   c.feed = (t, v, target = 45) => {
     const p = c.prev; c.prev = [t, v];
-    if (c.state === 'done') { if (v < 0.5) c.state = 'idle'; return c; } // nouvel essai : repasser à l'arrêt
+    if (c.state === 'done' || c.state === 'fail') { if (v < 0.5) c.state = 'idle'; return c; } // nouvel essai : repasser à l'arrêt
     if (c.state === 'idle') {
       if (v <= CHRONO_START_KMH || !p || p[1] > CHRONO_START_KMH) return c; // à l'arrêt, ou départ lancé
-      Object.assign(c, { state: 'arming', target, armedAt: t, t0: cross(p[0], p[1], t, v, CHRONO_START_KMH) });
+      Object.assign(c, { state: 'arming', target, armedAt: t, t0: cross(p[0], p[1], t, v, CHRONO_START_KMH), splits: {}, result: null, peak: v, peakAt: t });
     }
     if (v <= CHRONO_START_KMH) { c.state = 'idle'; c.elapsed = 0; return c; } // retour à l'arrêt : essai annulé
     if (c.state === 'arming' && t - c.armedAt >= CHRONO_CONFIRM_MS) c.state = 'run';
+    for (const s of [...CHRONO_SPLITS.filter((x) => x < c.target), c.target]) {
+      if (c.splits[s] == null && v >= s) c.splits[s] = (cross(p[0], p[1], t, v, s) - c.t0) / 1000;
+    }
     c.elapsed = t - c.t0;
-    if (v >= c.target) {
-      c.result = (cross(p[0], p[1], t, v, c.target) - c.t0) / 1000;
-      c.elapsed = c.result * 1000; c.state = 'done';
-    } else if (c.elapsed > 60000) c.state = 'idle'; // plus d'une minute : pas un essai
+    if (v >= c.target) { c.result = c.splits[c.target]; c.elapsed = c.result * 1000; c.state = 'done'; return c; }
+    if (v >= c.peak + 0.5) { c.peak = v; c.peakAt = t; }
+    if (c.elapsed > CHRONO_MAX_MS || t - c.peakAt > CHRONO_STALL_MS || v < c.peak - CHRONO_DROP_KMH) { c.state = 'fail'; c.elapsed = 0; }
     return c;
   };
   return c;
+}
+
+/* ---------------- double appui à fond sur l'accélérateur → Boost ---------------- */
+// La télémétrie ne donne pas la gâchette : on lit le COURANT (trame 21, ~3 / s). Gâchette lâchée = courant ≈ 0 ;
+// à fond = gros appel de courant. Deux montées « < 3 A → ≥ seuil » en moins de 2,5 s = double appui.
+// Seuil = max(8 A, 50 % du plus fort courant vu) pour ignorer les petites reprises de gaz.
+export const TAP_LOW_A = 3, TAP_MIN_HIGH_A = 8, TAP_WINDOW_MS = 2500;
+export function makeDoubleTap() {
+  let peak = 0, released = false, firstAt = -Infinity;
+  return {
+    feed(t, amps) {
+      if (amps == null || Number.isNaN(amps)) return false;
+      peak = Math.max(peak, amps);
+      const high = Math.max(TAP_MIN_HIGH_A, peak * 0.5);
+      if (amps < TAP_LOW_A) { released = true; return false; }
+      if (!released || amps < high) return false;
+      released = false;
+      if (t - firstAt <= TAP_WINDOW_MS) { firstAt = -Infinity; return true; }
+      firstAt = t; return false;
+    },
+  };
 }

@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — 2026-12-03
+
+### Added
+- Motor warm-up mode: gentle ECO (25 km/h) on each connection until the motor reaches 30 °C (or 10 min), then the chosen profile is applied; Boost blocked meanwhile.
+- Quick double full-throttle press (detected from motor current) starts a 30 s Boost; can be turned off in settings.
+- Records for 0 → 25, 0 → 35 and 0 → 45 km/h (split times from the same run) and a GPS top-speed record.
+
+### Fixed
+- The 0 → 45 timer no longer keeps counting when the target is not reached: after 30 s, a 3 km/h drop or 3 s without gaining speed, the run is cancelled and the timer shows 0.
+- Power reading cross-checked with voltage × current (values over 1,000 W at full acceleration are real peaks).
+
 ## [1.1.0] — 2026-11-30
 
 ### Added

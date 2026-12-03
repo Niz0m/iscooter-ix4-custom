@@ -333,6 +333,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
   padding: 12px 14px; border-radius: var(--r); background: var(--panel2); border: 1.5px solid var(--neon); font-weight: 600; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); }
 #alerts .alert { border: 1.5px solid var(--red); color: var(--txt); background: color-mix(in srgb, var(--red) 14%, var(--panel)); border-radius: var(--r);
   padding: 10px 12px; margin-bottom: 8px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+#alerts .alert.info { border-color: var(--neon); background: color-mix(in srgb, var(--neon) 12%, var(--panel)); }
 
 /* ---------- paysage (téléphone sur support, tablette) : comme un écran de bord ---------- */
 @media (orientation: landscape) and (min-width: 600px) {
