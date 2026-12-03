@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.2] — 2026-12-03
+
+### Changed
+- Nouvelle icône d'app assortie au design : anneau vert → jaune → rouge façon Apple Watch, aiguille blanche, fond graphite (SVG, PNG 192/512, maskable Android, Apple touch icon).
+- Image de partage (og.png) et captures du README refaites avec la nouvelle interface.
+- Paysage : barre d'onglets compacte (icônes seules) pour laisser la place aux mesures.
+
 ## [1.2.1] — 2026-12-03
 
 ### Changed

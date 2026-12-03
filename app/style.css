@@ -428,6 +428,9 @@ dialog[open] { animation: pop .3s var(--ease); }
   body:not([data-arr="sport"]) .live { display: grid; grid-column: 2; grid-row: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; grid-auto-flow: row dense; }
   body[data-profile="tech"] .live { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
   body:not([data-arr="sport"]):not([data-profile="tech"]) [data-tile="chrono"], body:not([data-arr="sport"]):not([data-profile="tech"]) [data-tile="g"] { grid-column: span 1; }
+  :root { --nav: 64px; }
+  .tabs { max-width: 300px; bottom: calc(8px + env(safe-area-inset-bottom)); padding: 3px; }
+  .tabs a { min-height: 42px; font-size: 0; gap: 0; } .tabs svg { width: 22px; height: 22px; }
   .tile { min-height: 0; padding: 12px 14px; } .tile > b { font-size: 1.5rem; }
   .gtile { padding-right: 64px; } .gball { width: 40px; height: 40px; right: 12px; bottom: 12px; } .gtile .sub { font-size: .75rem; }
   .B .chrono .cx { display: none; }
