@@ -7,7 +7,7 @@ import { makeFrame, project, averageStill, level } from './gmeter.js';
 import { t, lang, pickLang, setLang, applyI18n } from './i18n.js';
 import { allTrips, addTrip, clearTrips } from './store.js';
 
-const APP_VERSION = '1.2.0'; // = package.json = version.json = sw.js (vérifié par les tests)
+const APP_VERSION = '1.3.0'; // = package.json = version.json = sw.js (vérifié par les tests)
 const $ = (id) => document.getElementById(id);
 const ls = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem('ix4.' + k)) ?? d; } catch { return d; } },
@@ -267,7 +267,7 @@ async function renderTrips() {
     <div><b>${nf(spd(x.avg))} ${u.speed}</b>${t('trips.avg')}</div><div><b>${nf(spd(x.vmax))} ${u.speed}</b>${t('trips.max')}</div>
     <div><b>${nf(x.gmax, 2)} G</b>${t('trips.gmax')}</div><div><b>${x.tmax ?? '--'} °C</b>${t('trips.tmax')}</div></div></li>`).join('')
     || `<p class="note">${t('trips.none')}</p>`;
-  $('clearTrips').hidden = !list.length;
+  $('clearTrips').hidden = !list.length; $('expCsv').parentElement.hidden = !list.length;
 }
 function download(name, text, type) {
   const a = document.createElement('a');
@@ -730,12 +730,13 @@ function route() {
   for (const [, [v]] of Object.entries(ROUTES)) $(v).hidden = v !== view;
   document.querySelectorAll('.tabs a').forEach((a) => { const on = a.dataset.v === view; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   $('pageTitle').dataset.i18n = title; $('pageTitle').textContent = t(title);
-  $('backBtn').hidden = r === 'dash';
+  $('backBtn').hidden = r === 'dash'; document.body.dataset.view = r;
   if (r === 'trips') renderTrips();
   if (r === 'more') buildPrefs();
   cache.clear(); render(); scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 24), { passive: true }); // barre du haut façon iOS
 $('backBtn').onclick = () => go('dash');
 
 /* ---------------- présentation au premier lancement (4 écrans, « Passer » toujours visible) ---------------- */
@@ -849,16 +850,16 @@ $('logo').onclick = async () => {
 // ambre peu lumineux la nuit, noir sur blanc au soleil, pouce droit pris par l'accélérateur.
 const TILE_KEYS = ['batt', 'trip', 'odo', 'mode', 'dur', 'avg', 'temp', 'volt', 'range', 'chrono', 'g', 'power', 'amp', 'gps', 'cons', 'light'];
 const PROFILES_UI = {
-  ecran: { arr: 'std', cols: 2, pal: 'neon', g: ['#2de2ff', '#ffd23f', '#ff2bd6'], glow: true, tiles: TILE_KEYS.slice(0, 11) },
-  daily: { arr: 'flow', cols: 2, pal: 'neon', g: ['#2de2ff', '#7fe9ff', '#ffd23f'], glow: true, tiles: ['batt', 'range', 'trip', 'dur'] },
-  tour: { arr: 'flow', cols: 2, pal: 'green', g: ['#39ff88', '#d4ff3b', '#ffd23f'], glow: true, tiles: ['range', 'cons', 'batt', 'trip', 'avg', 'temp'] },
-  sport: { arr: 'sport', cols: 3, pal: 'red', g: ['#ffb03b', '#ff5a3b', '#ff1744'], glow: true, tiles: ['batt', 'temp', 'volt', 'power', 'g', 'chrono'] },
-  tech: { arr: 'flow', cols: 3, pal: 'neon', g: ['#2de2ff', '#ffd23f', '#ff2bd6'], glow: false, more: true,
+  ecran: { arr: 'std', cols: 2, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff453a'], glow: true, tiles: ['batt', 'range', 'trip', 'dur', 'avg', 'mode', 'temp', 'volt', 'g', 'chrono', 'odo'] },
+  daily: { arr: 'flow', cols: 2, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff9f0a'], glow: true, tiles: ['batt', 'range', 'trip', 'dur'] },
+  tour: { arr: 'flow', cols: 2, pal: 'green', g: ['#30d158', '#ffd60a', '#ff9f0a'], glow: true, tiles: ['range', 'cons', 'batt', 'trip', 'avg', 'temp'] },
+  sport: { arr: 'sport', cols: 3, pal: 'red', g: ['#ff9f0a', '#ff453a', '#ff375f'], glow: true, tiles: ['batt', 'temp', 'volt', 'power', 'g', 'chrono'] },
+  tech: { arr: 'flow', cols: 3, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff453a'], glow: false, more: true,
     tiles: ['batt', 'volt', 'amp', 'power', 'cons', 'temp', 'range', 'odo', 'trip', 'avg', 'g', 'gps', 'mode', 'dur', 'chrono', 'light'] },
   night: { arr: 'flow', cols: 2, pal: 'night', g: ['#8a3000', '#d05000', '#ff3b1f'], glow: false, tiles: ['batt', 'range', 'light', 'temp'] },
   sun: { arr: 'flow', cols: 2, pal: 'sun', g: ['#0047a0', '#b06a00', '#c4001d'], glow: false, tiles: ['batt', 'range', 'temp', 'trip'] },
 };
-const ACCENT = { green: '#39ff88', red: '#ff4d4d' }; // neon : couleurs de base ; night/sun : palette complète en CSS
+const ACCENT = { green: '#30d158', red: '#ff375f' }; // neon : couleurs de base ; night/sun : palette complète en CSS
 const STYLE0 = { profile: 'ecran', accent: null, glow: null, anim: true, size: 'm', side: 'left', hide: [] };
 let sty = { ...STYLE0, ...ls.get('style', {}) };
 if (!PROFILES_UI[sty.profile]) sty.profile = 'ecran'; // anciens réglages (ambiances 1.4)
@@ -876,6 +877,10 @@ function applyStyle() {
     const i = P.tiles.indexOf(el.dataset.tile);
     el.hidden = i < 0 || sty.hide.includes(el.dataset.tile); el.style.order = i;
   });
+  // 2 colonnes : une tuile seule en fin de grille prend toute la largeur (pas de trou)
+  const WIDE = key === 'tech' ? ['range', 'chrono'] : ['range', 'chrono', 'g'];
+  const singles = [...document.querySelectorAll('[data-tile]')].filter((el) => !el.hidden && !WIDE.includes(el.dataset.tile)).sort((a, b) => a.style.order - b.style.order);
+  singles.forEach((el, i) => el.classList.toggle('fill', P.cols === 2 && P.arr !== 'sport' && singles.length % 2 === 1 && i === singles.length - 1));
   document.querySelector('details.more').open = !!P.more;
   cache.clear();
 }
@@ -887,7 +892,7 @@ function buildStyle() {
     const k = b.dataset.lay; sty = { ...sty, profile: k, accent: null, glow: null, hide: [] }; saveStyle(); toast(t('lay.done', { n: t('pf.' + k) }));
   });
   const P = PROFILES_UI[sty.profile];
-  $('accentIn').value = sty.accent || ACCENT[P.pal] || '#2de2ff'; $('glowChk').checked = sty.glow ?? P.glow;
+  $('accentIn').value = sty.accent || ACCENT[P.pal] || '#0a84ff'; $('glowChk').checked = sty.glow ?? P.glow;
   $('animChk').checked = sty.anim; $('sizeSel').value = sty.size; $('sideSel').value = sty.side;
   $('tileChk').innerHTML = P.tiles.map((k) => `<label><input type="checkbox" data-k="${k}" ${sty.hide.includes(k) ? '' : 'checked'}>${t('sty.t.' + k)}</label>`).join('');
   $('tileChk').querySelectorAll('input').forEach((c) => c.onchange = () => {
