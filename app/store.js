@@ -8,7 +8,7 @@ function db() {
     r.onupgradeneeded = () => r.result.createObjectStore('trips', { keyPath: 'start' });
     r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
   }).then(async (d) => { // migration unique depuis l'ancien stockage localStorage
-    const old = JSON.parse(localStorage.getItem(LS) || '[]');
+    const old = lsAll(); // lecture tolérante : un vieux JSON abîmé ne doit pas bloquer IndexedDB pour toujours
     if (old.length) { await tx(d, 'readwrite', (s) => old.forEach((t) => s.put(t))); localStorage.removeItem(LS); }
     return d;
   });
