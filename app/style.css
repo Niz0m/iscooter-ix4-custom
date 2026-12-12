@@ -88,6 +88,8 @@ body.stale #gauge, body.stale #live .tile, body.stale #live .card { opacity: .45
   display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; border-radius: 18px; background: var(--red); color: #fff;
   font-size: 1.25rem; font-weight: 700; letter-spacing: .02em; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); animation: pulse 1.2s infinite; }
 .lowbatt svg { width: 1.3em; height: 1.3em; }
+/* bandeau affiché : le contenu descend d'autant, l'alerte « moteur chaud » juste dessous reste visible */
+body:has(#lowBatt:not([hidden])) main { padding-top: 72px; transition: padding-top .25s var(--ease); }
 @keyframes pulse { 50% { background: color-mix(in srgb, var(--red) 70%, #000); } }
 body.overspeed::after { content: ""; position: fixed; inset: 0; z-index: 30; pointer-events: none;
   box-shadow: inset 0 0 0 5px var(--red), inset 0 0 70px color-mix(in srgb, var(--red) 70%, transparent); animation: edge .7s infinite alternate; }
