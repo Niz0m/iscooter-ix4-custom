@@ -30,6 +30,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - 46 → 93 tests unitaires, 32 tests de bout en bout (Playwright, accessibilité axe-core).
 - CI : lint, couverture, e2e, Lighthouse, liens, recherche de secrets.
 
+### In English
+- **Added**: trip details (speed, power and battery curves, offline GPS track, Wh and Wh/km, battery used), GPX and detailed CSV export, shareable image (stats only, never the track), trip deletion, weekly and monthly summary.
+- **Added**: alerts when a threshold is crossed (low battery, overspeed, hot motor, lost link) as a beep or spoken aloud (FR/EN); in landscape the tab bar hides while riding.
+- **Added**: backup and restore of all data in one JSON file, validated field by field; battery health estimate (internal resistance over time, read-only); PWA screenshots, Demo and Trips shortcuts, single window; option to keep or drop GPS tracks.
+- **Changed**: automatic Bluetooth reconnection with growing delay (1 → 10 s), a clear message for each error, greyed-out dashboard while reconnecting, alert if the link drops while riding; a forgotten trip is saved automatically; code split into modules (app.js 930 → 40 lines), still no build step; WCAG AA contrast in light and dark themes.
+- **Security**: strict Content Security Policy on every page, no referrer; custom profile names are escaped (they could inject HTML).
+- **Tests and tooling**: 46 → 93 unit tests, 32 end-to-end tests (Playwright, axe-core accessibility); CI with lint, coverage, e2e, Lighthouse, links and secret scanning.
+
 ## [1.2.2] — 2026-12-03
 
 ### Changed

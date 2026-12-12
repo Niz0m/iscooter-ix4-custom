@@ -83,3 +83,11 @@ test('sécurité : CSP stricte sur chaque page, sans script ni style en ligne', 
   const index = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
   assert.match(index, /connect-src 'self' https:\/\/api\.open-meteo\.com;/);
 });
+
+test('anglais : aucun texte français oublié dans en.json', () => {
+  const en = JSON.parse(readFileSync(new URL('../app/locales/en.json', import.meta.url), 'utf8'));
+  const allowed = new Set(['lang.fr']); // le nom « Français » dans le choix de langue
+  const fr = /[àâçéèêëîïôûùœ]|\b(le|la|les|des|une|avec|pour|sans|est|dans|trajet|réglage|vitesse|batterie)\b/i;
+  const bad = Object.entries(en).filter(([k, v]) => !allowed.has(k) && fr.test(v.replace(/<[^>]+>/g, '')));
+  assert.deepEqual(bad, []);
+});
