@@ -1,0 +1,119 @@
+// Onglet Plus : préférences, pneus (rappels), profils d'affichage (style).
+import { $, ls, haptic, reduceMotion } from './util.js';
+import { S, prefs, savePrefs, U, nf, spd, dst, pressTxt, hooks } from './state.js';
+import { cache, toast, banner, closeBanner, confirm2 } from './ui.js';
+import { t, lang, setLang } from './i18n.js';
+import { UNITS, toPress, fromPress, TIRE_PROFILES, REMIND_DAYS, tireDue } from './calc.js';
+import { ctl } from './link.js';
+import { currentTemp, renderWake } from './sensors.js';
+import { drawGauge, startSweep } from './dash.js';
+
+/* ---------------- préférences ---------------- */
+export function buildPrefs() {
+  $('langSel').value = lang; $('unitSel').value = U(); $('battSel').value = String(prefs.battLow);
+  $('overSel').innerHTML = `<option value="0">${t('pref.off')}</option>` + [25, 30, 35, 40, 45].map((v) => `<option value="${v}">${nf(spd(v))} ${UNITS[U()].speed}</option>`).join('');
+  $('overSel').value = String(prefs.over);
+  $('tireProf').value = prefs.tireProf;
+  $('tireDays').innerHTML = REMIND_DAYS.map((d) => `<option value="${d}">${t('tire.days', { d })}</option>`).join('');
+  $('tireDays').value = String(prefs.tireDays);
+  renderTires(); renderWake(); buildStyle();
+}
+$('langSel').onchange = async (e) => { prefs.lang = e.target.value; savePrefs(); await setLang(prefs.lang); hooks.afterLang(); };
+$('unitSel').onchange = (e) => { prefs.units = e.target.value; savePrefs(); drawGauge(); buildPrefs(); };
+$('battSel').onchange = (e) => { prefs.battLow = +e.target.value; savePrefs(); };
+$('overSel').onchange = (e) => { prefs.over = +e.target.value; savePrefs(); };
+$('tireProf').onchange = (e) => { prefs.tireProf = e.target.value; savePrefs(); renderTires(); };
+$('tireDays').onchange = (e) => { prefs.tireDays = +e.target.value; savePrefs(); renderTires(); };
+
+/* ---------------- pneus ---------------- */
+function renderTires() {
+  const p = TIRE_PROFILES[prefs.tireProf], tr = ls.get('tires', {});
+  $('tireTarget').textContent = t('tire.target', { p: pressTxt(p) });
+  $('tireIn').step = U() === 'imperial' ? '1' : '0.1';
+  $('tireIn').placeholder = nf(toPress(p.min, U()), U() === 'imperial' ? 0 : 1);
+  $('tireLast').textContent = tr.last ? t('tire.lastTxt', { d: new Date(tr.last).toLocaleDateString(lang), p: tr.bar ? `${nf(toPress(tr.bar, U()), U() === 'imperial' ? 0 : 1)} ${UNITS[U()].press}` : '—' }) : t('tire.never');
+}
+function tireChecked(value) {
+  const v = parseFloat(String(value).replace(',', '.'));
+  const bar = Number.isFinite(v) && v > 0 ? fromPress(v, U()) : TIRE_PROFILES[prefs.tireProf].min;
+  ls.put('tires', { last: Date.now(), bar, odoAt: S.odo ?? null }); renderTires(); toast(t('tire.thanks')); haptic(20);
+}
+$('tireOk').onclick = () => tireChecked($('tireIn').value);
+export function tireBanners() {
+  // Premier lancement : le premier rappel vient le lendemain (pas de bannière avant même d'avoir vu l'appli).
+  if (!ls.get('tires', null)) ls.put('tires', { last: Date.now() - (prefs.tireDays - 1) * 86400e3 });
+  const tr = ls.get('tires', {}), due = tireDue({ last: tr.last ?? 0, days: prefs.tireDays, temp: currentTemp().t, odo: S.odo, odoAt: tr.odoAt });
+  const p = TIRE_PROFILES[prefs.tireProf];
+  if (due.pressure && !banner.has('tire')) {
+    banner('tire', `<p><b>${t('tire.bannerT')}</b> ${t('tire.bannerX', { p: pressTxt(p) })}</p>
+      <div class="field"><label for="tireBIn">${t('tire.measured')} (${UNITS[U()].press})</label><input id="tireBIn" type="number" inputmode="decimal" step="${U() === 'imperial' ? 1 : 0.1}" placeholder="${nf(toPress(p.min, U()), U() === 'imperial' ? 0 : 1)}"></div>
+      <div class="actions"><button class="btn primary" type="button" data-ok>${t('tire.ok')}</button><button class="btn ghost" type="button" data-later>${t('btn.later')}</button></div>`,
+    (el) => { el.querySelector('[data-ok]').onclick = () => { tireChecked(el.querySelector('input').value); closeBanner('tire'); }; }, 'warn');
+  }
+  if (due.tread && !banner.has('tread')) {
+    banner('tread', `<p>${t('tire.tread', { km: nf(dst(500)), u: UNITS[U()].dist })}</p><div class="actions"><button class="btn primary" type="button" data-ok>${t('tire.treadOk')}</button><button class="btn ghost" type="button" data-later>${t('btn.later')}</button></div>`,
+      (el) => { el.querySelector('[data-ok]').onclick = () => { ls.put('tires', { ...ls.get('tires', {}), odoAt: S.odo }); closeBanner('tread'); }; }, 'warn');
+  }
+}
+
+/* ---------------- profils de conducteur (onglet Plus → Style) ---------------- */
+// Un profil = un type de conducteur : quelles tuiles, dans quel ordre, quelle disposition, quelles couleurs.
+// Sources (README) : écrans prêts à choisir des tableaux de bord moto, règle des 2 s de coup d'œil, boutons ≥ 22 mm,
+// ambre peu lumineux la nuit, noir sur blanc au soleil, pouce droit pris par l'accélérateur.
+const PROFILES_UI = {
+  ecran: { arr: 'std', cols: 2, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff453a'], tiles: ['batt', 'range', 'trip', 'dur', 'avg', 'mode', 'temp', 'volt', 'g', 'chrono', 'odo'] },
+  daily: { arr: 'flow', cols: 2, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff9f0a'], tiles: ['batt', 'range', 'trip', 'dur'] },
+  tour: { arr: 'flow', cols: 2, pal: 'green', g: ['#30d158', '#ffd60a', '#ff9f0a'], tiles: ['range', 'cons', 'batt', 'trip', 'avg', 'temp'] },
+  sport: { arr: 'sport', cols: 3, pal: 'red', g: ['#ff9f0a', '#ff453a', '#ff375f'], tiles: ['batt', 'temp', 'volt', 'power', 'g', 'chrono'] },
+  tech: { arr: 'flow', cols: 3, pal: 'neon', g: ['#30d158', '#ffd60a', '#ff453a'], more: true,
+    tiles: ['batt', 'volt', 'amp', 'power', 'cons', 'temp', 'range', 'odo', 'trip', 'avg', 'g', 'gps', 'mode', 'dur', 'chrono', 'light'] },
+  night: { arr: 'flow', cols: 2, pal: 'night', g: ['#8a3000', '#d05000', '#ff3b1f'], tiles: ['batt', 'range', 'light', 'temp'] },
+  sun: { arr: 'flow', cols: 2, pal: 'sun', g: ['#0047a0', '#b06a00', '#c4001d'], tiles: ['batt', 'range', 'temp', 'trip'] },
+};
+const ACCENT = { green: '#30d158', red: '#ff375f' }; // neon : couleurs de base ; night/sun : palette complète en CSS
+const STYLE0 = { profile: 'ecran', accent: null, anim: true, size: 'm', side: 'left', hide: [] };
+let sty = { ...STYLE0, ...ls.get('style', {}) };
+if (!PROFILES_UI[sty.profile]) sty.profile = 'ecran'; // anciens réglages (ambiances 1.4)
+export function applyStyle() {
+  const key = ctl.bridage() ? 'daily' : sty.profile, P = PROFILES_UI[key], r = document.documentElement.style, body = document.body;
+  Object.assign(body.dataset, { profile: key, arr: P.arr, pal: P.pal, size: sty.size, side: sty.side });
+  r.setProperty('--cols', P.cols);
+  const acc = sty.accent || ACCENT[P.pal];
+  if (acc && P.pal !== 'night' && P.pal !== 'sun') { r.setProperty('--neon', acc); r.setProperty('--neon-d', acc + '55'); }
+  else { r.removeProperty('--neon'); r.removeProperty('--neon-d'); }
+  document.querySelectorAll('#grad stop').forEach((s, i) => s.setAttribute('stop-color', P.g[i]));
+  r.setProperty('--c-mid', P.g[1]); r.setProperty('--c-hi', P.g[2]); // chiffre de vitesse aux couleurs de l'anneau
+  $('sideSel').closest('.field').hidden = P.arr !== 'sport'; // ne sert qu'au profil Sport
+  $('accentIn').closest('.field').hidden = P.pal === 'night' || P.pal === 'sun'; // palettes fixes : la couleur n'y change rien
+  document.querySelectorAll('[data-tile]').forEach((el) => {
+    const i = P.tiles.indexOf(el.dataset.tile);
+    el.hidden = i < 0 || sty.hide.includes(el.dataset.tile); el.style.order = i;
+  });
+  // 2 colonnes : une tuile seule en fin de grille prend toute la largeur (pas de trou)
+  const WIDE = key === 'tech' ? ['range', 'chrono'] : ['range', 'chrono', 'g'];
+  const singles = [...document.querySelectorAll('[data-tile]')].filter((el) => !el.hidden && !WIDE.includes(el.dataset.tile)).sort((a, b) => a.style.order - b.style.order);
+  singles.forEach((el, i) => el.classList.toggle('fill', P.cols === 2 && P.arr !== 'sport' && singles.length % 2 === 1 && i === singles.length - 1));
+  document.querySelector('details.more').open = !!P.more;
+  cache.clear();
+}
+function saveStyle() { ls.put('style', sty); applyStyle(); buildStyle(); }
+function buildStyle() {
+  $('layouts').innerHTML = Object.keys(PROFILES_UI).map((k) =>
+    `<button type="button" data-lay="${k}" aria-pressed="${sty.profile === k}"><b>${t('pf.' + k)}</b><small>${t('pf.' + k + '.x')}</small></button>`).join('');
+  $('layouts').querySelectorAll('button').forEach((b) => b.onclick = () => {
+    const k = b.dataset.lay; sty = { ...sty, profile: k, accent: null, hide: [] }; saveStyle(); toast(t('lay.done', { n: t('pf.' + k) }));
+  });
+  const P = PROFILES_UI[sty.profile];
+  $('accentIn').value = sty.accent || ACCENT[P.pal] || '#0a84ff';
+  $('animChk').checked = sty.anim; $('sizeSel').value = sty.size; $('sideSel').value = sty.side;
+  $('tileChk').innerHTML = P.tiles.map((k) => `<label><input type="checkbox" data-k="${k}" ${sty.hide.includes(k) ? '' : 'checked'}>${t('sty.t.' + k)}</label>`).join('');
+  $('tileChk').querySelectorAll('input').forEach((c) => c.onchange = () => {
+    sty.hide = [...$('tileChk').querySelectorAll('input:not(:checked)')].map((x) => x.dataset.k); saveStyle();
+  });
+}
+$('accentIn').oninput = (e) => { sty.accent = e.target.value; ls.put('style', sty); applyStyle(); };
+$('animChk').onchange = (e) => { sty.anim = e.target.checked; saveStyle(); if (sty.anim && !reduceMotion) startSweep(300); }; // aperçu tout de suite
+$('sizeSel').onchange = (e) => { sty.size = e.target.value; saveStyle(); };
+$('sideSel').onchange = (e) => { sty.side = e.target.value; saveStyle(); };
+confirm2($('styleReset'), () => { sty = { ...STYLE0 }; saveStyle(); toast(t('sty.done')); });
+applyStyle();

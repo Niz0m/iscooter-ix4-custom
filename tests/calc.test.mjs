@@ -103,7 +103,7 @@ test('double appui à fond → Boost', () => {
 test('une seule version partout', () => {
   const v = JSON.parse(readFileSync('package.json')).version;
   assert.equal(JSON.parse(readFileSync('app/version.json')).currentVersion, v);
-  assert.match(readFileSync('app/app.js', 'utf8'), new RegExp(`APP_VERSION = '${v.replace(/\./g, '\\.')}'`));
+  assert.match(readFileSync('app/state.js', 'utf8'), new RegExp(`APP_VERSION = '${v.replace(/\./g, '\\.')}'`));
   assert.match(readFileSync('app/sw.js', 'utf8'), new RegExp(`ix4custom-${v.replace(/\./g, '\\.')}`));
 });
 

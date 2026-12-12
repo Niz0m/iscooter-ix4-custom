@@ -1,0 +1,71 @@
+// Trames reçues : décodage, contrôles de cohérence, chrono 0 → 45 et records, double appui Boost, enregistreur.
+import { $, ls, haptic, download } from './util.js';
+import { S, st, records, prefs, ble, real, danger, nf } from './state.js';
+import { set, toast } from './ui.js';
+import { t } from './i18n.js';
+import { capOf, parseFrame, decodeReport, hex } from './protocol.js';
+import { makeChrono, makeDoubleTap } from './calc.js';
+import { ctl, writeOk, act } from './link.js';
+
+export const chrono = makeChrono();
+const tap = makeDoubleTap();
+export const tele = { badSpeed: 0 }; // trames à vitesse absurde ignorées (affichées en alerte)
+
+/* ---------------- chrono 0 → 45 et records ---------------- */
+export function chronoTarget() {
+  const cap = S.mode != null && S.vmax != null ? capOf(S.mode, S.vmax) : 45;
+  return cap >= 10 && cap < 45 ? cap : 45; // bridé ou mode lent : 0 → plafond
+}
+export function feedChrono(tMs, kmh) {
+  const was = chrono.state;
+  chrono.feed(tMs, kmh, chronoTarget());
+  if (was === chrono.state || (chrono.state !== 'done' && chrono.state !== 'fail')) return;
+  const done = chrono.state === 'done', r1 = (x) => Math.round(x * 10) / 10;
+  st.chronoZero = !done;
+  if (done) st.chronoLast = { target: chrono.target, s: r1(chrono.result), at: Date.now() };
+  if (!real()) { if (done) toast(t('chrono.demo', { s: nf(st.chronoLast.s, 1) })); return; }
+  if (done) ls.put('chronoLast', st.chronoLast);
+  // Records 0→25, 0→35, 0→45 (et 0→plafond si bridé) : un essai raté garde les temps intermédiaires déjà passés.
+  const beaten = Object.entries(chrono.splits).map(([k, v]) => [+k, r1(v)]).filter(([k, v]) => !records.chrono[k] || v < records.chrono[k]);
+  if (!beaten.length) return;
+  for (const [k, v] of beaten) records.chrono[k] = v;
+  ls.put('records', records); haptic(60);
+  toast(t('chrono.newRec', { s: beaten.map(([k, v]) => `0 → ${k} : ${nf(v, 1)} s`).join(' · ') }));
+}
+
+/* ---------------- trames ---------------- */
+const rawLog = [];
+const rec = { on: false, t0: 0, lines: [] };
+export function onFrame(u8) {
+  const now = performance.now(); // horodatage à la réception : base du chrono
+  rawLog.unshift(hex(u8)); rawLog.length = Math.min(rawLog.length, 12);
+  if (rec.on && rec.lines.length < 50000) rec.lines.push(`${((now - rec.t0) / 1000).toFixed(2)} ${hex(u8)}`);
+  const r = decodeReport(parseFrame(u8));
+  if (!r) return;
+  // Vitesse brute = dixièmes de km/h (0x01C2 = 450 → 45,0 km/h, capture à 45 km/h). Valeur absurde ignorée.
+  if (r.speed > 80) { delete r.speed; tele.badSpeed++; }
+  // Puissance = tension × courant (PROTOCOL.md) : > 1 000 W en pleine accélération est normal (800 W nominal, pointe ≈ 48 V × 25 A).
+  // Valeur incohérente avec V × I (trame abîmée) : on recalcule.
+  if (r.power != null && r.voltage > 0 && r.current != null && Math.abs(r.power - r.voltage * r.current) > 50 + 0.2 * r.voltage * r.current) r.power = Math.round(r.voltage * r.current * 10) / 10;
+  Object.assign(S, r);
+  if (r.current != null && tap.feed(now, r.current) && prefs.tapBoost && writeOk() && !ctl.boost.end && (ble() || st.simTimer)) { haptic([40, 40, 40]); act(() => ctl.startBoost(30, { danger: danger() })); }
+  if (r.speed != null) feedChrono(now, r.speed);
+  const trip = st.trip;
+  if (r.motorTemp != null) trip.tmax = Math.max(trip.tmax ?? -99, r.motorTemp);
+  if (r.battery != null) trip.bmin = Math.min(trip.bmin ?? 999, r.battery);
+  if (r.power != null) trip.wmax = Math.max(trip.wmax, r.power);
+  if (r.odo != null) { const tr = ls.get('tires', {}); if (real() && tr.last && tr.odoAt == null) ls.put('tires', { ...tr, odoAt: r.odo }); }
+}
+
+/* ---------------- enregistreur de trames (pour l'analyse) ---------------- */
+$('recBtn').onclick = () => {
+  if (!rec.on) { Object.assign(rec, { on: true, t0: performance.now(), lines: [] }); $('recBtn').textContent = t('adv.stop'); return; }
+  rec.on = false; $('recBtn').textContent = t('adv.rec');
+  download(`trames-ix4-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`, rec.lines.join('\n'), 'text/plain');
+  toast(t('adv.saved', { n: rec.lines.length }));
+};
+setInterval(() => { if (!$('v-more').hidden) set('raw', rawLog.join('\n')); }, 1000);
+
+/* ---------------- saisie manuelle ---------------- */
+$('manSpeed').oninput = (e) => { S.speed = +e.target.value; set('manSpeedV', e.target.value); feedChrono(performance.now(), S.speed); };
+$('manBatt').oninput = (e) => { S.battery = +e.target.value; set('manBattV', e.target.value); };
