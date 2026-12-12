@@ -167,6 +167,12 @@ body:not([data-arr="sport"]):not([data-profile="tech"]) [data-tile="g"] { grid-c
   text-align: center; font-size: max(.625rem, 3.3cqw); font-weight: 600; color: var(--dim); white-space: nowrap; letter-spacing: .02em; line-height: 1.15; }
 .tripmax b { color: var(--txt); font-family: var(--round); font-size: max(.875rem, 5.2cqw); font-weight: 700; letter-spacing: -.01em; }
 .tripmax.up b { color: var(--orange); }
+/* petite jauge (Technique, taille S) : on garde les valeurs, on retire les mots (MAX, Max trajet) et le fond de la pastille */
+@container (max-width: 250px) {
+  .cap { margin-top: 1cqw; padding: 0; background: none; } .cap > [data-i18n="dash.maxShort"], .tripmax small { display: none; }
+  .cap .lim { margin-left: 2px; }
+}
+.tripmax .rec { position: absolute; left: calc(100% + 6px); bottom: .15em; margin: 0; }
 .rec { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; color: #000; background: var(--yellow); padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: .6875rem; }
 .rec svg { width: 1em; height: 1em; }
 .empty { text-align: center; max-width: 520px; margin: 0 auto; width: 100%; padding: 28px 20px 20px; }
@@ -278,6 +284,14 @@ body[data-arr="sport"] .gtile { padding-right: 12px; }
 body[data-arr="sport"] .gtile .gball, body[data-arr="sport"] .tile .sub, body[data-arr="sport"] .tile .help, body[data-arr="sport"] .more,
 body[data-arr="sport"] .segs, body[data-arr="sport"] .tile > svg { display: none; }
 body[data-arr="sport"] .tile .lab { padding-right: 0; font-size: .75rem; }
+/* Technique : 3 colonnes étroites. Libellé sur toute la largeur (icône cachée), coupure de mot propre, chiffres un cran plus petits. */
+body[data-profile="tech"] .tile { grid-template-areas: "l l" "v v" "s s"; padding: 12px 12px 14px; min-height: 92px; }
+body[data-profile="tech"] .tile > svg, body[data-profile="tech"] .gtile .gball, body[data-profile="tech"] .gtile .sub { display: none; }
+body[data-profile="tech"] .tile .lab { font-size: .75rem; letter-spacing: -.01em; hyphens: auto; -webkit-hyphens: auto; }
+body[data-profile="tech"] .tile > b { font-size: 1.625rem; }
+body[data-profile="tech"] .tile > b small { font-size: .875rem; }
+body[data-profile="tech"] .gtile { padding-right: 12px; }
+body[data-profile="tech"] [data-tile="range"] > b { font-size: 2rem; }
 body[data-arr="sport"] .tile > b { font-size: 1.5rem; margin-top: 0; }
 /* palettes */
 body[data-pal="night"] { --bg: #000; --panel: #0d0603; --panel2: #160a04; --panel3: #1f0e06; --fill: rgba(255, 120, 60, .14); --fill2: rgba(255, 120, 60, .1);
@@ -294,6 +308,8 @@ body[data-pal="sun"] .tip { stroke: #000; stroke-width: 1.5; filter: none; }
 /* Nuit : pas de blanc vif ni de rose : le Boost reste dans l'ambre, pastille d'anneau atténuée */
 body[data-pal="night"] { --halo: .1; --hl: inset 0 .5px 0 rgba(255, 120, 60, .12); }
 body[data-pal="night"] .btn.boost.big { background: #2a0f05; color: var(--txt); text-shadow: none; box-shadow: inset 0 0 0 1.5px var(--neon); }
+body[data-pal="night"] .btn.boost.big.on { animation: breatheN 1.1s ease-in-out infinite; }
+@keyframes breatheN { 50% { box-shadow: inset 0 0 0 1.5px var(--neon), 0 0 0 5px rgba(255, 122, 61, .25); } }
 body[data-pal="night"] .tip { fill: var(--txt); filter: none; }
 body[data-pal="sun"] #ticks text { fill: #000; }
 /* limitation 25 km/h discrète : rien de ce qui dépasse 25 km/h n'est visible */
@@ -459,7 +475,7 @@ dialog[open] { animation: pop .3s var(--ease); }
 @media (orientation: landscape) and (min-width: 600px) {
   body:not([data-arr="sport"]) .dash { grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr); align-items: start; column-gap: 18px; }
   body:not([data-arr="sport"]) .gauge-wrap { grid-column: 1; grid-row: 1; position: sticky; top: calc(var(--top) + env(safe-area-inset-top) + 4px); margin: 0 auto;
-    width: min(100%, calc(var(--gs) * 200 / 178 * (100dvh - var(--top) - var(--nav) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px)), calc(var(--gs) * 480px)); }
+    width: min(100%, calc(min(var(--gs), 1) * 200 / 178 * (100dvh - var(--top) - var(--nav) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px)), calc(var(--gs) * 480px)); }
   body:not([data-arr="sport"]) #empty { grid-column: 2; grid-row: 1; align-self: center; }
   body:not([data-arr="sport"]) .live { display: grid; grid-column: 2; grid-row: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; grid-auto-flow: row dense; }
   body[data-profile="tech"] .live { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
@@ -477,7 +493,7 @@ dialog[open] { animation: pop .3s var(--ease); }
     grid-template-areas: "t1 t2 g sb" "t3 t4 g sb" "t5 t6 g sb" "e e e e" "d d d d"; }
   body[data-arr="sport"] .gauge-wrap { width: min(100%, calc(var(--gs) * 52dvh)); align-self: center; }
   body[data-arr="sport"] .sportbar { grid-template-rows: auto 1fr auto auto; }
-  body[data-arr="sport"] .quickmode { grid-template-columns: 1fr 1fr; }
+  body[data-arr="sport"] .quickmode { grid-template-columns: 1fr 1fr; grid-auto-flow: row; }
   body[data-arr="sport"] #quickMode button { min-height: 72px; } body[data-arr="sport"] .btn.big { min-height: 76px; }
 }
 @media (min-width: 720px) {
@@ -495,7 +511,7 @@ dialog[open] { animation: pop .3s var(--ease); }
 .trips li > .tripbtn:active { opacity: .7; }
 .tripsum > div { font-size: 1.0625rem; font-family: var(--round); font-weight: 600; padding: 4px 0; }
 .tripsum > div + div { border-top: .5px solid var(--sep); padding-top: 8px; margin-top: 4px; }
-dialog.sheet { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border-radius: 0; overflow-y: auto; overscroll-behavior: contain;
+dialog.sheet { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border-radius: 0; background: var(--bg); /* fond de page : les cartes des courbes ressortent */ overflow-y: auto; overscroll-behavior: contain;
   padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 dialog.sheet > * { max-width: 760px; margin-left: auto; margin-right: auto; }
 .tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 8px; margin: 12px auto 16px; font-size: .8125rem; color: var(--dim); }
