@@ -231,6 +231,7 @@
   <div class="card">
     <div class="k"><span data-i18n="set.brid">Bridage 25 km/h (route)</span><button class="help" type="button" data-help="help.brid" data-i18n-aria="help.title" aria-label="Aide"><svg><use href="#i-help"/></svg></button></div>
     <p class="note" data-i18n="set.bridTxt">Mode ÉCO + 25 km/h max, Boost et Extrême cachés, ré-appliqué si quelqu'un le change. Raccourci : appui long sur le compteur.</p>
+    <p class="note warn" id="bridScoot" hidden data-i18n="set.bridScoot">La trottinette est déjà bridée sur elle-même.</p>
     <button id="bridBtn" class="btn" type="button" aria-pressed="false" data-i18n="set.bridOn">Activer le bridage</button>
   </div>
 
@@ -256,7 +257,7 @@
 
   <div class="card">
     <div class="k"><label for="vmaxIn" data-i18n="set.vmax">Vitesse max en Sport</label><span><b id="vmaxOut">25</b> km/h</span></div>
-    <p class="note" data-i18n="set.vmaxTxt">Ne joue qu'en mode SPORT. Marche (15), Éco (25) et Race (35) ont un plafond fixe.</p>
+    <p class="note" id="vmaxTxt">Ne joue qu'en mode SPORT. Marche (15), Éco (25) et Race (35) ont un plafond fixe.</p>
     <input id="vmaxIn" type="range" min="1" max="45" value="25">
     <button id="vmaxApply" class="btn" type="button" data-i18n="btn.apply">Appliquer</button>
   </div>

@@ -52,11 +52,13 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
   // Vitesse max permise par la trottinette (lecture 62) : 25 si bridée sur la trottinette, 45 sinon.
   const top = () => state.speedMax ?? VMAX_MAX;
   const fit = (p) => (p.vmax == null || p.vmax <= top() ? p : { ...p, vmax: top() });
+  // Race interdit seulement s'il dépasse 25 (35 normalement ; 15 si la trottinette est bridée sur elle-même).
+  const raceOver = () => capOf(2, null, top()) > BRIDAGE_KMH;
   const clamp = (p) => fit(!bridage() ? p
-    : { ...p, mode: p.mode === 2 ? 1 : p.mode, vmax: Math.min(p.vmax ?? state.vmax ?? BRIDAGE_KMH, BRIDAGE_KMH) });
+    : { ...p, mode: p.mode === 2 && raceOver() ? 1 : p.mode, vmax: Math.min(p.vmax ?? state.vmax ?? BRIDAGE_KMH, BRIDAGE_KMH) });
   const capNow = () => capOf(state.mode, state.vmax, top());
   const capFor = (p) => capOf(p.mode ?? state.mode, p.vmax ?? state.vmax, top());
-  const bridageBroken = () => state.vmax > BRIDAGE_KMH || state.mode === 2;
+  const bridageBroken = () => state.vmax > BRIDAGE_KMH || (state.mode === 2 && raceOver());
   async function run(fn) {
     if (busy) throw fail('busy', 'Un réglage est déjà en cours');
     busy = true;
@@ -92,7 +94,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
       return run(async () => {
         if (key === 'vmax' && bridage() && value > BRIDAGE_KMH) throw fail('bridMax', `Bridé : ${BRIDAGE_KMH} km/h max`);
         if (key === 'vmax' && value > top()) throw fail('scootMax', 'Bridée sur la trottinette : vitesse max plus basse');
-        if (key === 'mode' && bridage() && value === 2) throw fail('bridRace', 'Bridé : Race (35 km/h) interdit');
+        if (key === 'mode' && bridage() && value === 2 && raceOver()) throw fail('bridRace', 'Bridé : Race (35 km/h) interdit');
         const lowering = (key === 'vmax' || key === 'mode') && capFor({ [key]: value }) <= capNow();
         if (moving() && key !== 'light' && !lowering) throw fail('stopFirst', 'Ralentis sous 20 km/h pour changer ce réglage');
         await set(key, value);
@@ -124,7 +126,9 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
       put('bridage', on);
       if (!on) return;
       boost.end = 0;
-      await run(() => applyRaw({ mode: 1, vmax: Math.min(state.vmax ?? BRIDAGE_KMH, BRIDAGE_KMH) }));
+      // Déjà bridée sur la trottinette (tous les modes ≤ 25) : on garde le mode, sinon ÉCO serait bloqué à 10 km/h.
+      const mode = top() <= BRIDAGE_KMH ? undefined : 1;
+      await run(() => applyRaw({ mode, vmax: Math.min(state.vmax ?? BRIDAGE_KMH, BRIDAGE_KMH) }));
       put('active', null);
     },
 
