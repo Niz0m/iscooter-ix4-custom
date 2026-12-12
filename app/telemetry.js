@@ -1,14 +1,16 @@
 // Trames reçues : décodage, contrôles de cohérence, chrono 0 → 45 et records, double appui Boost, enregistreur.
 import { $, ls, haptic, download } from './util.js';
-import { S, st, records, prefs, ble, real, danger, nf } from './state.js';
-import { set, toast } from './ui.js';
+import { S, st, records, prefs, ble, real, linked, danger, nf, spd, U, ALERT } from './state.js';
+import { makeAlerter } from './alerts.js';
+import { set, toast, say } from './ui.js';
 import { t } from './i18n.js';
 import { capOf, parseFrame, decodeReport, hex } from './protocol.js';
-import { makeChrono, makeDoubleTap } from './calc.js';
+import { makeChrono, makeDoubleTap, UNITS } from './calc.js';
 import { ctl, writeOk, act } from './link.js';
 
 export const chrono = makeChrono();
 const tap = makeDoubleTap();
+const alerter = makeAlerter(); // batterie faible, survitesse, moteur chaud : une annonce au franchissement
 export const tele = { badSpeed: 0 }; // trames à vitesse absurde ignorées (affichées en alerte)
 
 /* ---------------- chrono 0 → 45 et records ---------------- */
@@ -50,6 +52,8 @@ export function onFrame(u8) {
   Object.assign(S, r);
   if (r.current != null && tap.feed(now, r.current) && prefs.tapBoost && writeOk() && !ctl.boost.end && (ble() || st.simTimer)) { haptic([40, 40, 40]); act(() => ctl.startBoost(30, { danger: danger() })); }
   if (r.speed != null) feedChrono(now, r.speed);
+  if (linked()) for (const k of alerter({ ...S, battLow: prefs.battLow, over: prefs.over, warn: ALERT.tempWarn, hot: ALERT.tempHot }, Date.now()))
+    say(t('say.' + k, { b: nf(S.battery), v: `${nf(spd(prefs.over))} ${UNITS[U()].speed}`, t: nf(S.motorTemp) }), { strong: k === 'hot' });
   const trip = st.trip;
   if (r.motorTemp != null) trip.tmax = Math.max(trip.tmax ?? -99, r.motorTemp);
   if (r.battery != null) trip.bmin = Math.min(trip.bmin ?? 999, r.battery);

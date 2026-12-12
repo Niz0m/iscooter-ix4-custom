@@ -1,7 +1,7 @@
 // Liaison avec la trottinette : Bluetooth (BLE), démo, saisie manuelle. Écritures : uniquement via control.js (liste blanche + relecture).
-import { $, sleep, haptic, beep, unlockAudio } from './util.js';
+import { $, sleep, haptic, unlockAudio } from './util.js';
 import { S, st, newTrip, ble, linked, danger, hooks } from './state.js';
-import { set, toast, help } from './ui.js';
+import { set, toast, help, say } from './ui.js';
 import { t } from './i18n.js';
 import { SERVICE, CMD } from './protocol.js';
 import { makeLink, bleError } from './ble.js';
@@ -39,7 +39,7 @@ function onLost() {
   const riding = (S.speed ?? 0) > 3;
   for (const k of ['speed', 'power', 'current']) delete S[k];
   lostAt = Date.now();
-  if (riding) { haptic([300, 120, 300, 120, 300]); beep(660, 220, 3); toast(t('link.lostRiding')); }
+  if (riding) say(t('link.lostRiding'), { strong: true });
   onLinkChange();
 }
 

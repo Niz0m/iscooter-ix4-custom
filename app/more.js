@@ -1,7 +1,7 @@
 // Onglet Plus : préférences, pneus (rappels), profils d'affichage (style).
 import { $, ls, haptic, reduceMotion } from './util.js';
 import { S, prefs, savePrefs, U, nf, spd, dst, pressTxt, hooks } from './state.js';
-import { cache, toast, banner, closeBanner, confirm2 } from './ui.js';
+import { cache, toast, banner, closeBanner, confirm2, say } from './ui.js';
 import { t, lang, setLang } from './i18n.js';
 import { UNITS, toPress, fromPress, TIRE_PROFILES, REMIND_DAYS, tireDue } from './calc.js';
 import { ctl } from './link.js';
@@ -12,7 +12,7 @@ import { drawGauge, startSweep } from './dash.js';
 export function buildPrefs() {
   $('langSel').value = lang; $('unitSel').value = U(); $('battSel').value = String(prefs.battLow);
   $('overSel').innerHTML = `<option value="0">${t('pref.off')}</option>` + [25, 30, 35, 40, 45].map((v) => `<option value="${v}">${nf(spd(v))} ${UNITS[U()].speed}</option>`).join('');
-  $('overSel').value = String(prefs.over);
+  $('overSel').value = String(prefs.over); $('soundSel').value = prefs.sound;
   $('tireProf').value = prefs.tireProf;
   $('tireDays').innerHTML = REMIND_DAYS.map((d) => `<option value="${d}">${t('tire.days', { d })}</option>`).join('');
   $('tireDays').value = String(prefs.tireDays);
@@ -24,6 +24,7 @@ $('gpsChk').checked = prefs.gpsTrace !== false;
 $('gpsChk').onchange = (e) => { prefs.gpsTrace = e.target.checked; savePrefs(); };
 $('battSel').onchange = (e) => { prefs.battLow = +e.target.value; savePrefs(); };
 $('overSel').onchange = (e) => { prefs.over = +e.target.value; savePrefs(); };
+$('soundSel').onchange = (e) => { prefs.sound = e.target.value; savePrefs(); say(t('say.test')); };
 $('tireProf').onchange = (e) => { prefs.tireProf = e.target.value; savePrefs(); renderTires(); };
 $('tireDays').onchange = (e) => { prefs.tireDays = +e.target.value; savePrefs(); renderTires(); };
 
