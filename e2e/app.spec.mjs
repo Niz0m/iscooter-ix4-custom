@@ -1,6 +1,13 @@
 // Parcours principaux en mode démo : démarrage, onglets, réglage relu, limitation 25 km/h, langue, hors ligne.
 import { test, expect } from '@playwright/test';
 
+// Onglet : clic sur la barre, ou par l'adresse quand la barre est masquée (paysage en roulant, voulu).
+const goTab = async (page, h) => {
+  const a = page.locator(`.tabs a[href="#${h}"]`);
+  if (await a.evaluate((e) => getComputedStyle(e.closest('.tabs')).pointerEvents !== 'none')) await a.click();
+  else await page.evaluate((x) => { location.hash = x; }, h);
+};
+
 // Toute erreur JS de la page fait échouer le test.
 test.beforeEach(async ({ page }) => {
   page.errors = [];
@@ -34,7 +41,7 @@ test('premier lancement : la présentation s\'ouvre et se passe', async ({ page 
 test('onglets : chaque vue s\'affiche avec son titre', async ({ page }) => {
   await demo(page);
   for (const [hash, view, title] of [['scooter', '#v-set', 'Trottinette'], ['trips', '#v-trips', 'Trajets'], ['more', '#v-more', 'Plus'], ['dash', '#v-dash', 'Compteur']]) {
-    await page.locator(`.tabs a[href="#${hash}"]`).click();
+    await goTab(page, hash);
     await expect(page.locator(view)).toBeVisible();
     await expect(page.locator('#pageTitle')).toHaveText(title);
     await expect(page.locator(`.tabs a[href="#${hash}"]`)).toHaveAttribute('aria-current', 'page');
@@ -43,7 +50,7 @@ test('onglets : chaque vue s\'affiche avec son titre', async ({ page }) => {
 
 test('réglage en démo : le mode ÉCO est envoyé puis relu', async ({ page }) => {
   await demo(page);
-  await page.locator('.tabs a[href="#scooter"]').click();
+  await goTab(page, 'scooter');
   await page.locator('#gateOk').click(); // consignes de sécurité acceptées
   await page.locator('#modeBtns button[data-m="1"]').click();
   await expect(page.locator('.toast')).toContainText('Confirmé');
@@ -52,9 +59,9 @@ test('réglage en démo : le mode ÉCO est envoyé puis relu', async ({ page }) 
 
 test('limitation 25 km/h : appui long sur le compteur, puis retrait', async ({ page }) => {
   await demo(page);
-  await page.locator('.tabs a[href="#scooter"]').click();
+  await goTab(page, 'scooter');
   await page.locator('#gateOk').click();
-  await page.locator('.tabs a[href="#dash"]').click();
+  await goTab(page, 'dash');
   const g = page.locator('#gauge'), box = await g.boundingBox();
   const press = async (ms) => { await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up(); };
   await press(1300);
@@ -67,7 +74,7 @@ test('limitation 25 km/h : appui long sur le compteur, puis retrait', async ({ p
 
 test('langue : passer en anglais traduit l\'interface', async ({ page }) => {
   await demo(page);
-  await page.locator('.tabs a[href="#more"]').click();
+  await goTab(page, 'more');
   await page.locator('#langSel').selectOption('en');
   await expect(page.locator('#pageTitle')).toHaveText('More');
   await expect(page.locator('.tabs a[href="#dash"]')).toContainText('Dashboard');

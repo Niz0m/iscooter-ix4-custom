@@ -120,4 +120,6 @@ test('couleur choisie : toujours lisible sur le fond (blanc sur blanc → gris f
     assert.ok(contrast(readable(hexRgb(c), hexRgb(bg)), hexRgb(bg)) >= 4.5, `${c} sur ${bg}`);
   }
   assert.deepEqual(readable(hexRgb('#0062cc'), hexRgb('#e5e5ea')), hexRgb('#0062cc')); // déjà lisible : inchangée
+  assert.deepEqual(hexRgb('#000'), [0, 0, 0]); assert.deepEqual(hexRgb('#fff'), [255, 255, 255]); // forme courte (fond #000)
+  assert.deepEqual(readable(hexRgb('#ff453a'), hexRgb('#000'), 3), hexRgb('#ff453a')); // rouge vif sur noir : gardé
 });
