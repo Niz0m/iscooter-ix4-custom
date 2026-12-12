@@ -487,7 +487,9 @@ dialog[open] { animation: pop .3s var(--ease); }
   .tabs a { min-height: 42px; font-size: 0; gap: 0; } .tabs svg { width: 22px; height: 22px; }
   .tile { min-height: 0; padding: 12px 14px; row-gap: 4px; } .tile > b { font-size: 1.625rem; }
   body:not([data-arr="sport"]) [data-tile="range"] > b { font-size: 1.875rem; }
-  .gtile { padding-right: 64px; } .gball { width: 40px; height: 40px; right: 12px; bottom: 12px; } .gtile .sub { font-size: .75rem; }
+  /* tuiles étroites : libellé plus petit, « ? » plus compact, pour que « G-force » ou « 0 → 45 km/h » tiennent sur une ligne */
+  .tile .lab { font-size: .8125rem; } .tile .help { width: 32px; height: 32px; top: 4px; right: 4px; } .tile:has(.help) .lab { padding-right: 22px; }
+  .gtile { padding-right: 14px; } .gball { width: 40px; height: 40px; right: 12px; bottom: 12px; } .gtile .sub { font-size: .75rem; padding-right: 46px; }
   .B .chrono .cx { display: none; }
   body[data-arr="sport"] .dash { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) repeat(2, minmax(0, .8fr));
     grid-template-areas: "sb g t1 t2" "sb g t3 t4" "sb g t5 t6" "e e e e" "d d d d"; align-items: stretch; }
