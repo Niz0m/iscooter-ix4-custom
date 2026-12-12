@@ -2,6 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>iX4 Custom — appli tableau de bord gratuite pour trottinette iScooter iX4</title>
 <meta name="description" content="Appli gratuite et open source pour la trottinette iScooter iX4 : compteur Bluetooth, batterie, autonomie selon la météo, chrono 0-45 km/h, G-mètre, rappel pression des pneus. Marche hors ligne, Android et iPhone.">
@@ -68,7 +70,7 @@
 </script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<svg width="0" height="0" class="sprite" aria-hidden="true">
   <defs>
     <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0M12 17l4-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
     <symbol id="i-scooter" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.5 18h9M17 18 14 4h-3"/></g></symbol>
@@ -98,7 +100,7 @@
 </svg>
 
 <header class="top">
-  <button id="logo" class="logo" type="button" aria-label="iX4 Custom"><b>iX4</b><span>Custom</span></button>
+  <button id="logo" class="logo" type="button"><b>iX4</b> <span>Custom</span></button>
   <button id="backBtn" class="iconbtn" type="button" hidden data-i18n-aria="nav.back" aria-label="Retour"><svg><use href="#i-back"/></svg></button>
   <h1 id="pageTitle" class="ptitle" data-i18n="nav.dash">Compteur</h1>
   <span id="offline" class="pill warn" hidden><svg><use href="#i-offline"/></svg><span data-i18n="top.offline">Hors ligne</span></span>

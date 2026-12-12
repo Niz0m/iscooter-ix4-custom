@@ -90,7 +90,7 @@ export async function renderTrips() {
     <div class="t"><div><b>${nf(dst(x.dist), 1)} ${u.dist}</b>${t('trips.dist')}</div><div><b>${hm(x.moveSec)}</b>${t('trips.moving')}</div>
     <div><b>${nf(spd(x.avg))} ${u.speed}</b>${t('trips.avg')}</div><div><b>${nf(spd(x.vmax))} ${u.speed}</b>${t('trips.max')}</div>
     <div><b>${nf(x.gmax, 2)} G</b>${t('trips.gmax')}</div><div><b>${x.tmax ?? '--'} °C</b>${t('trips.tmax')}</div></div></button></li>`).join('')
-    || `<p class="note">${t('trips.none')}</p>`;
+    || `<li class="note">${t('trips.none')}</li>`;
   $('clearTrips').hidden = !list.length; $('expCsv').parentElement.hidden = !list.length; $('tripSum').hidden = !list.length;
   $('tripWeek').textContent = t('trips.week', { v: sumTxt(periodStats(list, now, 'week')) });
   $('tripMonth').textContent = t('trips.month', { v: sumTxt(periodStats(list, now, 'month')) });
