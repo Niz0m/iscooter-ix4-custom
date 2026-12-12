@@ -5,9 +5,9 @@ import { makeAlerter } from './alerts.js';
 import { makeResistance, addDay } from './battery.js';
 import { set, toast, say } from './ui.js';
 import { t } from './i18n.js';
-import { capOf, parseFrame, decodeReport, decodeLimits, hex, CMD } from './protocol.js';
+import { capOf, parseFrame, decodeReport, decodeLimits, hex } from './protocol.js';
 import { makeChrono, makeDoubleTap, UNITS } from './calc.js';
-import { ctl, writeOk, act } from './link.js';
+import { ctl, writeOk, act, readLimits } from './link.js';
 
 export const chrono = makeChrono();
 const tap = makeDoubleTap();
@@ -57,7 +57,7 @@ export function onFrame(u8) {
   const r = decodeReport(f);
   if (!r) return;
   // Vitesse max changée sans nous (bridage / débridage sur la trottinette) : relire les bornes.
-  if (r.vmax != null && S.vmax != null && r.vmax !== S.vmax && ble() && writeOk()) ctl.send(CMD.limits()).catch(() => {});
+  if (r.vmax != null && S.vmax != null && r.vmax !== S.vmax && ble() && writeOk()) readLimits().catch(() => {});
   // Vitesse brute = dixièmes de km/h (0x01C2 = 450 → 45,0 km/h, capture à 45 km/h). Valeur absurde ignorée.
   if (r.speed > 80) { delete r.speed; tele.badSpeed++; }
   // Puissance = tension × courant (PROTOCOL.md) : > 1 000 W en pleine accélération est normal (800 W nominal, pointe ≈ 48 V × 25 A).
