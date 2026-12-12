@@ -57,7 +57,7 @@ Exemple : `1A A1 36 02 01 2D 6F E1 1F F1` = écrire vitesse max 45 km/h.
 | `41` | `00` | envoyé à la connexion ; rôle ❓ | 18:49:29 |
 | `30` | `01` | envoyé à la connexion ; réponse `30 05 01 01` ; rôle ❓ (« app connectée » ?) | 18:49:29 |
 | `61` | lecture | **numéro de série** ✅ (APK : branche `0x61` → `snReadConvert` → `BleDataFac.getSn()`). Réponse 10 octets, jamais publiée en clair : masquer avant tout partage | 18:49:29, APK 1.0.20 |
-| `62` | lecture | **bornes de vitesse** ✅ : `0f 2d` → `SpeedLimitDto(minSpeed=15, maxSpeed=45)` (1er octet = min, 2e = max) ; = plage 15-45 km/h de l'app | 18:49:29, capture 2026-12-01, APK 1.0.20 |
+| `62` | lecture | **bornes de vitesse** ✅ : `0f 2d` → `SpeedLimitDto(minSpeed=15, maxSpeed=45)` (1er octet = min, 2e = max) ; = plage 15-45 km/h de l'app. **Bridée (bridage physique) : `06 19` = 6-25** | 18:49:29, capture 2026-12-01, APK 1.0.20 |
 | `63` | lecture | **réglages d'éclairage** (format générique APK : `LightDto(lightMode, colorNum, brightness, lightData)`). Sur cet iX4 : ACK vide `TYPE 05, LEN 00`, **aucune donnée observée** | 18:49:38, capture 2026-12-01 |
 | `36` | `vmax` (1 o, km/h) | **vitesse max** : `2D` = 45, `0F` = 15 → relu en télémétrie | 18:49:48, 18:50:22 |
 | `38` | `05 03` / `00 03` | **régulateur** ON / OFF (`05` = délai en s ❓, `03` ❓) | 18:50:46, 18:51:10 |
@@ -96,9 +96,9 @@ Deux rapports périodiques, ~3 Hz chacun, envoyés **sans rien demander**.
 | 6 | bit 3 (`0x08`) **frein** ; bit 5 (`0x20`) **verrouillé** | sonde_2, HCI 18:53:27 |
 | 8 | **batterie %** | |
 | 9 + 13 | **vitesse** ×0,1 km/h : octet bas en **9**, octet haut en **13** (0x1C2 = 45,0 km/h = écran trottinette) | capture `trames-ix4-…18-31-14`, tests |
-| 10 | varie avec la gâchette (1b → c0 → 2e → 00), **pas la vitesse** ❓ (cause du « 3155 km/h ») | idem |
-| 12 | **vitesse max réglée** (km/h) : 25 → 45 → 15 suit CMD 36 | HCI |
-| 15 | bits 0-1 **mode** (0 marche…3 sport) ; bit 4 (`0x10`) verrou | HCI, tests |
+| 10 | varie avec la gâchette (1b → c0 → 2e → 00), **pas la vitesse** ❓ (cause du « 3155 km/h ») ; nul gâchette à fond, non nul en gâchette partielle (capture 2026-12-12) | idem |
+| 12 | **vitesse max réglée** (km/h) : 25 → 45 → 15 suit CMD 36 ; suit aussi le **bridage fait sur la trottinette** (25 ↔ 45) | HCI, capture 2026-12-12 |
+| 15 | bits 0-1 **mode** (0 marche…3 sport) ; bit 3 (`0x08`) ≈ 1,2 s à chaque appui sur **M** (km/h ↔ mile) ❓ ; bit 4 (`0x10`) verrou ; forcé à 0 au bridage physique | HCI, tests, capture 2026-12-12 |
 | 16 | bit 6 (`0x40`) **régulateur** ; bit 7 (`0x80`) **démarrage avec élan** | HCI, tests |
 | 17 | `0x20` = **version communication** `1.00` ✅ | APK + écran Détails de l'app |
 | 18 | `0x20` = **version tableau de bord** `1.00` ✅ | idem |
@@ -129,7 +129,7 @@ Avant correction, `light` valait `octet 5 ≠ 0` : un clignotant seul faisait cr
 | 13-14 | **odomètre total** LE en **km entiers** (`9a 02` = 666) | app : 666,00 km ✅ |
 | 19 | **température moteur** °C (`19` = 25) | app : 25 °C ✅ |
 | 20 | `0f` = 15 constant ❓ (temp. contrôleur ?) | |
-| 11-12 | **trajet** LE ×0,1 km (3 → 5 pendant ~120 m roue levée) | capture haute vitesse ✅ (unité à reconfirmer en roulant) |
+| 11-12 | **trajet** LE ×0,1 km (3 → 5 pendant ~120 m roue levée ; 0 → 1 après ≈ 99 m) | capture haute vitesse + 2026-12-12 ✅ |
 
 Infos app (écran Détails) : contrôleur `XF13.EU.1.00`, tableau de bord `XF03.EU.1.00`,
 version communication `1.00`. La réponse à CMD 61 est le numéro de série (commence par `45 55` = « EU ») : masqué dans les fichiers publics.
@@ -148,7 +148,8 @@ le battement de cœur `10` (1/s), comme l'app officielle.
 ### À confirmer ⚠️ : clignotant gauche / droite
 
 Capture passive 2026-12-01 (un seul essai par côté, clignotants actionnés à la main, aucune écriture) :
-gauche annoncé → `0x02`, retour `0x00`, droite annoncé → `0x04`. Les noms de l'APK disent l'inverse
+gauche annoncé → `0x02`, retour `0x00`, droite annoncé → `0x04`. **Refait 2 fois le 2026-12-12 : même résultat**
+(3 essais concordants ; reste l'hypothèse que l'ordre annoncé a été suivi). Les noms de l'APK disent l'inverse
 (`0x02 = rightLighting`, `0x04 = leftLighting`). Causes possibles : noms APK inversés, point de vue du véhicule,
 câblage, ou ordre de l'essai. **Les champs gardent le suffixe `Raw` et l'interface n'affiche ni « gauche » ni « droite »**
 tant que plusieurs captures répétées ne tranchent pas.
@@ -166,6 +167,15 @@ ajoutée** ; la liste blanche (`CMD`) est inchangée.
 Sources : app Android iScooter Club 1.0.20 analysée statiquement (APK SHA-256
 `da018328b357f35e70a915ddce68bbb9a0b0495cf41bfd9c70236298eac41b6f`), capture BLE passive 2026-12-01 (lectures `61`-`63`
 et télémétrie uniquement), écran Détails de l'app officielle.
+
+### Bridage fait sur la trottinette ✅ (capture passive 2026-12-12, `docs/capture-bridage.md`)
+
+Manipulation frein + boutons, sans app. **Aucune trame nouvelle** (seulement `20` et `21`), CRC habituel.
+Lecture `62` bridée : `06 19` (**6-25 km/h**, contre 15-45). Plafonds roue levée bridée : Marche 6, Éco 10, Race 15,
+Sport 25 km/h (débridée : 15/25/35/45).
+Seuls changements de télémétrie : octet 12 `19` → `2D` au débridage (25 → 45 km/h) ; `2D` → `19` au bridage, **avec le mode forcé
+à Marche** (octet 15 → 0) dans la même trame. Chaque changement suit un appui frein (octet 6 `0x08`).
+❓ Même registre que CMD 36 ? Probable, non prouvé : une écriture `36` = 45 pourrait annuler ce bridage (non testé).
 
 ## 6. Réglable / lisible / impossible
 

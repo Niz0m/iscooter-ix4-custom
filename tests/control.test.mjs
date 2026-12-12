@@ -128,3 +128,13 @@ test('sous 20 km/h : tous les réglages permis', async () => {
   await c.setOne('cruise', true);
   assert.deepEqual([state.mode, state.cruise], [3, true]);
 });
+
+test('bridée sur la trottinette (lecture 62 = 25) : profils et Boost plafonnés à 25, 45 refusé', async () => {
+  const { state, c } = fake();
+  state.speedMax = 25;
+  await c.apply(PROFILES.extreme);
+  assert.deepEqual([state.mode, state.vmax], [3, 25]); // pas d'envoi de 45 que la trottinette refuserait
+  await assert.rejects(c.setOne('vmax', 45), /Bridée sur la trottinette/);
+  await c.setOne('vmax', 20); assert.equal(state.vmax, 20);
+  await c.startBoost(30); assert.equal(state.vmax, 25); await c.stopBoost();
+});

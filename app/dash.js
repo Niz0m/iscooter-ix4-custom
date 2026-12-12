@@ -69,13 +69,14 @@ export function frame(now) {
 export function render() {
   const sp = S.speed ?? 0, trip = st.trip;
   $('speed').setAttribute('aria-label', `${Math.round(spd(sp))} ${UNITS[U()].speed}`);
-  const cap = S.mode != null && S.vmax != null ? capOf(S.mode, S.vmax) : null;
+  const cap = S.mode != null && S.vmax != null ? capOf(S.mode, S.vmax, S.speedMax) : null;
   $('vmaxMark').style.opacity = cap == null ? 0 : 1;
   if (cap != null) {
     const [x1, y1] = pt(spd(cap), 74), [x2, y2] = pt(spd(cap), 88), mk = $('vmaxMark');
     mk.setAttribute('x1', x1); mk.setAttribute('y1', y1); mk.setAttribute('x2', x2); mk.setAttribute('y2', y2);
   }
   set('vmax', cap == null ? '--' : nf(spd(cap)));
+  $('scootLim').hidden = !(S.speedMax <= 25); // bridée sur la trottinette (lecture 62)
   const m = $('mode'); set('mode', S.mode != null ? modeName(S.mode) : '--'); m.className = `badge m${S.mode ?? ''}`;
   // batterie + autonomie
   set('batt', nf(S.battery));

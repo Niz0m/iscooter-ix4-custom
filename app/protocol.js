@@ -9,7 +9,13 @@ export const MODES = ['MARCHE', 'ÉCO', 'RACE', 'SPORT'];
 // Plafond de chaque mode, mesuré roue levée (captures/trames_plafonds_modes.txt).
 // Marche, Éco et Race sont FIXES : la commande vitesse max (36) ne joue qu'en Sport.
 export const MODE_CAP = [15, 25, 35, null];
-export const capOf = (mode, vmax) => (mode === 3 ? vmax : MODE_CAP[mode]);
+// Bridée sur la trottinette (lecture 62 = 6-25 km/h) : TOUS les modes baissent (roue levée, capture 2026-12-12).
+export const BRIDE_CAP = [6, 10, 15, null];
+/** Plafond du mode. `top` = vitesse max permise par la trottinette (lecture 62) ; inconnue = 45. */
+export const capOf = (mode, vmax, top = 45) => {
+  const cap = mode === 3 ? vmax : (top <= 25 ? BRIDE_CAP : MODE_CAP)[mode];
+  return cap == null ? cap : Math.min(cap, top);
+};
 
 function crc16(bytes, start, end) {
   let c = 0xffff;
@@ -78,6 +84,13 @@ export function decodeReport(f) {
   return null;
 }
 
+/** Réponse à la lecture 62 : bornes de vitesse (débridée 0f 2d = 15-45 ; bridée sur la trottinette 06 19 = 6-25). */
+export function decodeLimits(f) {
+  if (!f || f.cmd !== 0x62 || f.type !== 0x04 || f.data.length < 2) return null;
+  const [speedMin, speedMax] = f.data;
+  return speedMax >= 1 && speedMax <= VMAX_MAX && speedMin <= speedMax ? { speedMin, speedMax } : null;
+}
+
 /* ---- Commandes : LISTE BLANCHE. Seules ces trames (vues dans l'app officielle) peuvent être envoyées. ---- */
 const bool = (v) => { if (typeof v !== 'boolean') throw new Error('valeur oui/non attendue'); return v; };
 export const VMAX_MAX = 45; // plafond de l'app officielle ; au-delà : jamais testé, refusé
@@ -96,6 +109,7 @@ export const CMD = {
   light: (on) => buildFrame(0x33, 0x02, bool(on) ? [0, 0xfa, 0, 0, 0, 0] : [0, 0, 0, 0, 0, 0]),
   lock: (on) => buildFrame(0x32, 0x02, [bool(on) ? 0x02 : 0x00]), // 0x02 = verrou TEMPORAIRE ; 0x01 jamais envoyé
   heartbeat: () => buildFrame(0x10, 0x01),
+  limits: () => buildFrame(0x62, 0x01), // LECTURE des bornes de vitesse, comme l'app officielle à la connexion
   hello: () => [buildFrame(0x41, 0x02, [0x00]), buildFrame(0x30, 0x02, [0x01])], // séquence de connexion de l'app
 };
 

@@ -5,7 +5,7 @@ import { makeAlerter } from './alerts.js';
 import { makeResistance, addDay } from './battery.js';
 import { set, toast, say } from './ui.js';
 import { t } from './i18n.js';
-import { capOf, parseFrame, decodeReport, hex } from './protocol.js';
+import { capOf, parseFrame, decodeReport, decodeLimits, hex, CMD } from './protocol.js';
 import { makeChrono, makeDoubleTap, UNITS } from './calc.js';
 import { ctl, writeOk, act } from './link.js';
 
@@ -25,7 +25,7 @@ export const tele = { badSpeed: 0 }; // trames à vitesse absurde ignorées (aff
 
 /* ---------------- chrono 0 → 45 et records ---------------- */
 export function chronoTarget() {
-  const cap = S.mode != null && S.vmax != null ? capOf(S.mode, S.vmax) : 45;
+  const cap = S.mode != null && S.vmax != null ? capOf(S.mode, S.vmax, S.speedMax) : 45;
   return cap >= 10 && cap < 45 ? cap : 45; // bridé ou mode lent : 0 → plafond
 }
 export function feedChrono(tMs, kmh) {
@@ -52,8 +52,12 @@ export function onFrame(u8) {
   const now = performance.now(); // horodatage à la réception : base du chrono
   rawLog.unshift(hex(u8)); rawLog.length = Math.min(rawLog.length, 12);
   if (rec.on && rec.lines.length < 50000) rec.lines.push(`${((now - rec.t0) / 1000).toFixed(2)} ${hex(u8)}`);
-  const r = decodeReport(parseFrame(u8));
+  const f = parseFrame(u8), lim = decodeLimits(f);
+  if (lim) { Object.assign(S, lim); return; }
+  const r = decodeReport(f);
   if (!r) return;
+  // Vitesse max changée sans nous (bridage / débridage sur la trottinette) : relire les bornes.
+  if (r.vmax != null && S.vmax != null && r.vmax !== S.vmax && ble() && writeOk()) ctl.send(CMD.limits()).catch(() => {});
   // Vitesse brute = dixièmes de km/h (0x01C2 = 450 → 45,0 km/h, capture à 45 km/h). Valeur absurde ignorée.
   if (r.speed > 80) { delete r.speed; tele.badSpeed++; }
   // Puissance = tension × courant (PROTOCOL.md) : > 1 000 W en pleine accélération est normal (800 W nominal, pointe ≈ 48 V × 25 A).

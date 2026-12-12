@@ -63,3 +63,39 @@
 
 - Refaire un 2e cycle en annonçant chaque geste au moment exact, pour confirmer la reproductibilité.
 - Tester en roulant (roue levée) les plafonds de chaque mode à l'état bridé.
+
+---
+
+## Suite : lectures et gestes, trottinette bridée (2026-12-12, 13:57 → 14:01)
+
+Fichiers bruts : `captures/lectures-20261212.txt`, `captures/gestes-20261212.txt` (750 trames, CRC 750/750 OK).
+Écritures : **uniquement** les lectures `62` et `63`, octets identiques à l'app officielle (`outils/lire.py`).
+Gestes faits dans l'ordre demandé, mais **sans repère par étape** : découpage d'après la télémétrie.
+
+### Prouvé ✅
+
+| Point | Mesure |
+|---|---|
+| **Bornes de vitesse (lecture `62`) bridée** | `62 04 02 06 19` → **6-25 km/h** (débridée : `0f 2d` = 15-45) |
+| Lecture `63` | toujours ACK vide (`63 05 00`) |
+| **Plafonds roue levée, bridée** (vmax 25) | Marche **6,0** · Éco **9,9** · Race **15,0** · Sport **25,0** km/h |
+| Bouton phare de la trottinette | octet 5 `00` → `19` (phare + feu arrière + ambiance d'un coup), pas de bouton ambiance séparé |
+| Frein gauche / droit | même bit (octet 6 `0x08`) : on ne peut pas savoir quel levier |
+| **Trajet** (`21`, octets 11-12) | passe de 0 à 1 après ≈ 99 m de roue (vitesse intégrée) → **×0,1 km confirmé** |
+| Bouton M (km/h ↔ mile) | octet 15 bit 3 (`0x08`) à 1 pendant ≈ 1,2 s à chaque appui, puis 0. Mode (bits 0-1) inchangé |
+
+### Clignotants : 3 essais concordants
+
+Cet essai : gauche `0x02`, droite `0x04`, gauche `0x02`, droite `0x04` (13:58:10 → 13:58:33), même résultat que
+le 2026-12-01. Si l'ordre annoncé a été suivi : **gauche = `0x02`, droite = `0x04`**, l'inverse des noms de l'APK.
+
+### Hypothèses ❓
+
+- **Le bridage abaisse tous les modes** : 15/25/35/45 → 6/10/15/25 (mesuré une fois par mode).
+  **Appli corrigée** : elle lit `62` à la connexion (et quand la vitesse max change sans elle) et utilise
+  `BRIDE_CAP` = 6/10/15 quand la borne max est ≤ 25.
+- Octet 15 bit 3 = « appui sur M » ou « changement d'unité en cours » ; l'unité choisie n'apparaît **nulle part**
+  de façon durable dans la télémétrie.
+- Octet 10 : non nul (`69` → `64` → `1b`) seulement en **gâchette partielle** puis roue libre (étape 13), **nul à fond**
+  (étapes 9-12) et au repos. Pas une position de gâchette simple ; peut-être une consigne / un régime de régulation.
+- Extinction : pas vue (fin de capture avant).
