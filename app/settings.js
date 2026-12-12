@@ -1,5 +1,5 @@
 // Onglet Trottinette : profils, modes, interrupteurs, profils perso, Boost, préchauffage, limitation 25 km/h.
-import { $, ls, haptic } from './util.js';
+import { $, ls, haptic, esc } from './util.js';
 import { S, prefs, savePrefs, linked, ble, danger, modeName, hooks } from './state.js';
 import { set, toast, confirm2 } from './ui.js';
 import { t } from './i18n.js';
@@ -38,7 +38,7 @@ export function buildSettings() {
 }
 function renderCustoms() {
   $('customList').innerHTML = customs().map((p, i) =>
-    `<li><button class="btn" type="button" data-a="${i}"><b>${p.name}</b>&nbsp;<small>${desc(p)}</small></button><button class="btn danger del" type="button" data-d="${i}">${t('btn.delete')}</button></li>`).join('');
+    `<li><button class="btn" type="button" data-a="${i}"><b>${esc(p.name)}</b>&nbsp;<small>${desc(p)}</small></button><button class="btn danger del" type="button" data-d="${i}">${t('btn.delete')}</button></li>`).join('');
   $('customList').querySelectorAll('[data-a]').forEach((b) => b.onclick = () => act(() => ctl.apply(customs()[+b.dataset.a], { danger: danger() })));
   $('customList').querySelectorAll('[data-d]').forEach((b) => confirm2(b, () => { const c = customs(); c.splice(+b.dataset.d, 1); ls.put('custom', c); renderCustoms(); }));
 }
