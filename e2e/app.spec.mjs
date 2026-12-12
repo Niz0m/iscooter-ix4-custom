@@ -85,3 +85,13 @@ test('hors ligne : l\'appli se relance sans réseau', async ({ page, context }) 
   await expect(page.locator('#offline')).toBeVisible();
   await context.setOffline(false);
 });
+
+test('appli installée déjà ouverte : le raccourci « Trajets » ou « Démo » la ramène au bon endroit', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(window, 'launchQueue', { configurable: true, value: { setConsumer: (f) => { window.__launch = f; } } }); localStorage.setItem('ix4.toured', 'true'); });
+  await page.goto('./');
+  await page.waitForFunction(() => !!window.__launch);
+  await page.evaluate(() => window.__launch({ targetURL: new URL('./#trips', location.href).href }));
+  await expect(page.locator('#v-trips')).toBeVisible();
+  await page.evaluate(() => window.__launch({ targetURL: new URL('./?demo=1', location.href).href }));
+  await expect(page.locator('#linkTxt')).toHaveText('Démo');
+});

@@ -1,7 +1,7 @@
 // iX4 Custom — point d'entrée : branche les modules entre eux et démarre l'appli.
 // Écritures BLE : uniquement via control.js (liste blanche + relecture), appelé par link.js.
 import { $, ls } from './util.js';
-import { prefs, hooks, APP_VERSION } from './state.js';
+import { prefs, hooks, st, APP_VERSION } from './state.js';
 import { set } from './ui.js';
 import { t, lang, pickLang, setLang } from './i18n.js';
 import { onLinkChange, startSim } from './link.js';
@@ -30,4 +30,11 @@ afterLang();
 const demoLink = new URLSearchParams(location.search).has('demo'); // lien partageable « essayer la démo »
 if (demoLink) startSim(); else if (!ls.get('toured', false)) showTour(0);
 setTimeout(tireBanners, 2500); setInterval(tireBanners, 10 * 60e3);
+// Appli installée déjà ouverte : un raccourci (Démo, Trajets) ou un lien la ramène au premier plan au lieu d'en ouvrir une 2e.
+window.launchQueue?.setConsumer((p) => {
+  if (!p.targetURL) return;
+  const u = new URL(p.targetURL);
+  if (u.searchParams.has('demo') && !st.simTimer && !st.link?.connected()) startSim();
+  if (u.hash.length > 1) go(u.hash.slice(1));
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => checkUpdate()).catch(() => {});

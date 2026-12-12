@@ -1,4 +1,4 @@
-﻿{
+{
   "id": "./",
   "name": "iX4 Custom — iScooter iX4 dashboard",
   "short_name": "iX4 Custom",
@@ -10,11 +10,43 @@
   "orientation": "any",
   "background_color": "#000000",
   "theme_color": "#000000",
-  "categories": ["utilities", "sports", "navigation"],
+  "categories": [
+    "utilities",
+    "sports",
+    "navigation"
+  ],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "shortcuts": [
+    {
+      "name": "Essayer la démo",
+      "short_name": "Démo",
+      "description": "Le tableau de bord sans trottinette",
+      "url": "./?demo=1",
+      "icons": [
+        { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }
+      ]
+    },
+    {
+      "name": "Mes trajets",
+      "short_name": "Trajets",
+      "description": "Historique, courbes et exports",
+      "url": "./#trips",
+      "icons": [
+        { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }
+      ]
+    }
+  ],
+  "screenshots": [
+    { "src": "screenshots/compteur.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "Compteur en direct : vitesse, batterie, autonomie" },
+    { "src": "screenshots/reglages.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "Réglages de la trottinette, relus après chaque envoi" },
+    { "src": "screenshots/paysage.webp", "sizes": "1688x780", "type": "image/webp", "form_factor": "wide", "label": "Tableau de bord en paysage" }
   ]
 }
