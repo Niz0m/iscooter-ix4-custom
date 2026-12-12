@@ -1,6 +1,6 @@
 // Compteur : jauge, aiguille à chaque image, tuiles toutes les 200 ms, autonomie, chrono, alertes.
 import { $, ls, reduceMotion } from './util.js';
-import { S, st, prefs, records, cons, linked, real, ALERT, U, nf, spd, dst, hm, modeName } from './state.js';
+import { S, st, prefs, records, cons, linked, reconnecting, real, ALERT, U, nf, spd, dst, hm, modeName } from './state.js';
 import { cache, set } from './ui.js';
 import { t } from './i18n.js';
 import { capOf } from './protocol.js';
@@ -101,7 +101,10 @@ export function render() {
   $('fBrid').classList.toggle('on', ctl.bridage());
   document.body.classList.toggle('police', ctl.bridage());
   document.body.classList.toggle('overspeed', !!prefs.over && linked() && sp > prefs.over);
-  $('empty').hidden = linked(); $('live').hidden = !linked(); $('tripMax').hidden = !linked();
+  // Reconnexion en cours : le compteur reste affiché, grisé (pas d'écran vide en roulant), vitesse effacée par link.js.
+  const live = linked() || reconnecting();
+  document.body.classList.toggle('stale', reconnecting());
+  $('empty').hidden = live; $('live').hidden = !live; $('tripMax').hidden = !live;
   renderSettings(); renderAlerts();
 }
 

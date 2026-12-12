@@ -1,6 +1,6 @@
 // Capteurs du téléphone : GPS, météo (Open-Meteo), G-mètre, écran toujours allumé.
 import { $, ls, sleep, isIOS, haptic } from './util.js';
-import { prefs, savePrefs, S, st, records, cons, linked, real, nf, spd, dst, hooks } from './state.js';
+import { prefs, savePrefs, S, st, records, cons, linked, reconnecting, real, nf, spd, dst, hooks } from './state.js';
 import { cache, set, toast, help, helpExtra } from './ui.js';
 import { t } from './i18n.js';
 import { seasonalTemp } from './calc.js';
@@ -60,7 +60,7 @@ helpExtra['help.range'] = () => {
 let wakeLock = null;
 const wakeSupported = 'wakeLock' in navigator;
 export async function wakeSync() {
-  const want = prefs.wake && linked() && !document.hidden;
+  const want = prefs.wake && (linked() || reconnecting()) && !document.hidden; // reste allumé pendant une reconnexion
   try {
     if (want && !wakeLock && wakeSupported) {
       wakeLock = await navigator.wakeLock.request('screen');
