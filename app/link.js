@@ -1,34 +1,52 @@
 // Liaison avec la trottinette : Bluetooth (BLE), démo, saisie manuelle. Écritures : uniquement via control.js (liste blanche + relecture).
-import { $, sleep, haptic } from './util.js';
+import { $, sleep, haptic, beep, unlockAudio } from './util.js';
 import { S, st, newTrip, ble, linked, danger, hooks } from './state.js';
 import { set, toast, help } from './ui.js';
 import { t } from './i18n.js';
-import { SERVICE, NOTIFY, WRITE, CMD } from './protocol.js';
+import { SERVICE, CMD } from './protocol.js';
+import { makeLink, bleError } from './ble.js';
 import { makeControl } from './control.js';
 import { simWrite, simFrames } from './sim.js';
 import { startGps, wakeSync } from './sensors.js';
 
-export function setLink(state, key) { $('link').className = `pill link ${state}`; $('linkTxt').dataset.i18n = key; $('linkTxt').textContent = t(key); }
-let writeChar = null, helloSent = false, wantLink = false;
-let realTrip = null; // trajet réel mis de côté pendant la démo ou la saisie manuelle
-
-async function attach() {
-  setLink('wait', 'link.wait');
-  const srv = await st.device.gatt.connect();
-  const svc = await srv.getPrimaryService(SERVICE);
-  const ch = await svc.getCharacteristic(NOTIFY);
-  ch.addEventListener('characteristicvaluechanged', (e) => { const v = e.target.value; hooks.onFrame(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
-  await ch.startNotifications(); // télémétrie poussée par la trottinette (~3 trames/s) : aucun polling
-  writeChar = await svc.getCharacteristic(WRITE);
-  helloSent = false;
-  setLink('on', 'link.on'); onLinkChange(); startGps();
-  if (writeOk()) await hello();
+export function setLink(state, key, vars) {
+  $('link').className = `pill link ${state}`;
+  const el = $('linkTxt'); if (vars) delete el.dataset.i18n; else el.dataset.i18n = key; // texte avec nombre : pas retraduit tel quel
+  el.textContent = t(key, vars);
 }
+let helloSent = false, lostAt = 0;
+let realTrip = null; // trajet réel mis de côté pendant la démo ou la saisie manuelle
+const visible = () => (document.hidden ? new Promise((r) => document.addEventListener('visibilitychange', r, { once: true })) : null);
+
+// Connexion Bluetooth (ble.js) : une seule connexion à la fois, reconnexion 1 → 2 → 4 → 8 → 10 s, en pause si l'appli est cachée.
+export const link = makeLink({
+  onValue: (u8) => hooks.onFrame(u8),
+  sleep, visible,
+  onState(s, n) {
+    if (s === 'on') {
+      helloSent = false; setLink('on', 'link.on'); onLinkChange(); startGps();
+      if (writeOk()) hello().catch(() => {}); // même début de session que l'app officielle
+      if (lostAt) { toast(t('link.back')); lostAt = 0; }
+    } else if (s === 'wait') setLink('wait', 'link.wait');
+    else if (s === 'retry') { if (n > 1) setLink('wait', 'link.retryN', { n }); else setLink('wait', 'link.retry'); }
+    else if (s === 'lost') onLost();
+    else setLink('off', 'link.off');
+  },
+});
+st.link = link;
+// Liaison perdue : valeurs figées effacées (jamais une vitesse fausse à l'écran) ; en roulant, vibration + bip + message.
+function onLost() {
+  const riding = (S.speed ?? 0) > 3;
+  for (const k of ['speed', 'power', 'current']) delete S[k];
+  lostAt = Date.now();
+  if (riding) { haptic([300, 120, 300, 120, 300]); beep(660, 220, 3); toast(t('link.lostRiding')); }
+  onLinkChange();
+}
+
 export const writeOk = () => localStorage.getItem('ix4.writeOk') === '1';
 async function write(u8) {
   if (st.simTimer) return simWrite(u8);
-  if (!ble() || !writeChar) throw new Error(t('err.notLinked'));
-  await writeChar.writeValueWithoutResponse(u8);
+  try { await link.write(u8); } catch (e) { throw e.key === 'notLinked' ? new Error(t('err.notLinked')) : e; }
 }
 export async function hello() { // même début de session que l'app officielle : 41 00, 30 01, puis battement de cœur chaque seconde
   if (helloSent || st.simTimer) return;
@@ -56,44 +74,41 @@ setInterval(async () => {
     const m = await ctl.tick({ danger: danger(), live: writeOk() && (ble() || !!st.simTimer) }); if (m) toast(t(TICK[m] ?? m)); } catch (e) { toast('✗ ' + errTxt(e)); }
 }, 1000);
 
-/* ---------------- connexion, reconnexion ---------------- */
-const visible = () => (document.hidden ? new Promise((r) => document.addEventListener('visibilitychange', r, { once: true })) : null);
-async function reconnectLoop() { // backoff 1 → 2 → 4 → 8 → 10 s ; en pause quand l'appli est en arrière-plan
-  for (let wait = 1000; wantLink && st.device && !ble(); wait = Math.min(wait * 2, 10000)) {
-    await visible();
-    setLink('wait', 'link.retry');
-    try { await attach(); return; } catch { await sleep(wait); }
-  }
-}
+/* ---------------- connexion ---------------- */
+const bleOff = async () => (await navigator.bluetooth.getAvailability?.().catch(() => true)) === false;
 async function connect() {
   if (!navigator.bluetooth) return help('help.ble');
+  unlockAudio(); // geste de l'utilisateur : le bip d'alerte pourra sonner
   const b = $('connect'); b.classList.add('busy');
   try {
-    st.device ??= await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'ix4' }, { namePrefix: 'iX4' }], optionalServices: [SERVICE] });
-    st.device.ongattserverdisconnected = onGattLost;
-    wantLink = true;
+    // Pas d'attente avant le choix de l'appareil : le navigateur exige un geste récent.
+    const d = link.device ?? await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'ix4' }, { namePrefix: 'iX4' }], optionalServices: [SERVICE] });
     if (st.simTimer) stopSim();
     if (st.manualOn) toggleManual(false);
-    await attach();
+    await link.open(d);
   } catch (e) {
-    setLink('off', 'link.off');
-    if (e.name !== 'NotFoundError') { toast(t('err.connect', { m: e.message })); if (wantLink) reconnectLoop(); }
+    const k = bleError(e);
+    if (k === 'cancel') { if (await bleOff()) toast(t('err.ble.off')); } // choix annulé : rien à dire, sauf Bluetooth éteint
+    else toast(t('err.ble.' + k, { m: e.message }));
+    if (link.wanted && k !== 'cancel') link.reconnect(); else if (!ble()) setLink('off', 'link.off');
   } finally { b.classList.remove('busy'); }
   startGps();
 }
-function onGattLost() { onLinkChange(); if (wantLink) reconnectLoop(); else setLink('off', 'link.off'); }
 function disconnect() {
   if (st.simTimer) return stopSim();
   if (st.manualOn) return toggleManual(false);
-  wantLink = false; st.device?.gatt.disconnect(); setLink('off', 'link.off'); onLinkChange();
+  link.close(); onLinkChange();
 }
 $('connect').onclick = connect;
 $('disconnect').onclick = disconnect;
+addEventListener('pointerdown', unlockAudio, { once: true });
 // Reconnexion auto après rechargement si Chrome se souvient de l'appareil.
 navigator.bluetooth?.getDevices?.().then((ds) => {
-  st.device = ds.find((d) => /ix4/i.test(d.name || '')) || null;
-  if (st.device) { wantLink = true; st.device.ongattserverdisconnected = onGattLost; reconnectLoop(); }
+  const d = ds.find((x) => /ix4/i.test(x.name || ''));
+  if (d) { link.use(d); link.reconnect(); }
 }).catch(() => {});
+// Bluetooth rallumé : on reprend tout de suite.
+navigator.bluetooth?.addEventListener?.('availabilitychanged', (e) => { if (e.value && link.wanted && !ble()) link.reconnect(); });
 export function onLinkChange() {
   set('discTxt', t(st.simTimer ? 'btn.stopDemo' : st.manualOn ? 'btn.stopManual' : 'btn.disconnect'));
   if (!ble() && !st.simTimer) ctl.warmReset(); // prochaine connexion = nouveau préchauffage

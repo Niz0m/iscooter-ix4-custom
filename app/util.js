@@ -9,6 +9,19 @@ export const standalone = matchMedia('(display-mode: standalone)').matches || na
 export const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export function haptic(ms = 8) { try { navigator.vibrate?.(ms); } catch { /* iPhone : pas de vibration web */ } }
+// Bip d'alerte : le son n'est permis qu'après un geste (appui sur « Connecter ») : unlockAudio() est appelé à ce moment-là.
+let actx = null;
+export function unlockAudio() { try { actx ??= new AudioContext(); actx.resume?.(); } catch { /* pas de son web */ } }
+export function beep(freq = 880, ms = 180, times = 2) {
+  try {
+    if (!actx) return;
+    for (let i = 0; i < times; i++) {
+      const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + i * (ms / 1000) * 1.6;
+      o.frequency.value = freq; g.gain.setValueAtTime(0.3, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + ms / 1000);
+      o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + ms / 1000);
+    }
+  } catch { /* pas de son web */ }
+}
 export function download(name, text, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();

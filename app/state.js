@@ -15,14 +15,15 @@ export const S = {}; // dernière télémétrie (trames 0x20 + 0x21)
 export function newTrip() { return { start: Date.now(), dist: 0, moveSec: 0, vmax: 0, gmax: 0, tmax: null, bmin: null, wmax: 0 }; }
 export const st = {
   trip: ls.get('trip', null) || newTrip(),
-  device: null, simTimer: null, manualOn: false,
+  link: null, simTimer: null, manualOn: false, // link : connexion Bluetooth (ble.js), branchée par link.js
   chronoLast: ls.get('chronoLast', null),
   chronoZero: false, // dernier essai raté : le chrono reste à 0 jusqu'au prochain essai réussi
   recDirty: false, dv: 0, lastPos: null,
 };
 export const records = { vmax: 0, gps: 0, chrono: {}, ...ls.get('records', {}) };
 export const cons = makeConsumption(ls.get('cons', {}));
-export const ble = () => !!st.device?.gatt.connected;
+export const ble = () => !!st.link?.connected();
+export const reconnecting = () => !ble() && !!st.link?.wanted && !st.simTimer && !st.manualOn; // liaison voulue, pas encore revenue
 export const linked = () => ble() || !!st.simTimer || st.manualOn;
 export const real = () => ble(); // records et historique : seulement avec la vraie trottinette
 export const danger = () => S.motorTemp >= ALERT.tempWarn || (S.battery != null && S.battery <= prefs.battLow) || (S.voltage > 0 && S.voltage < ALERT.voltLow);

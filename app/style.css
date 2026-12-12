@@ -67,6 +67,8 @@ body:not([data-view="dash"]) .logo, body[data-view="dash"] .ptitle { visibility:
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gray); }
 .link.on { color: var(--green); background: color-mix(in srgb, var(--green) 16%, transparent); } .link.on .dot { background: var(--green); }
 .link.wait .dot { background: var(--orange); animation: blink 1s infinite; }
+/* Reconnexion en cours : compteur gardé à l'écran mais grisé (valeurs anciennes, vitesse effacée) (#live et .tiles sont en display: contents) */
+body.stale #gauge, body.stale #live .tile, body.stale #live .card { opacity: .45; filter: grayscale(.7); transition: opacity .3s; }
 @keyframes blink { 50% { opacity: .35; } }
 
 /* ---------- grands titres ---------- */

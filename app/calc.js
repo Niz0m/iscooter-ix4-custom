@@ -158,3 +158,18 @@ export function makeDoubleTap() {
     },
   };
 }
+
+/* ---------------- trajet : clôture automatique (aucun trajet perdu si on oublie « Terminer ») ---------------- */
+export const TRIP_GAP_MS = 20 * 60e3; // 20 min sans rouler = trajet terminé
+export const tripHasContent = (tr) => !!tr && (tr.dist >= 0.05 || tr.moveSec >= 30); // ≥ 50 m ou ≥ 30 s en mouvement
+const lastMove = (tr) => tr.last ?? tr.start + (tr.moveSec || 0) * 1000; // anciens trajets (avant 1.3) : sans « last »
+// Trajet à clore : plus de 20 min sans rouler, ou un autre jour (heure locale).
+export function tripStale(tr, now) {
+  if (!tr) return false;
+  const last = lastMove(tr);
+  return now - last > TRIP_GAP_MS || new Date(last).toDateString() !== new Date(now).toDateString();
+}
+// Fiche d'historique : fin = dernier moment en mouvement, moyenne sur le temps en mouvement.
+export function finishTrip(tr, end = lastMove(tr)) {
+  return { ...tr, end, avg: tr.moveSec ? tr.dist / (tr.moveSec / 3600) : 0 };
+}
