@@ -17,5 +17,5 @@ class SansCache(http.server.SimpleHTTPRequestHandler):
 
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
 racine = pathlib.Path(__file__).resolve().parent.parent / 'app'
-print(f'http://localhost:{port}/  (dossier {racine})')
+print(f'http://localhost:{port}/  (dossier {racine})', flush=True)  # flush : Lighthouse CI attend cette ligne
 http.server.ThreadingHTTPServer(('', port), functools.partial(SansCache, directory=str(racine))).serve_forever()

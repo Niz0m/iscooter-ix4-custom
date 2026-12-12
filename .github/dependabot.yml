@@ -3,3 +3,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+  - package-ecosystem: npm # outils de développement seulement (lint, tests) : l'appli n'a aucune dépendance
+    directory: /
+    schedule: { interval: monthly }
+    groups: { dev: { patterns: ['*'] } }
