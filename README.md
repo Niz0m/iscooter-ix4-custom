@@ -42,7 +42,15 @@ Elle s'ouvre dans le navigateur, se connecte en **Bluetooth** sans compte, s'ins
 - **Écran toujours allumé** (bouton sur le compteur), **FR / EN**, **km/h ↔ mph, km ↔ miles, bar ↔ psi**.
 - **Réglages trottinette** : profils Pluie / Éco / Sport / Extrême / perso, Boost, bridage 25 km/h, chaque réglage relu sur la trottinette.
 - **Historique** des trajets (IndexedDB) avec export CSV / JSON, **démo** et **saisie manuelle** sans trottinette.
+- **Détail d'un trajet** : courbes vitesse, puissance et batterie, tracé GPS (sans carte, hors ligne), énergie (Wh) et conso (Wh/km), export **GPX** et CSV détaillé, image à partager (sans le tracé). Bilan de la semaine et du mois.
+- **Alertes sonores** au choix : bip ou **voix** (batterie faible, survitesse, moteur chaud, liaison perdue), une seule fois par franchissement.
+- **Reconnexion Bluetooth automatique**, compteur grisé tant que la liaison n'est pas revenue.
+- **Sauvegarde / restauration** de toutes tes données dans un fichier (changement de téléphone).
+- **Santé de la batterie** (estimation) : résistance interne suivie dans le temps, sans rien envoyer à la trottinette.
 - **Mise à jour automatique** sans réinstaller.
+
+### Confidentialité
+Pas de compte, pas de publicité, pas de traceur. Tes trajets, réglages et tracés GPS restent dans le navigateur de ton téléphone. Le seul serveur contacté est la météo [Open-Meteo](https://open-meteo.com/), et seulement si tu l'actives (position arrondie à ~1 km, sans identifiant). Une politique de sécurité (CSP) empêche l'appli de joindre tout autre serveur.
 
 ### Installer
 - **Android** : ouvre le lien dans Chrome → bouton **Installer** (onglet *Plus*) ou menu ⋮ → *Installer l'appli*.
@@ -73,6 +81,14 @@ It runs in the browser, connects over **Bluetooth** with no account, installs on
 - **Keep screen on** toggle, **FR / EN**, **km/h ↔ mph, km ↔ miles, bar ↔ psi**.
 - **Scooter settings**: Rain / Eco / Sport / Extreme / custom profiles, Boost, 25 km/h limiter, every change read back from the scooter.
 - **Trip history** (IndexedDB) with CSV / JSON export, **demo** and **manual mode** without a scooter. **Auto-update** without reinstalling.
+- **Trip details**: speed, power and battery curves, GPS track (no map, offline), energy (Wh) and consumption (Wh/km), **GPX** and detailed CSV export, shareable image (without the track). Weekly and monthly summary.
+- **Sound alerts**: beep or **voice** (low battery, overspeed, hot motor, link lost), once per threshold crossing.
+- **Automatic Bluetooth reconnection**, dashboard greyed out until the link is back.
+- **Backup / restore** of all your data in one file (new phone).
+- **Battery health** (estimate): internal resistance tracked over time, without sending anything to the scooter.
+
+### Privacy
+No account, no ads, no tracker. Your trips, settings and GPS tracks stay in your phone's browser. The only server contacted is the [Open-Meteo](https://open-meteo.com/) weather service, and only if you turn it on (position rounded to ~1 km, no identifier). A Content Security Policy blocks the app from reaching any other server.
 
 ### What the iX4 allows over Bluetooth (tested on a real scooter)
 
@@ -248,9 +264,14 @@ Battery 87 %, 13S voltage = 13 × (3.45 + 0.75 × SoC) − sag → 52.3 V at 87 
 app/        the PWA (HTML/CSS/JS modules, no build)
   protocol.js  frame codec (pure)        control.js  settings logic, whitelist + read-back (pure)
   calc.js      units, range, tyres, 0-45 timer, SemVer (pure)   gmeter.js  G-meter maths (pure)
-  i18n.js + locales/{fr,en}.json         store.js    IndexedDB trip history
+  i18n.js + locales/{fr,en}.json         store.js    IndexedDB trips + samples
+  ble.js       connection + reconnection (pure)   tripstats.js  curves, GPX, CSV, energy (pure)
+  alerts.js    threshold alerts (pure)   backup.js   backup parse + validation (pure)
+  battery.js   battery health estimate (pure)
+  app.js → link, telemetry, trip, settings, dash, more, shell (UI modules, shared state in state.js)
   sw.js        offline cache + updates   version.json  update manifest
-tests/      node:test unit tests (protocol, control, calc, gmeter, version & locale consistency) → npm test
+tests/      node:test unit tests → npm test (npm run coverage, npm run lint)
+e2e/        Playwright journeys + axe accessibility checks → npm run e2e
 outils/     sonde.py (read-only BLE probe, Python + bleak), hci.py (Android HCI log reader)
 docs/       screenshots, promotion kit, blog post
 PROTOCOL.md everything known about the protocol
