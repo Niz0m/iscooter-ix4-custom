@@ -113,3 +113,11 @@ test('locales FR et EN : mêmes clés', () => {
   const html = readFileSync('app/index.html', 'utf8');
   for (const [, k] of html.matchAll(/data-i18n(?:-[a-z]+)?="([^"]+)"/g)) assert.ok(k in fr, `clé manquante : ${k}`);
 });
+
+test('couleur choisie : toujours lisible sur le fond (blanc sur blanc → gris foncé)', async () => {
+  const { readable, contrast, hexRgb } = await import('../app/calc.js');
+  for (const bg of ['#e5e5ea', '#2c2c2e']) for (const c of ['#ffffff', '#000000', '#ffd60a', '#30d158', '#0062cc']) {
+    assert.ok(contrast(readable(hexRgb(c), hexRgb(bg)), hexRgb(bg)) >= 4.5, `${c} sur ${bg}`);
+  }
+  assert.deepEqual(readable(hexRgb('#0062cc'), hexRgb('#e5e5ea')), hexRgb('#0062cc')); // déjà lisible : inchangée
+});
