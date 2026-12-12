@@ -89,7 +89,7 @@ export function applyStyle() {
   ['--neon', '--neon-d', '--on-neon', '--c-mid', '--c-hi'].forEach((v) => r.removeProperty(v));
   const css = getComputedStyle(body), col = (v) => hexRgb(css.getPropertyValue(v).trim() || '#000000');
   if (acc && P.pal !== 'night' && P.pal !== 'sun') { // couleur choisie rendue lisible sur le thème (clair ou sombre)
-    const bg = col('--panel2'), c = readable(hexRgb(acc), bg), hex = rgbHex(c);
+    const bg = col('--panel3'), c = readable(hexRgb(acc), bg), hex = rgbHex(c); // --panel3 : le fond le plus proche du texte (boutons, cases cochées)
     r.setProperty('--neon', hex); r.setProperty('--neon-d', hex + (lum(bg) > 0.4 ? '1f' : '33'));
     r.setProperty('--on-neon', contrast(c, [0, 0, 0]) > contrast(c, [255, 255, 255]) ? '#000' : '#fff');
   }

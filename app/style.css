@@ -216,7 +216,7 @@ details[open] > summary::after { transform: rotate(45deg); }
 .recs .k { min-height: 0; font-size: 1.0625rem; color: var(--txt); }
 .recs b { font-size: 1.25rem; white-space: nowrap; } .recs b small { margin-left: 2px; }
 .flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.flags span { padding: 5px 11px; border-radius: 999px; background: var(--fill2); font-size: .8125rem; font-weight: 600; color: var(--faint); }
+.flags span { padding: 5px 11px; border-radius: 999px; background: var(--fill2); font-size: .8125rem; font-weight: 600; color: var(--dim); } /* éteint : gris lisible ; allumé : couleur sur fond teinté */
 .flags span.on { color: var(--neon); background: var(--neon-d); }
 #fBrid:not(.on) { display: none; }
 
@@ -266,7 +266,7 @@ body[data-arr="sport"] .tile > b { font-size: 1.375rem; margin-top: 0; }
 /* palettes */
 body[data-pal="night"] { --bg: #000; --panel: #0d0603; --panel2: #160a04; --panel3: #1f0e06; --fill: rgba(255, 120, 60, .14); --fill2: rgba(255, 120, 60, .1);
   --sep: rgba(255, 120, 60, .18); --line: rgba(255, 120, 60, .1); --line2: rgba(255, 120, 60, .2); --neon: #ff7a3d; --neon-d: rgba(255, 122, 61, .16);
-  --txt: #ff9a6a; --dim: #b0603f; --faint: #6e3a24; --track: #1f0e06; --green: #ff8a3d; --yellow: #ffa040; --pink: #ff5a3b; --red: #ff3b1f; --orange: #ff8a3d;
+  --txt: #ff9a6a; --dim: #c0704a; --faint: #6e3a24; --track: #1f0e06; --green: #ff8a3d; --yellow: #ffa040; --pink: #ff5a3b; --red: #ff3b1f; --orange: #ff8a3d;
   --teal: #ff8a3d; --indigo: #ff8a3d; --purple: #ff8a3d; --on-neon: #000; --seg-on: #2a1208; --glass: rgba(20, 8, 3, .8); --glass-b: rgba(255, 120, 60, .12); }
 body[data-pal="sun"] { --bg: #fff; --panel: #fff; --panel2: #e5e5ea; --panel3: #c7c7cc; --fill: rgba(0, 0, 0, .1); --fill2: rgba(0, 0, 0, .07);
   --sep: #1b2a3a; --line: #1b2a3a; --line2: #1b2a3a; --neon: #0040a0; --neon-d: rgba(0, 64, 160, .12);

@@ -176,7 +176,7 @@ export function finishTrip(tr, end = lastMove(tr)) {
 
 // Couleurs lisibles : rapport de contraste WCAG, et couleur assombrie (fond clair) ou éclaircie (fond sombre)
 // jusqu'au rapport voulu. Sert à la couleur principale choisie par l'utilisateur (blanc sur fond blanc → gris lisible).
-export const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+export const hexRgb = (h) => { if (h.length === 4) h = '#' + [...h.slice(1)].map((x) => x + x).join(''); return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); }; // #000 ou #000000
 export const rgbHex = (c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
 export const lum = (c) => c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
 export const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
