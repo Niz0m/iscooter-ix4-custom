@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+- Design affiné (style iOS conservé) : jauge à anneau plus épais avec pastille au bout (façon anneaux Activité), halo doux,
+  graduations plus lisibles, chiffre de vitesse plus grand ; « Max trajet » rangé dans l'ouverture basse de la jauge ;
+  textes de la jauge à l'échelle de l'anneau (plus de chevauchement en profil Sport ni en taille S).
+- Tuiles : valeurs plus grandes, autonomie en vedette, barre de batterie en cellules, matière (liseré clair en sombre, ombre douce en clair).
+- BOOST du profil Sport en dégradé rose → rouge (halo qui respire quand il tourne ; reste ambre en Nuit).
+- Profils de conduite, trajets, menu Plus, barre d'onglets et feuille de détail retouchés ; paysage : jauge nettement plus grande.
+
 ### Fixed
 - Trottinette bridée sur elle-même (bornes 6-25 km/h, lecture `62` à la connexion, comme l'app officielle) :
   plafonds des modes affichés 6 / 10 / 15 / 25 km/h au lieu de 15 / 25 / 35, profils et Boost limités à 25,
