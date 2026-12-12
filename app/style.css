@@ -319,7 +319,7 @@ body.police .prof.risky, body.police .seg4 [data-m="2"], body.police .seg4 [data
   font-size: .75rem; font-weight: 500; line-height: 1.2; letter-spacing: 0; }
 .dock .btn svg { width: 44px; height: 44px; padding: 11px; border-radius: 50%; background: var(--fill); color: var(--txt); }
 .dock .btn[aria-pressed="true"] { background: var(--panel); color: var(--txt); }
-.dock .btn[aria-pressed="true"] svg { background: var(--neon); color: #fff; }
+.dock .btn[aria-pressed="true"] svg { background: var(--neon); color: var(--on-neon); }
 .btn.boost { color: var(--pink); background: color-mix(in srgb, var(--pink) 16%, transparent); letter-spacing: .1em; font-weight: 800; }
 .btn.boost.on { background: var(--pink); color: #fff; animation: blink 1s infinite; }
 
@@ -381,7 +381,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .6875re
 .toggles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .tg { min-height: 56px; padding: 6px 14px; border-radius: 16px; border: 0; background: var(--fill2); color: var(--txt); font-weight: 600; font-size: .9375rem;
   text-align: left; transition: background .2s, color .2s; }
-.tg.on { color: #fff; background: var(--neon); }
+.tg.on { color: var(--on-neon); background: var(--neon); }
 .clist { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
 .clist:empty { display: none; }
 .clist li { display: flex; gap: 8px; align-items: center; }

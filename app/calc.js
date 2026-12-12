@@ -173,3 +173,15 @@ export function tripStale(tr, now) {
 export function finishTrip(tr, end = lastMove(tr)) {
   return { ...tr, end, avg: tr.moveSec ? tr.dist / (tr.moveSec / 3600) : 0 };
 }
+
+// Couleurs lisibles : rapport de contraste WCAG, et couleur assombrie (fond clair) ou éclaircie (fond sombre)
+// jusqu'au rapport voulu. Sert à la couleur principale choisie par l'utilisateur (blanc sur fond blanc → gris lisible).
+export const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+export const rgbHex = (c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+export const lum = (c) => c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+export const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+export function readable(rgb, bg, min = 4.5) {
+  const to = lum(bg) > 0.4 ? 0 : 255;
+  for (let k = 0; k <= 20; k++) { const c = rgb.map((v) => Math.round(v + ((to - v) * k) / 20)); if (contrast(c, bg) >= min) return c; }
+  return to ? [255, 255, 255] : [0, 0, 0];
+}

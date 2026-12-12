@@ -3,7 +3,7 @@ import { $, ls, haptic, reduceMotion, download } from './util.js';
 import { APP_VERSION, S, prefs, savePrefs, U, nf, spd, dst, pressTxt, hooks } from './state.js';
 import { cache, toast, banner, closeBanner, confirm2, say } from './ui.js';
 import { t, lang, setLang } from './i18n.js';
-import { UNITS, toPress, fromPress, TIRE_PROFILES, REMIND_DAYS, tireDue } from './calc.js';
+import { UNITS, toPress, fromPress, TIRE_PROFILES, REMIND_DAYS, tireDue, hexRgb, rgbHex, lum, contrast, readable } from './calc.js';
 import { ctl } from './link.js';
 import { currentTemp, renderWake } from './sensors.js';
 import { drawGauge, startSweep } from './dash.js';
@@ -86,10 +86,16 @@ export function applyStyle() {
   Object.assign(body.dataset, { profile: key, arr: P.arr, pal: P.pal, size: sty.size, side: sty.side });
   r.setProperty('--cols', P.cols);
   const acc = sty.accent || ACCENT[P.pal];
-  if (acc && P.pal !== 'night' && P.pal !== 'sun') { r.setProperty('--neon', acc); r.setProperty('--neon-d', acc + '55'); }
-  else { r.removeProperty('--neon'); r.removeProperty('--neon-d'); }
+  ['--neon', '--neon-d', '--on-neon', '--c-mid', '--c-hi'].forEach((v) => r.removeProperty(v));
+  const css = getComputedStyle(body), col = (v) => hexRgb(css.getPropertyValue(v).trim() || '#000000');
+  if (acc && P.pal !== 'night' && P.pal !== 'sun') { // couleur choisie rendue lisible sur le thème (clair ou sombre)
+    const bg = col('--panel2'), c = readable(hexRgb(acc), bg), hex = rgbHex(c);
+    r.setProperty('--neon', hex); r.setProperty('--neon-d', hex + (lum(bg) > 0.4 ? '1f' : '33'));
+    r.setProperty('--on-neon', contrast(c, [0, 0, 0]) > contrast(c, [255, 255, 255]) ? '#000' : '#fff');
+  }
   document.querySelectorAll('#grad stop').forEach((s, i) => s.setAttribute('stop-color', P.g[i]));
-  r.setProperty('--c-mid', P.g[1]); r.setProperty('--c-hi', P.g[2]); // chiffre de vitesse aux couleurs de l'anneau
+  const page = col('--bg'); // chiffre de vitesse aux couleurs de l'anneau, assez foncé / clair pour rester lisible
+  r.setProperty('--c-mid', rgbHex(readable(hexRgb(P.g[1]), page, 3))); r.setProperty('--c-hi', rgbHex(readable(hexRgb(P.g[2]), page, 3)));
   $('sideSel').closest('.field').hidden = P.arr !== 'sport'; // ne sert qu'au profil Sport
   $('accentIn').closest('.field').hidden = P.pal === 'night' || P.pal === 'sun'; // palettes fixes : la couleur n'y change rien
   document.querySelectorAll('[data-tile]').forEach((el) => {
@@ -155,3 +161,5 @@ export function renderBattHealth() {
   $('bhTrend').textContent = tr ? t('bh.trend', { p: (tr.pct > 0 ? '+' : '') + tr.pct, d: new Date(tr.since).toLocaleDateString(lang) }) : t('bh.wait', { n: Math.max(0, 10 - hist.length) });
 }
 setInterval(() => { if (!$('v-more').hidden) renderBattHealth(); }, 2000);
+
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => applyStyle()); // thème du téléphone changé : couleurs recalculées
