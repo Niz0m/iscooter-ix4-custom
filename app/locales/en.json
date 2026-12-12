@@ -367,6 +367,7 @@
  "trip.demo": "Demo or manual mode: nothing is saved",
  "trip.empty": "Empty trip, nothing to save",
  "trip.reset": "Trip reset",
+ "trip.saveFail": "Storage full: trip not saved. Export, then delete old trips.",
  "trip.saved": "Trip saved to history",
  "trip.shareFail": "Could not create the image",
  "trips.avg": "average",

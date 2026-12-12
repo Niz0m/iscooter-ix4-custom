@@ -26,6 +26,8 @@ export const PROFILES = {
     why: `Tout ce que l'iX4 accepte : SPORT + ${VMAX_MAX} km/h. Régulateur coupé pour garder la main. Coupé auto si alerte.` },
 };
 const KEYS = ['mode', 'vmax', 'cruise', 'kickStart']; // ordre d'envoi : le mode d'abord (peut toucher la vitesse)
+// Vers Sport : la vitesse max d'abord (elle ne joue qu'en Sport) → jamais de plafond trop haut entre les deux écritures.
+const KEYS_SPORT = ['vmax', 'mode', 'cruise', 'kickStart'];
 
 export function makeControl({ state, write, storage, sim = () => false, delay = (ms) => new Promise((r) => setTimeout(r, ms)), timeout = 3000 }) {
   let queue = Promise.resolve();
@@ -64,7 +66,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
     busy = true;
     try { return await fn(); } finally { busy = false; }
   }
-  async function applyRaw(p) { for (const k of KEYS) if (p[k] != null) await set(k, p[k]); }
+  async function applyRaw(p) { for (const k of (p.mode === 3 ? KEYS_SPORT : KEYS)) if (p[k] != null) await set(k, p[k]); }
 
   return {
     send, set, moving, bridage, boost, warm, warmCfg,
@@ -110,14 +112,16 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
         if (boost.end) return;
         boost.saved = { mode: state.mode, vmax: state.vmax, kickStart: state.kickStart };
         // Plein potentiel BLE : SPORT + 45 km/h + démarrage à zéro (l'élan n'agit qu'au départ, sans risque en roulant).
-        await applyRaw({ mode: 3, vmax: top(), kickStart: false }); // bridée sur la trottinette : 25 au plus
         boost.end = Date.now() + sec * 1000;
+        // Échec à mi-chemin (trottinette déjà en Sport ?) : Boost marqué fini → `tick` remet les réglages d'avant.
+        try { await applyRaw({ mode: 3, vmax: top(), kickStart: false }); } // bridée sur la trottinette : 25 au plus
+        catch (e) { boost.end = 1; throw e; }
       });
     },
     async stopBoost() {
       if (!boost.end) return;
+      await run(() => applyRaw(clamp(boost.saved))); // échec : Boost gardé, `tick` réessaie
       boost.end = 0;
-      await run(() => applyRaw(clamp(boost.saved)));
     },
 
     /** Mode police : ÉCO (25 fixe) + vitesse max ≤ 25 (le bouton Sport reste à 25). Vérifié par relecture.
@@ -134,12 +138,11 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
 
     /** À appeler régulièrement : fin du Boost, coupure si alerte, bridage maintenu. */
     async tick({ danger = false, live = true } = {}) {
-      if (busy) return null;
+      if (busy || !live) return null; // sans liaison : rien à écrire (repris à la reconnexion)
       if (boost.end && (Date.now() > boost.end || danger)) { await this.stopBoost(); return danger ? 'Boost coupé (alerte)' : 'Fin du Boost'; }
       if (danger && get('active', null) === 'extreme') { await this.apply({ ...PROFILES.sport, key: 'sport' }); return 'Extrême coupé (alerte) → Sport'; }
       if (bridage() && bridageBroken() && !boost.end) { await this.setBridage(true); return 'Bridage ré-appliqué'; }
-      if (live) return this.warmTick({ danger });
-      return null;
+      return this.warmTick({ danger });
     },
 
     /** Préchauffage moteur (appelé par tick). */

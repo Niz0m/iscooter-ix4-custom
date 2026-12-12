@@ -17,7 +17,7 @@ export function startGps() {
     // Record GPS : vraie trottinette connectée, bonne précision, cohérent avec le compteur (pas de saut GPS).
     if (g != null && real() && p.coords.accuracy < 15 && g > records.gps && g <= 80 && (S.speed ?? 0) > 5 && g <= (S.speed ?? 0) + 8) { records.gps = g; st.recDirty = true; }
     if (prefs.weather) refreshWeather();
-  }, () => {}, { enableHighAccuracy: true, maximumAge: 1000 });
+  }, (e) => { if (e.code === 1) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } }, { enableHighAccuracy: true, maximumAge: 1000 }); // refus : redemandé à la prochaine connexion
 }
 
 /* ---------------- météo (Open-Meteo, sans clé, CC BY 4.0) ---------------- */
@@ -26,11 +26,11 @@ export function currentTemp() {
   if (w && now - w.at < 48 * 3600e3) return { t: w.t, src: now - w.at < 3 * 3600e3 ? 'live' : 'cache', age: Math.round((now - w.at) / 3600e3) };
   return { t: seasonalTemp(new Date().getMonth(), w?.lat ?? 45), src: 'season' };
 }
-let weatherBusy = false;
+let weatherBusy = false, weatherTry = 0; // dernier essai (réussi ou non)
 export async function refreshWeather(force = false) {
   const w = ls.get('weather', null);
-  if (weatherBusy || !navigator.onLine || (!force && w && Date.now() - w.at < 3600e3)) return;
-  weatherBusy = true;
+  if (weatherBusy || !navigator.onLine || (!force && ((w && Date.now() - w.at < 3600e3) || Date.now() - weatherTry < 600e3))) return;
+  weatherBusy = true; weatherTry = Date.now(); // réseau mort : pas une requête par position GPS
   try {
     const c = st.lastPos ?? (await new Promise((ok, ko) => navigator.geolocation.getCurrentPosition((p) => ok(p.coords), ko, { maximumAge: 3600e3, timeout: 15000 })));
     // Position arrondie à ~1 km : assez pour la météo, rien de plus n'est envoyé.
@@ -59,7 +59,9 @@ helpExtra['help.range'] = () => {
 /* ---------------- écran toujours allumé (Wake Lock) ---------------- */
 let wakeLock = null;
 const wakeSupported = 'wakeLock' in navigator;
-export async function wakeSync() {
+let wakeQ = Promise.resolve();
+export const wakeSync = () => (wakeQ = wakeQ.then(doWakeSync)); // en file : deux appels rapprochés ne prennent pas deux verrous
+async function doWakeSync() {
   const want = prefs.wake && (linked() || reconnecting()) && !document.hidden; // reste allumé pendant une reconnexion
   try {
     if (want && !wakeLock && wakeSupported) {
@@ -91,7 +93,7 @@ function onMotion(e) {
   if (!GM.f) return;
   const p = project(v, GM.f), k = 0.15; // lissage ~60 Hz → ~0,1 s
   // Sens avant inconnu (téléphone retourné, iOS inversé) : on le déduit des accélérations mesurées par la trottinette.
-  if (Math.abs(st.dv) > 2 && Math.abs(p.lon) > 0.05) {
+  if (Math.abs(st.dv) > 2 && Math.abs(p.lon) > 0.15) { // vibrations du guidon ignorées
     GM.corr = Math.max(-10, Math.min(10, GM.corr + Math.sign(p.lon) * Math.sign(st.dv)));
     if (GM.corr <= -8) { GM.f.sign *= -1; GM.corr = 0; ls.put('gcal', { g0: GM.f.g0, sign: GM.f.sign }); }
   }
@@ -129,4 +131,5 @@ addEventListener('orientationchange', reframe);
 screen.orientation?.addEventListener?.('change', reframe);
 if (GM.f && typeof DeviceMotionEvent !== 'undefined' && !DeviceMotionEvent.requestPermission) sensorsOn(); // Android : pas de permission
 // iPhone : la permission capteurs exige un geste ; on la redemande au premier toucher si un support est déjà calibré.
-addEventListener('pointerdown', () => { if (GM.f && !GM.on) sensorsOn(); }, { once: true });
+const askSensors = async () => { if (!GM.f || GM.on || (await sensorsOn())) removeEventListener('click', askSensors); };
+addEventListener('click', askSensors); // iOS : « click », pas « pointerdown » ; réarmé tant que c'est refusé

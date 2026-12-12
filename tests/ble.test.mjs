@@ -101,3 +101,16 @@ test('type d\'erreur → message', () => {
   assert.equal(bleError({ name: 'NetworkError' }), 'network');
   assert.equal(bleError(new Error('x')), 'other');
 });
+
+test('attache à moitié faite (caractéristique introuvable) : pas « connecté », refaite par la boucle', async () => {
+  const d = fakeDevice(), { link } = setup();
+  const svc = { getCharacteristic: async () => { throw Object.assign(new Error('introuvable'), { name: 'NotFoundError' }); } };
+  const real = d.gatt.connect.bind(d.gatt);
+  let n = 0;
+  d.gatt.connect = async () => { const s = await real(); return n++ ? s : { getPrimaryService: async () => svc }; };
+  await assert.rejects(link.open(d));
+  assert.equal(link.connected(), false); // GATT ouvert mais rien d'utilisable
+  assert.equal(await link.reconnect(), true);
+  assert.ok(link.connected());
+  await link.write(new Uint8Array([1]));
+});
