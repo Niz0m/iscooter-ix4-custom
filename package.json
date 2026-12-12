@@ -7,17 +7,36 @@
   "license": "MIT",
   "author": "Niz0m",
   "homepage": "https://niz0m.github.io/iscooter-ix4-custom/",
-  "repository": { "type": "git", "url": "https://github.com/Niz0m/iscooter-ix4-custom.git" },
-  "keywords": ["iscooter", "iscooter-ix4", "electric-scooter", "ble", "web-bluetooth", "pwa", "dashboard", "offline-first", "companion-app", "reverse-engineering"],
-  "engines": { "node": ">=20" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Niz0m/iscooter-ix4-custom.git"
+  },
+  "keywords": [
+    "iscooter",
+    "iscooter-ix4",
+    "electric-scooter",
+    "ble",
+    "web-bluetooth",
+    "pwa",
+    "dashboard",
+    "offline-first",
+    "companion-app",
+    "reverse-engineering"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
     "start": "python outils/serveur.py 8080",
     "lint": "eslint .",
+    "e2e": "playwright test",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"app/**\" --test-coverage-lines=95 --test-coverage-branches=85 \"tests/*.test.mjs\""
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.0",
     "eslint": "^9.39.5",
     "globals": "^17.15.0"
   }

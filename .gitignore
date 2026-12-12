@@ -4,3 +4,5 @@ captures/
 node_modules/
 qr-installer.png
 .lighthouseci/
+playwright-report/
+test-results/

@@ -1,0 +1,87 @@
+// Parcours principaux en mode démo : démarrage, onglets, réglage relu, limitation 25 km/h, langue, hors ligne.
+import { test, expect } from '@playwright/test';
+
+// Toute erreur JS de la page fait échouer le test.
+test.beforeEach(async ({ page }) => {
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/vibrate/.test(m.text())) page.errors.push(m.text()); });
+});
+test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
+
+const demo = async (page) => {
+  await page.goto('./?demo=1');
+  await expect(page.locator('#linkTxt')).toHaveText('Démo');
+  await expect(page.locator('#batt')).toHaveText('87', { timeout: 5000 });
+};
+
+test('démo : le compteur s\'anime et les tuiles se remplissent', async ({ page }) => {
+  await demo(page);
+  await expect.poll(async () => +(await page.locator('#speed').textContent()), { timeout: 8000 }).toBeGreaterThan(5);
+  await expect(page.locator('#range')).toContainText('km');
+  await expect(page.locator('#empty')).toBeHidden();
+});
+
+test('premier lancement : la présentation s\'ouvre et se passe', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('#tour')).toBeVisible();
+  await page.locator('#tourSkip').click();
+  await expect(page.locator('#tour')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#tour')).toBeHidden(); // pas deux fois
+});
+
+test('onglets : chaque vue s\'affiche avec son titre', async ({ page }) => {
+  await demo(page);
+  for (const [hash, view, title] of [['scooter', '#v-set', 'Trottinette'], ['trips', '#v-trips', 'Trajets'], ['more', '#v-more', 'Plus'], ['dash', '#v-dash', 'Compteur']]) {
+    await page.locator(`.tabs a[href="#${hash}"]`).click();
+    await expect(page.locator(view)).toBeVisible();
+    await expect(page.locator('#pageTitle')).toHaveText(title);
+    await expect(page.locator(`.tabs a[href="#${hash}"]`)).toHaveAttribute('aria-current', 'page');
+  }
+});
+
+test('réglage en démo : le mode ÉCO est envoyé puis relu', async ({ page }) => {
+  await demo(page);
+  await page.locator('.tabs a[href="#scooter"]').click();
+  await page.locator('#gateOk').click(); // consignes de sécurité acceptées
+  await page.locator('#modeBtns button[data-m="1"]').click();
+  await expect(page.locator('.toast')).toContainText('Confirmé');
+  await expect(page.locator('#mode')).toHaveText('ÉCO');
+});
+
+test('limitation 25 km/h : appui long sur le compteur, puis retrait', async ({ page }) => {
+  await demo(page);
+  await page.locator('.tabs a[href="#scooter"]').click();
+  await page.locator('#gateOk').click();
+  await page.locator('.tabs a[href="#dash"]').click();
+  const g = page.locator('#gauge'), box = await g.boundingBox();
+  const press = async (ms) => { await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up(); };
+  await press(1300);
+  await expect(page.locator('body')).toHaveClass(/police/);
+  await expect(page.locator('#vmax')).toHaveText('25', { timeout: 5000 });
+  page.once('dialog', (d) => d.accept());
+  await press(3300);
+  await expect(page.locator('body')).not.toHaveClass(/police/);
+});
+
+test('langue : passer en anglais traduit l\'interface', async ({ page }) => {
+  await demo(page);
+  await page.locator('.tabs a[href="#more"]').click();
+  await page.locator('#langSel').selectOption('en');
+  await expect(page.locator('#pageTitle')).toHaveText('More');
+  await expect(page.locator('.tabs a[href="#dash"]')).toContainText('Dashboard');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+test('hors ligne : l\'appli se relance sans réseau', async ({ page, context }) => {
+  await page.goto('./');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); // la page est maintenant servie par le Service Worker
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#gauge')).toBeVisible();
+  await expect(page.locator('#offline')).toBeVisible();
+  await context.setOffline(false);
+});
