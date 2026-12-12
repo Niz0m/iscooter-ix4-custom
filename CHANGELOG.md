@@ -3,6 +3,33 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] — 2026-12-12
+
+### Added
+- Détail d'un trajet : courbes vitesse, puissance et batterie, tracé GPS (sans fond de carte, hors ligne), énergie (Wh), conso (Wh/km), batterie utilisée.
+- Exports GPX et CSV détaillé d'un trajet ; image à partager (stats seulement, jamais le tracé) ; suppression d'un trajet.
+- Bilan de la semaine et du mois dans l'onglet Trajets.
+- Alertes au franchissement : batterie faible, survitesse, moteur chaud, liaison perdue. Son au choix : aucun, bip ou voix (FR/EN).
+- Paysage : la barre d'onglets s'efface en roulant.
+- Sauvegarde et restauration de toutes les données dans un fichier JSON (validé champ par champ).
+- Santé de la batterie (estimation) : résistance interne mesurée pendant les accélérations, suivi dans le temps.
+- PWA : captures pour la fiche d'installation, raccourcis Démo et Trajets, une seule fenêtre ouverte.
+- Réglage : garder ou non le tracé GPS des trajets.
+
+### Changed
+- Bluetooth : reconnexion automatique avec attente croissante (1 → 10 s), message clair pour chaque erreur, compteur grisé pendant la reconnexion, alerte si la liaison tombe en roulant.
+- Un trajet oublié (appli fermée, autre jour) est rangé tout seul.
+- Code découpé en modules (app.js : 930 → 40 lignes), sans étape de build.
+- Contrastes WCAG AA en thème clair et sombre.
+
+### Security
+- Politique de sécurité (CSP) stricte sur toutes les pages ; referrer coupé.
+- Nom d'un profil perso échappé (il pouvait injecter du HTML).
+
+### Tests and tooling
+- 46 → 93 tests unitaires, 32 tests de bout en bout (Playwright, accessibilité axe-core).
+- CI : lint, couverture, e2e, Lighthouse, liens, recherche de secrets.
+
 ## [1.2.2] — 2026-12-03
 
 ### Changed

@@ -15,6 +15,8 @@ import { go, route, showTour, compat, netBadge, checkUpdate, maybeApplyUpdate } 
 function afterLang() {
   document.title = t('meta.title'); document.querySelector('meta[name=description]').content = t('meta.desc');
   drawGauge(); buildSettings(); buildPrefs(); compat(); route(); onLinkChange(); renderTrips();
+  const canon = document.querySelector('link[rel=canonical]'); // ?lang=en est une page à part pour les moteurs de recherche
+  if (canon && new URLSearchParams(location.search).get('lang') === 'en') canon.href = new URL('./?lang=en', canon.href).href; // pas selon la langue du navigateur : le robot de Google est en anglais
   set('appVer', APP_VERSION); $('aboutLink').href = lang === 'fr' ? 'a-propos.html' : 'about.html';
   const u = new URL(location.href); if (u.searchParams.has('v')) { u.searchParams.delete('v'); history.replaceState(null, '', u); }
 }
