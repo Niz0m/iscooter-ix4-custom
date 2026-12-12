@@ -20,6 +20,8 @@ export function buildPrefs() {
 }
 $('langSel').onchange = async (e) => { prefs.lang = e.target.value; savePrefs(); await setLang(prefs.lang); hooks.afterLang(); };
 $('unitSel').onchange = (e) => { prefs.units = e.target.value; savePrefs(); drawGauge(); buildPrefs(); };
+$('gpsChk').checked = prefs.gpsTrace !== false;
+$('gpsChk').onchange = (e) => { prefs.gpsTrace = e.target.checked; savePrefs(); };
 $('battSel').onchange = (e) => { prefs.battLow = +e.target.value; savePrefs(); };
 $('overSel').onchange = (e) => { prefs.over = +e.target.value; savePrefs(); };
 $('tireProf').onchange = (e) => { prefs.tireProf = e.target.value; savePrefs(); renderTires(); };

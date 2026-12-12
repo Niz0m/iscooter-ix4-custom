@@ -11,7 +11,7 @@ let gpsWatch = null;
 export function startGps() {
   if (gpsWatch != null || !navigator.geolocation) return;
   gpsWatch = navigator.geolocation.watchPosition((p) => {
-    st.lastPos = p.coords;
+    st.lastPos = p.coords; st.lastPosAt = Date.now();
     const g = p.coords.speed != null && p.coords.accuracy < 25 ? p.coords.speed * 3.6 : null;
     set('gps', g == null ? '--' : nf(spd(g)));
     // Record GPS : vraie trottinette connectée, bonne précision, cohérent avec le compteur (pas de saut GPS).

@@ -22,8 +22,8 @@ export function beep(freq = 880, ms = 180, times = 2) {
     }
   } catch { /* pas de son web */ }
 }
-export function download(name, text, type) {
+export function download(name, text, type) { // text : chaîne ou Blob
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  a.href = URL.createObjectURL(text instanceof Blob ? text : new Blob([text], { type })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
