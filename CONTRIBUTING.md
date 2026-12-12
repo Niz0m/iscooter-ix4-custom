@@ -6,11 +6,14 @@ Thanks for your interest! Bug reports, captures from other iScooter models and i
 ## Run it locally
 
 ```bash
-python -m http.server 8080 -d app   # then open http://localhost:8080 in Chrome
-npm test                            # unit tests with real iX4 frames (Node 20+)
+npm install          # dev tools only (ESLint); the app itself has no dependency
+npm start            # local server without browser cache → http://localhost:8080
+npm test             # unit tests with real iX4 frames (Node 20+)
+npm run lint         # real errors only (unknown variable, unused import…)
+npm run coverage     # tests + coverage thresholds (same as CI)
 ```
 
-The *Infos* tab has a **simulation** mode, so you can work on the UI without a scooter.
+*More → Simulation* has a **demo** mode (also `?demo=1`), so you can work on the UI without a scooter.
 
 ## Ground rules
 
@@ -21,10 +24,13 @@ The *Infos* tab has a **simulation** mode, so you can work on the UI without a s
 
 ## Sharing captures
 
-Use *Infos → Record frames* in the app, then attach the `.txt` file to an issue with what you did and when.
+Use *More → Advanced tools → Record frames* in the app, then attach the `.txt` file to an issue with what you did and when.
 **Do not** attach a full Android bug report: it contains personal data.
 
 ## Pull requests
 
 - One topic per pull request, with a short description of what you tested and how.
-- `npm test` must pass (CI runs it on every pull request).
+- `npm run lint` and `npm run coverage` must pass (CI also runs Lighthouse, a link check and a secret scan).
+- Code layout: `app/app.js` only wires the modules; Bluetooth is in `ble.js` (connection) and `link.js`, writes only through `control.js`.
+- Every visible text goes in **both** `app/locales/fr.json` and `app/locales/en.json` (a test checks it).
+- Security issues: see [SECURITY.md](SECURITY.md), not a public issue.
