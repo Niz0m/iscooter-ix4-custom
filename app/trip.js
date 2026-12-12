@@ -12,6 +12,7 @@ const SAMPLE_MS = 2000, SAMPLE_MAX = 10800; // un échantillon toutes les 2 s, 6
 let lastSampSave = 0, sampOk = true; // sampOk : échantillons déjà rechargés (reprise d'un trajet après rechargement de la page)
 function saveSamples() { lastSampSave = performance.now(); if (sampOk && st.samples.length) putSamples(st.trip.start, st.samples); }
 function persist(withSamples = true) {
+  if (st.restoring) return; // sauvegarde en cours de restauration : on ne l'écrase pas avant le rechargement
   ls.put('trip', st.trip); ls.put('cons', cons.s);
   if (withSamples) saveSamples();
   if (st.recDirty) { ls.put('records', records); st.recDirty = false; }
@@ -24,7 +25,7 @@ function rollTrip() {
   const old = st.trip, oldS = st.samples;
   st.trip = newTrip(); st.samples = []; ls.put('trip', st.trip);
   if (!tripHasContent(old)) return;
-  (oldS.length && sampOk ? putSamples(old.start, oldS) : Promise.resolve()).then(() => addTrip(finishTrip(old))).then(() => { toast(t('trip.autoSaved', { d: new Date(old.start).toLocaleDateString(lang) })); if (!$('v-trips').hidden) renderTrips(); }, () => {});
+  (oldS.length && sampOk ? putSamples(old.start, oldS) : Promise.resolve()).then(() => addTrip(finishTrip(old))).then(() => { toast(t('trip.autoSaved', { d: new Date(old.start).toLocaleDateString(lang) })); if (!$('v-trips').hidden) renderTrips(); }, () => toast(t('trip.saveFail')));
 }
 if (tripStale(st.trip, Date.now()) && tripHasContent(st.trip)) rollTrip(); // au lancement : trajet d'hier jamais terminé
 if (st.trip.last) { // trajet repris après un rechargement : on retrouve ses échantillons
@@ -71,7 +72,7 @@ async function saveTrip() {
   if (!real()) return toast(t('trip.demo'));
   if (trip.dist < 0.01 && trip.moveSec < 5) return toast(t('trip.empty'));
   if (sampOk && st.samples.length) await putSamples(trip.start, st.samples);
-  await addTrip(finishTrip(trip, Date.now()));
+  try { await addTrip(finishTrip(trip, Date.now())); } catch { return toast(t('trip.saveFail')); } // trajet gardé à l'écran
   resetTrip(); toast(t('trip.saved'));
 }
 function resetTrip(discard = false) { // discard : trajet jeté, ses échantillons aussi

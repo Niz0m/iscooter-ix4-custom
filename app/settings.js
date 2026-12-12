@@ -100,6 +100,7 @@ const togglePolice = () => (ctl.bridage() ? confirm(t('set.bridAsk')) && setPoli
 $('bridBtn').onclick = togglePolice;
 let pressT = null;
 $('gauge').addEventListener('pointerdown', () => {
+  clearTimeout(pressT); // deux doigts : un seul minuteur
   pressT = ctl.bridage() ? setTimeout(() => { haptic(80); togglePolice(); }, 3000) : setTimeout(() => setPolice(true), 1000);
 });
 $('gauge').addEventListener('contextmenu', (e) => e.preventDefault());

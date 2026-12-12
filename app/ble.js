@@ -15,7 +15,8 @@ export function bleError(e) {
 // onValue(u8) : trame reçue. onState(état, n) : 'wait' | 'on' | 'retry' (n = essai) | 'lost' | 'off'.
 export function makeLink({ onValue, onState, sleep, visible = () => null }) {
   let device = null, writeChar = null, want = false, attaching = null, looping = null, tries = 0;
-  const connected = () => !!device?.gatt.connected;
+  // Prête = liaison GATT ouverte ET caractéristique d'écriture trouvée (une attache à moitié faite est refaite).
+  const connected = () => !!device?.gatt.connected && !!writeChar;
   const onChar = (e) => { const v = e.target.value; onValue(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); };
 
   async function doAttach() {

@@ -51,7 +51,7 @@ async function write(u8) {
 export async function hello() { // même début de session que l'app officielle : 41 00, 30 01, puis battement de cœur chaque seconde
   if (helloSent || st.simTimer) return;
   helloSent = true;
-  for (const f of CMD.hello()) await ctl.send(f);
+  try { for (const f of CMD.hello()) await ctl.send(f); } catch (e) { helloSent = false; throw e; } // réessayé au prochain réglage
   readLimits().catch(() => {});
 }
 // Bornes de vitesse (lecture 62) : 6-25 si bridée sur la trottinette (plafonds des modes réduits).
@@ -104,7 +104,9 @@ async function connect() {
 function disconnect() {
   if (st.simTimer) return stopSim();
   if (st.manualOn) return toggleManual(false);
-  link.close(); onLinkChange();
+  link.close();
+  for (const k of ['speed', 'power', 'current']) delete S[k]; // jamais une vitesse figée à la reconnexion
+  onLinkChange();
 }
 $('connect').onclick = connect;
 $('disconnect').onclick = disconnect;

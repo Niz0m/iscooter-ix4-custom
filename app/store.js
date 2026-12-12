@@ -32,14 +32,17 @@ const txS = (d, mode, fn) => new Promise((ok, ko) => {
 const lsAll = () => { try { return JSON.parse(localStorage.getItem(LS)) || []; } catch { return []; } };
 
 export async function allTrips() {
-  try { return ((await tx(await db(), 'readonly', (s) => s.getAll())) || []).sort((a, b) => b.start - a.start); } catch { return lsAll(); }
+  let all;
+  try { all = (await tx(await db(), 'readonly', (s) => s.getAll())) || []; } catch { return lsAll().sort((a, b) => b.start - a.start); }
+  const have = new Set(all.map((x) => x.start)); // trajets rangés en repli (écriture IndexedDB ratée) : visibles aussi
+  return [...all, ...lsAll().filter((x) => !have.has(x.start))].sort((a, b) => b.start - a.start);
 }
 export async function addTrip(t) {
   try {
     await tx(await db(), 'readwrite', (s) => s.put(t), (sm) => { // on garde les échantillons des 60 plus récents seulement
       sm.getAllKeys().onsuccess = (e) => e.target.result.sort((a, b) => b - a).slice(KEEP_SAMPLES).forEach((k) => sm.delete(k));
     });
-  } catch { localStorage.setItem(LS, JSON.stringify([t, ...lsAll()])); }
+  } catch { localStorage.setItem(LS, JSON.stringify([t, ...lsAll()])); } // plein aussi : l'erreur remonte (message à l'écran)
 }
 export async function getSamples(start) {
   try { return (await txS(await db(), 'readonly', (s) => s.get(start))) || []; } catch { return []; }

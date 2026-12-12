@@ -27,7 +27,7 @@ setTimeout(() => $('splash').classList.add('gone'), animOn ? 900 : 0);
 document.querySelectorAll('[data-goto]').forEach((b) => b.onclick = () => $(b.dataset.goto).scrollIntoView({ behavior: 'smooth', block: 'start' }));
 requestAnimationFrame(frame); // l'aiguille démarre tout de suite, sans attendre le réseau
 netBadge();
-await setLang(pickLang(prefs.lang));
+await setLang(pickLang(prefs.lang)).catch(() => {}); // réseau instable : le HTML garde le français, les boutons marchent
 afterLang();
 const demoLink = new URLSearchParams(location.search).has('demo'); // lien partageable « essayer la démo »
 if (demoLink) startSim(); else if (!ls.get('toured', false)) showTour(0);

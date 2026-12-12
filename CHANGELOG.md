@@ -13,6 +13,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Bridage 25 km/h de l'appli + trottinette déjà bridée : le mode n'est plus forcé en ÉCO (10 km/h), Race (15) reste permis.
 - Lecture des bornes (`62`) répétée jusqu'à 3 fois : la 1re réponse se perdait parfois juste après la connexion
   (l'app officielle l'envoie aussi 3 fois).
+- Bluetooth : une connexion à moitié faite (service ou caractéristique introuvable) n'est plus prise pour une vraie ; la boucle la refait.
+- Boost : un retour aux réglages raté est réessayé (avant, la trottinette pouvait rester en Sport 45 km/h) ; un départ raté est défait.
+- Passage en Sport : vitesse max envoyée avant le mode, jamais de plafond trop haut entre les deux écritures.
+- Sans liaison, plus de message d'erreur chaque seconde (fin du Boost, bridage) : repris à la reconnexion.
+- Début de session (`41 00`, `30 01`) réessayé s'il échoue ; vitesse effacée à la déconnexion voulue.
+- Limitation 25 km/h : un appui à deux doigts sur la jauge ne l'active plus sans appui long.
+- Météo : réseau mort → un essai toutes les 10 min au lieu d'un par position GPS.
+- GPS refusé puis autorisé : relancé à la connexion suivante sans recharger. Écran toujours allumé : jamais deux verrous.
+- iPhone : permission du G-mètre redemandée au toucher tant qu'elle n'est pas accordée ; sens avant moins sensible aux vibrations.
+- Historique : un trajet rangé en repli (IndexedDB en échec) reste visible ; « Stockage plein » affiché au lieu d'une perte silencieuse.
+- Restauration d'une sauvegarde : plus écrasée par la mémoire juste avant le rechargement.
+- Fichier de langue introuvable (réseau instable) : l'appli démarre quand même.
 - Curseur « Vitesse max en Sport » sur toute la largeur (il était réduit à ~130 px).
 - Boutons de mode : plus de case vide quand Race / Sport sont cachés ; plafonds du texte d'aide justes (bridée ou non).
 

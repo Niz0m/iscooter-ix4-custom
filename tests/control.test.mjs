@@ -149,3 +149,33 @@ test('bridage appli + trottinette déjà bridée : mode gardé, Race (15) permis
   state.speedMax = undefined; // trottinette débridée : Race = 35, interdit comme avant
   await assert.rejects(c.setOne('mode', 2), /Race/);
 });
+
+test('vers Sport : vitesse max envoyée avant le mode (jamais 45 km/h entre les deux)', async () => {
+  const { state, c, sent } = fake();
+  state.vmax = 45;
+  await c.apply({ ...PROFILES.sport, vmax: 25 });
+  assert.deepEqual(sent.slice(0, 2), [0x36, 0x35]);
+  sent.length = 0; await c.apply(PROFILES.eco);
+  assert.equal(sent[0], 0x35); // en quittant Sport : le mode d'abord
+});
+
+test('Boost : un départ raté est défait, un retour raté est réessayé', async () => {
+  const ignore = [], { state, c } = fake({ ignore });
+  await c.apply(PROFILES.eco); // mode 1, vmax 25
+  ignore.push(0x35); // la trottinette n'obéit plus au mode
+  await assert.rejects(c.startBoost(30), /non confirmé/); // vmax 45 posé, mode refusé
+  assert.equal(c.boost.end, 1); // marqué fini
+  assert.match(await c.tick(), /Fin du Boost/);
+  assert.deepEqual([state.mode, state.vmax, c.boost.end], [1, 25, 0]);
+
+  ignore.length = 0;
+  await c.startBoost(0.01);
+  await new Promise((r) => setTimeout(r, 20));
+  ignore.push(0x35);
+  await assert.rejects(c.tick(), /non confirmé/);
+  assert.ok(c.boost.end); // toujours à défaire
+  assert.equal(await c.tick({ live: false }), null); // sans liaison : rien n'est tenté
+  ignore.length = 0;
+  assert.match(await c.tick(), /Fin du Boost/);
+  assert.deepEqual([state.mode, c.boost.end], [1, 0]);
+});

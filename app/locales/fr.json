@@ -367,6 +367,7 @@
  "trip.demo": "Démo ou saisie manuelle : rien n'est enregistré",
  "trip.empty": "Trajet vide, rien à enregistrer",
  "trip.reset": "Trajet remis à zéro",
+ "trip.saveFail": "Stockage plein : trajet non enregistré. Exporte puis supprime de vieux trajets.",
  "trip.saved": "Trajet enregistré dans l'historique",
  "trip.shareFail": "Impossible de créer l'image",
  "trips.avg": "moyenne",
