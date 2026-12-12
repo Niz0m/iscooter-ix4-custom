@@ -1,13 +1,56 @@
-name: Tests
+# Contrôles à chaque PR et sur main : lint, tests + couverture, Lighthouse, liens internes, secrets.
+name: CI
 on:
   pull_request:
   push: { branches: [main] }
+  schedule: [{ cron: '0 6 * * 1' }] # lundi : liens externes (un site tiers en panne ne bloque pas une PR)
+  workflow_dispatch:
 permissions: { contents: read }
+concurrency: { group: 'ci-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run coverage # échoue sous 95 % des lignes / 85 % des branches des modules testés
+
+  lighthouse:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - run: npm test
+      # Seuils dans lighthouserc.json ; rapports gardés en artefact (rien n'est envoyé sur un serveur public).
+      - run: npx --yes @lhci/cli@0.15.x autorun
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: lighthouse, path: .lighthouseci/, retention-days: 14 }
+
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          # PR et main : liens internes et ancres seulement ; lundi : tous les liens.
+          args: >-
+            ${{ github.event_name == 'schedule' && '' || '--offline' }}
+            --no-progress --exclude-loopback --max-retries 3 --accept 200,206,429
+            --exclude-path node_modules --exclude-path captures
+            './**/*.md' 'app/*.html'
+          fail: true
+
+  secrets:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 } # tout l'historique : un secret effacé reste dans git
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }

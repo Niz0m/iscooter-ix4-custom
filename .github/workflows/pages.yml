@@ -1,4 +1,4 @@
-﻿# Publie app/ sur GitHub Pages (HTTPS, exigé par le Bluetooth web) à chaque envoi sur main.
+# Publie app/ sur GitHub Pages (HTTPS, exigé par le Bluetooth web) à chaque envoi sur main.
 name: Pages
 on:
   push: { branches: [main] }
@@ -11,8 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - run: npm test # pas de publication si un test casse (dont : même version partout)
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test # pas de publication si le lint ou un test casse (dont : même version partout)
       # Minification JS/CSS (-37 %) sans étape de build en local : le dépôt reste lisible, le site est léger.
       - run: |
           cp -r app _site
