@@ -12,6 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Tuiles : valeurs plus grandes, autonomie en vedette, barre de batterie en cellules, matière (liseré clair en sombre, ombre douce en clair).
 - BOOST du profil Sport en dégradé rose → rouge (halo qui respire quand il tourne ; reste ambre en Nuit).
 - Profils de conduite, trajets, menu Plus, barre d'onglets et feuille de détail retouchés ; paysage : jauge nettement plus grande.
+- Images du README, du manifeste et de partage (`og.png`) refaites avec le nouveau design, plus une animation `docs/demo.gif` ;
+  script `outils/captures.mjs` pour les régénérer (démo figée à 38 km/h, horloge Playwright).
+- Paysage : libellés des tuiles sur une ligne (« G-force », « 0 → 45 km/h » ne se coupent plus).
 
 ### Fixed
 - Trottinette bridée sur elle-même (bornes 6-25 km/h, lecture `62` à la connexion, comme l'app officielle) :

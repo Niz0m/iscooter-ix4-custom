@@ -15,11 +15,13 @@
 
 [Français](#français) · [English](#english) · [Sources & calculs](#sources--calculs--sources--calculations) · [Protocol / Protocole](PROTOCOL.md) · [FAQ](https://niz0m.github.io/iscooter-ix4-custom/about.html)
 
-<img src="docs/dashboard-fr.jpg" width="260" alt="Tableau de bord iX4 Custom : 38 km/h, batterie 87 %, autonomie 21-27 km">
+<img src="docs/demo.gif" width="260" alt="iX4 Custom: the speed ring sweeping from 0 to 45 km/h in demo mode">
 <img src="docs/settings-fr.jpg" width="260" alt="Réglages de la trottinette iScooter iX4 : profils Pluie, Éco, Sport, Extrême">
 <img src="docs/more-en.jpg" width="260" alt="iX4 Custom More tab: display, alerts, tyres, records, simulation, style, system">
 
 <img src="docs/landscape-en.jpg" width="700" alt="iX4 Custom landscape dashboard on a handlebar mount">
+
+<sub>⭐ If it helps you, a star helps other iX4 owners find it · Si l'appli te sert, une étoile aide les autres propriétaires d'iX4 à la trouver.</sub>
 
 </div>
 
