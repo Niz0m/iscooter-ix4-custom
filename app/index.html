@@ -43,6 +43,7 @@
 <link rel="modulepreload" href="gmeter.js">
 <link rel="modulepreload" href="ui.js">
 <link rel="modulepreload" href="sim.js">
+<link rel="modulepreload" href="alerts.js">
 <link rel="modulepreload" href="sensors.js">
 <link rel="modulepreload" href="ble.js">
 <link rel="modulepreload" href="link.js">
@@ -337,6 +338,8 @@
     <div class="field"><label for="battSel" data-i18n="pref.battLow">Alerte batterie faible</label><select id="battSel"><option value="10">10 %</option><option value="15">15 %</option><option value="20">20 %</option></select></div>
     <p class="note" data-i18n="pref.battNote">20 % conseillé : rouler souvent sous 20 % use les cellules plus vite.</p>
     <div class="field"><label for="overSel" data-i18n="pref.over">Alerte survitesse</label><select id="overSel"></select></div>
+    <div class="field"><label for="soundSel" data-i18n="pref.sound">Son des alertes</label><select id="soundSel"><option value="off" data-i18n="pref.soundOff">Aucun</option><option value="beep" data-i18n="pref.soundBeep">Bip</option><option value="voice" data-i18n="pref.soundVoice">Voix</option></select></div>
+    <p class="note" data-i18n="pref.soundNote">Batterie faible, survitesse, moteur chaud, liaison perdue : une annonce quand le seuil est franchi, jamais en boucle. La vibration reste toujours active.</p>
   </div>
 
   <div class="card" id="tireCard">

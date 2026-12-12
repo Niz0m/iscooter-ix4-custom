@@ -475,3 +475,7 @@ dialog.sheet > * { max-width: 760px; margin-left: auto; margin-right: auto; }
 .tpath circle.a { fill: var(--green); } .tpath circle.z { fill: var(--red); }
 dialog.sheet .actions { margin: 16px auto 0; } dialog.sheet .actions .btn { flex: 1 1 160px; }
 @media (prefers-reduced-motion: reduce) { dialog.sheet[open] { animation: none; } .trips li > .tripbtn:active { opacity: 1; } }
+
+/* En roulant, en paysage : la barre d'onglets s'efface pour laisser tout l'écran au compteur (retour à l'arrêt). */
+.tabs { transition: transform .3s var(--ease), opacity .3s; }
+@media (orientation: landscape) { body.riding .tabs { transform: translateY(140%); opacity: 0; pointer-events: none; } }
