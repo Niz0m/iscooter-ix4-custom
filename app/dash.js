@@ -58,6 +58,8 @@ export function frame(now) {
   shown = target != null ? target : shown + (want - shown) * Math.min(1, dt * 12); // interpolation douce entre trames
   $('arc').style.strokeDasharray = `${(Math.min(shown, gaugeMax) / gaugeMax) * 100} 101`;
   $('arc').style.opacity = shown < 0.3 ? 0 : 1;
+  const [tx, ty] = pt(shown, 80), tip = $('tip'); // pastille au bout de l'anneau (façon anneaux Activité)
+  tip.setAttribute('cx', tx.toFixed(2)); tip.setAttribute('cy', ty.toFixed(2)); tip.style.opacity = shown < 0.3 ? 0 : 1;
   set('speed', String(Math.round(shown)));
   const lv = shown < gaugeMax * 0.45 ? 'lo' : shown < gaugeMax * 0.75 ? 'mid' : 'hi'; // couleur du chiffre selon la vitesse
   if ($('speed').dataset.lv !== lv) $('speed').dataset.lv = lv;
