@@ -49,10 +49,13 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
   }
   const bridage = () => get('bridage', false);
   // Bridé : Race (35 fixe) interdit → Éco ; vitesse max ≤ 25 pour que le bouton Sport reste à 25.
-  const clamp = (p) => (!bridage() ? p
+  // Vitesse max permise par la trottinette (lecture 62) : 25 si bridée sur la trottinette, 45 sinon.
+  const top = () => state.speedMax ?? VMAX_MAX;
+  const fit = (p) => (p.vmax == null || p.vmax <= top() ? p : { ...p, vmax: top() });
+  const clamp = (p) => fit(!bridage() ? p
     : { ...p, mode: p.mode === 2 ? 1 : p.mode, vmax: Math.min(p.vmax ?? state.vmax ?? BRIDAGE_KMH, BRIDAGE_KMH) });
-  const capNow = () => capOf(state.mode, state.vmax);
-  const capFor = (p) => capOf(p.mode ?? state.mode, p.vmax ?? state.vmax);
+  const capNow = () => capOf(state.mode, state.vmax, top());
+  const capFor = (p) => capOf(p.mode ?? state.mode, p.vmax ?? state.vmax, top());
   const bridageBroken = () => state.vmax > BRIDAGE_KMH || state.mode === 2;
   async function run(fn) {
     if (busy) throw fail('busy', 'Un réglage est déjà en cours');
@@ -88,6 +91,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
     setOne(key, value) {
       return run(async () => {
         if (key === 'vmax' && bridage() && value > BRIDAGE_KMH) throw fail('bridMax', `Bridé : ${BRIDAGE_KMH} km/h max`);
+        if (key === 'vmax' && value > top()) throw fail('scootMax', 'Bridée sur la trottinette : vitesse max plus basse');
         if (key === 'mode' && bridage() && value === 2) throw fail('bridRace', 'Bridé : Race (35 km/h) interdit');
         const lowering = (key === 'vmax' || key === 'mode') && capFor({ [key]: value }) <= capNow();
         if (moving() && key !== 'light' && !lowering) throw fail('stopFirst', 'Ralentis sous 20 km/h pour changer ce réglage');
@@ -104,7 +108,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
         if (boost.end) return;
         boost.saved = { mode: state.mode, vmax: state.vmax, kickStart: state.kickStart };
         // Plein potentiel BLE : SPORT + 45 km/h + démarrage à zéro (l'élan n'agit qu'au départ, sans risque en roulant).
-        await applyRaw({ mode: 3, vmax: VMAX_MAX, kickStart: false });
+        await applyRaw({ mode: 3, vmax: top(), kickStart: false }); // bridée sur la trottinette : 25 au plus
         boost.end = Date.now() + sec * 1000;
       });
     },

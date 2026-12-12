@@ -52,6 +52,7 @@ export async function hello() { // même début de session que l'app officielle 
   if (helloSent || st.simTimer) return;
   helloSent = true;
   for (const f of CMD.hello()) await ctl.send(f);
+  await ctl.send(CMD.limits()); // bornes de vitesse : 6-25 si bridée sur la trottinette (plafonds des modes réduits)
 }
 setInterval(() => { if (helloSent && ble()) ctl.send(CMD.heartbeat()).catch(() => {}); }, 1000);
 export const ctl = makeControl({ state: S, write, storage: localStorage, sim: () => !!st.simTimer });

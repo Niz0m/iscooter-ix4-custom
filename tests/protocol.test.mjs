@@ -1,7 +1,7 @@
 // node --test tests/   — trames réelles capturées sur l'iX4 le 2026-11-30
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseFrame, decodeReport, buildFrame, fromHex, hex, CMD } from '../app/protocol.js';
+import { parseFrame, decodeReport, decodeLimits, buildFrame, fromHex, hex, CMD, capOf } from '../app/protocol.js';
 
 test('commandes = octets exacts de l\'app officielle (journal HCI)', () => {
   const cases = [
@@ -107,4 +107,52 @@ test('buildFrame = octets exacts envoyés par l\'app', () => {
 test('réponses courtes de la trottinette acceptées', () => {
   assert.ok(parseFrame(fromHex('1a a1 36 05 00 3f 56 1f f1')));
   assert.ok(parseFrame(fromHex('1a a1 61 04 0a 45 55 00 00 00 00 00 00 00 00 02 66 1f f1'))); // n° de série masqué (CRC règle trottinette recalculé)
+});
+
+// Capture passive 2026-12-12 (docs/capture-bridage.md) : bridage / débridage faits sur la trottinette, aucune écriture.
+test('bridage fait sur la trottinette : octet 12 = 25 ↔ 45, mode forcé à Marche au bridage', () => {
+  const bride = R('1a a1 20 03 12 00 00 00 46 00 00 00 19 00 00 03 00 20 20 20 02 03 0d 31 ac 1f f1');
+  assert.equal(bride.vmax, 25); assert.equal(bride.mode, 3); assert.equal(bride.battery, 70);
+  const debride = R('1a a1 20 03 12 00 08 00 46 00 00 00 2d 00 00 00 00 20 20 20 02 03 0d 5f 58 1f f1');
+  assert.equal(debride.vmax, 45); assert.equal(debride.mode, 0); assert.equal(debride.brake, true);
+  const rebride = R('1a a1 20 03 12 00 08 00 48 00 00 00 19 00 00 00 00 20 20 20 02 03 0d 2f 17 1f f1');
+  assert.equal(rebride.vmax, 25); assert.equal(rebride.mode, 0); assert.equal(rebride.brake, true);
+});
+
+test('débridée, Race roue levée : 34,2 km/h ; pic 100,8 W / 2,00 A', () => {
+  const s = R('1a a1 20 03 12 00 00 00 47 56 00 00 2d 01 00 02 00 20 20 20 02 03 0d 5d 39 1f f1');
+  assert.equal(s.speed, 34.2); assert.equal(s.mode, 2); assert.equal(s.vmax, 45);
+  const m = R('1a a1 21 03 12 f0 03 b0 13 c8 00 00 00 b7 02 00 00 00 00 19 0f 03 0d 83 c0 1f f1');
+  assert.equal(m.power, 100.8); assert.equal(m.current, 2); assert.equal(m.voltage, 50.4); assert.equal(m.odo, 695);
+});
+
+test('bridée, roue levée : plafonds Marche 6, Éco 9,9, Race 15 (capture 2026-12-12)', () => {
+  for (const [s, v, m] of [
+    ['1a a1 20 03 12 00 00 00 46 3c 00 00 19 00 00 00 00 20 20 20 02 03 0d 61 cf 1f f1', 6, 0],
+    ['1a a1 20 03 12 00 00 00 46 63 00 00 19 00 00 01 00 20 20 20 02 03 0d b4 ca 1f f1', 9.9, 1],
+    ['1a a1 20 03 12 00 00 00 46 96 00 00 19 00 00 02 00 20 20 20 02 03 0d fb f4 1f f1', 15, 2],
+  ]) { const r = R(s); assert.equal(r.speed, v); assert.equal(r.mode, m); assert.equal(r.vmax, 25); }
+});
+
+test('bouton M (octet 15 bit 3) : mode toujours lu, pas de verrou ; bouton phare = 0x19', () => {
+  const r = R('1a a1 20 03 12 00 00 00 47 00 00 00 19 00 00 0b 00 20 20 20 02 03 0d 32 65 1f f1');
+  assert.equal(r.mode, 3); assert.equal(r.locked, false);
+  const l = R('1a a1 20 03 12 19 00 00 45 00 00 00 19 00 00 00 00 20 20 20 02 03 0d ff c6 1f f1');
+  assert.deepEqual([l.light, l.rearLight, l.moodLight], [true, true, true]);
+});
+
+test('réponse à la lecture 62 bridée : 06 19 (6-25 km/h)', () => {
+  const f = parseFrame(fromHex('1a a1 62 04 02 06 19 53 1f 1f f1'));
+  assert.ok(f); assert.equal(f.type, 4); assert.deepEqual([...f.data], [6, 25]);
+});
+
+test('lecture 62 : octets de l\'app officielle ; bornes décodées ; plafonds bridés', () => {
+  assert.equal(hex(CMD.limits()), '1a a1 62 01 00 d1 8e 1f f1'); // = journal HCI 18:49:29
+  const L = (x) => decodeLimits(parseFrame(fromHex(x)));
+  assert.deepEqual(L('1a a1 62 04 02 06 19 53 1f 1f f1'), { speedMin: 6, speedMax: 25 });
+  assert.equal(L('1a a1 20 03 12 00 00 00 46 00 00 00 19 00 00 03 00 20 20 20 02 03 0d 31 ac 1f f1'), null);
+  assert.deepEqual([0, 1, 2].map((m) => capOf(m, 45)), [15, 25, 35]); // bornes inconnues : comme avant
+  assert.deepEqual([0, 1, 2].map((m) => capOf(m, 25, 45)), [15, 25, 35]);
+  assert.deepEqual([0, 1, 2, 3].map((m) => capOf(m, 25, 25)), [6, 10, 15, 25]); // mesuré roue levée
+  assert.equal(capOf(3, 45, 25), 25); assert.equal(capOf(3, null, 25), null);
 });

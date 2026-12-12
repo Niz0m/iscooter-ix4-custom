@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Trottinette bridée sur elle-même (bornes 6-25 km/h, lecture `62` à la connexion, comme l'app officielle) :
+  plafonds des modes affichés 6 / 10 / 15 / 25 km/h au lieu de 15 / 25 / 35, profils et Boost limités à 25,
+  vitesse max au-dessus refusée avec un message clair (capture 2026-12-12, `docs/capture-bridage.md`).
+
 ## [1.3.0] — 2026-12-12
 
 ### Added

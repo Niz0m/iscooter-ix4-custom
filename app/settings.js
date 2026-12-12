@@ -3,7 +3,7 @@ import { $, ls, haptic, esc } from './util.js';
 import { S, prefs, savePrefs, linked, ble, danger, modeName, hooks } from './state.js';
 import { set, toast, confirm2 } from './ui.js';
 import { t } from './i18n.js';
-import { MODES, MODE_CAP, capOf } from './protocol.js';
+import { MODES, capOf } from './protocol.js';
 import { PROFILES, BRIDAGE_KMH, WARM_C } from './control.js';
 import { ctl, act, hello, writeOk } from './link.js';
 
@@ -11,8 +11,9 @@ const customs = () => ls.get('custom', []);
 const pname = (k, p) => (k && t(`prof.${k}.name`) !== `prof.${k}.name` ? t(`prof.${k}.name`) : p.name);
 const matches = (p) => p.mode === S.mode && (p.mode !== 3 || Math.min(p.vmax, ctl.bridage() ? BRIDAGE_KMH : 99) === S.vmax)
   && p.cruise === S.cruise && p.kickStart === S.kickStart;
-const desc = (p) => `${modeName(p.mode)} · ${capOf(p.mode, p.vmax)} km/h · ${t(p.cruise ? 'prof.cruise' : 'prof.noCruise')} · ${t(p.kickStart ? 'prof.kick' : 'prof.zero')}`;
+const desc = (p) => `${modeName(p.mode)} · ${capOf(p.mode, p.vmax, S.speedMax)} km/h · ${t(p.cruise ? 'prof.cruise' : 'prof.noCruise')} · ${t(p.kickStart ? 'prof.kick' : 'prof.zero')}`;
 
+let capsFor; // bornes (lecture 62) pour lesquelles les plafonds affichés ont été calculés
 export function buildSettings() {
   $('profiles').innerHTML = Object.entries(PROFILES).map(([k, p]) =>
     `<button class="prof${p.risky ? ' risky' : ''}" type="button" data-p="${k}"><b>${pname(k, p)}</b><small>${desc(p)}</small><small>${t(`prof.${k}.why`)}</small></button>`).join('');
@@ -21,7 +22,8 @@ export function buildSettings() {
     if (p.risky && !confirm(t('prof.riskyAsk', { n: pname(k, p), v: p.vmax }))) return;
     act(() => ctl.apply({ ...p, key: k }, { danger: danger() }));
   });
-  $('modeBtns').innerHTML = MODES.map((m, i) => `<button type="button" data-m="${i}">${modeName(i)}<br><small>${MODE_CAP[i] ? MODE_CAP[i] + ' km/h' : t('set.adjustable')}</small></button>`).join('');
+  capsFor = S.speedMax;
+  $('modeBtns').innerHTML = MODES.map((m, i) => { const c = capOf(i, null, S.speedMax); return `<button type="button" data-m="${i}">${modeName(i)}<br><small>${c ? c + ' km/h' : t('set.adjustable')}</small></button>`; }).join('');
   $('modeBtns').querySelectorAll('button').forEach((b) => b.onclick = () => act(() => ctl.setOne('mode', +b.dataset.m)));
   $('quickMode').innerHTML = $('modeBtns').innerHTML; // mêmes boutons de mode, sur le compteur (ambiance Sport)
   $('quickMode').querySelectorAll('button').forEach((b) => b.onclick = () => act(() => ctl.setOne('mode', +b.dataset.m)));
@@ -44,6 +46,7 @@ function renderCustoms() {
 }
 export const renderOrigin = (o) => { delete $('originTxt').dataset.i18n; $('originTxt').textContent = desc(o); };
 export function renderSettings() {
+  if (S.speedMax !== capsFor) buildSettings(); // bridée / débridée sur la trottinette : plafonds affichés à jour
   $('quickMode').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.m === S.mode));
   const left = ctl.boost.end ? Math.max(0, Math.ceil((ctl.boost.end - Date.now()) / 1000)) : 0;
   for (const id of ['boostBtn', 'boostDash', 'boostBig']) {
@@ -56,7 +59,7 @@ export function renderSettings() {
   $('profiles').querySelectorAll('.prof').forEach((b) => b.classList.toggle('on', matches(PROFILES[b.dataset.p])));
   $('modeBtns').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.m === S.mode));
   document.querySelectorAll('.tg').forEach((b) => b.classList.toggle('on', !!(b.dataset.k === 'lock' ? S.locked : S[b.dataset.k])));
-  $('vmaxIn').max = ctl.bridage() ? BRIDAGE_KMH : 45;
+  $('vmaxIn').max = Math.min(ctl.bridage() ? BRIDAGE_KMH : 45, S.speedMax ?? 45);
   const w = ctl.warmCfg(); $('warmBtn').setAttribute('aria-pressed', String(w.on)); set('warmBtn', t(w.on ? 'set.warmOff' : 'set.warmOn'));
   $('tapBoost').checked = !!prefs.tapBoost;
   const brid = ctl.bridage(); $('bridBtn').setAttribute('aria-pressed', String(brid)); set('bridBtn', t(brid ? 'set.bridOff' : 'set.bridOn'));
