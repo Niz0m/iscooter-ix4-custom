@@ -8,6 +8,8 @@ import { ctl } from './link.js';
 import { currentTemp, renderWake } from './sensors.js';
 import { drawGauge, startSweep } from './dash.js';
 import { allTrips, addTrip, getSamples, putSamples } from './store.js';
+import { cellV, median, trend } from './battery.js';
+import { battR } from './telemetry.js';
 import { makeBackup, parseBackup } from './backup.js';
 
 /* ---------------- préférences ---------------- */
@@ -124,7 +126,7 @@ confirm2($('styleReset'), () => { sty = { ...STYLE0 }; saveStyle(); toast(t('sty
 applyStyle();
 
 /* ---------------- sauvegarde / restauration ---------------- */
-const BAK_KEYS = ['prefs', 'style', 'custom', 'gcal', 'tires', 'records', 'chronoLast', 'cons']; // jamais les réglages de la trottinette
+const BAK_KEYS = ['prefs', 'style', 'custom', 'gcal', 'tires', 'records', 'chronoLast', 'cons', 'battR']; // jamais les réglages de la trottinette
 $('bakSave').onclick = async () => {
   const data = Object.fromEntries(BAK_KEYS.map((k) => [k, ls.get(k, null)]).filter(([, v]) => v != null));
   const trips = await allTrips(), samples = {};
@@ -143,3 +145,13 @@ $('bakFile').onchange = async (e) => {
     toast(t('bak.done', { n })); setTimeout(() => location.reload(), 1500); // tout relire proprement
   } catch (err) { toast(t('bak.err.' + (err.key ?? 'notJson'))); }
 };
+
+/* ---------------- santé de la batterie (estimation) ---------------- */
+export function renderBattHealth() {
+  const hist = ls.get('battR', []), r = median(battR.today.length ? battR.today : hist.map((h) => h.r)), tr = trend(hist), cv = cellV(S.voltage);
+  $('bhCell').textContent = cv == null ? '--' : `${nf(cv, 2)} V`;
+  $('bhR').textContent = r == null ? '--' : `${nf(r * 1000)} mΩ`;
+  $('bhDays').textContent = t('bh.days', { n: hist.length });
+  $('bhTrend').textContent = tr ? t('bh.trend', { p: (tr.pct > 0 ? '+' : '') + tr.pct, d: new Date(tr.since).toLocaleDateString(lang) }) : t('bh.wait', { n: Math.max(0, 10 - hist.length) });
+}
+setInterval(() => { if (!$('v-more').hidden) renderBattHealth(); }, 2000);

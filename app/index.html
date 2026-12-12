@@ -47,6 +47,7 @@
 <link rel="modulepreload" href="sim.js">
 <link rel="modulepreload" href="alerts.js">
 <link rel="modulepreload" href="backup.js">
+<link rel="modulepreload" href="battery.js">
 <link rel="modulepreload" href="sensors.js">
 <link rel="modulepreload" href="ble.js">
 <link rel="modulepreload" href="link.js">
@@ -315,6 +316,7 @@
   <nav class="menu" aria-label="Plus">
     <button type="button" data-goto="prefCard"><svg><use href="#i-sun"/></svg><b data-i18n="pref.title">Affichage</b><small data-i18n="menu.pref">langue · unités · écran</small></button>
     <button type="button" data-goto="alertCard"><svg><use href="#i-warn"/></svg><b data-i18n="pref.alerts">Alertes</b><small data-i18n="menu.alerts">batterie · survitesse</small></button>
+    <button type="button" data-goto="bhCard"><svg><use href="#i-batt"/></svg><b data-i18n="menu.bh">Batterie</b><small data-i18n="menu.bhSub">santé · estimation</small></button>
     <button type="button" data-goto="tireCard"><svg><use href="#i-target"/></svg><b data-i18n="menu.tires">Pneus</b><small data-i18n="menu.tiresSub">pression · rappels</small></button>
     <button type="button" data-goto="recCard"><svg><use href="#i-star"/></svg><b data-i18n="rec.title">Records</b><small data-i18n="menu.recs">vitesse · 0 → 45</small></button>
     <button type="button" data-goto="demoCard"><svg><use href="#i-scooter"/></svg><b data-i18n="menu.demo">Simulation</b><small data-i18n="menu.demoSub">démo · saisie manuelle</small></button>
@@ -343,6 +345,13 @@
     <div class="field"><label for="overSel" data-i18n="pref.over">Alerte survitesse</label><select id="overSel"></select></div>
     <div class="field"><label for="soundSel" data-i18n="pref.sound">Son des alertes</label><select id="soundSel"><option value="off" data-i18n="pref.soundOff">Aucun</option><option value="beep" data-i18n="pref.soundBeep">Bip</option><option value="voice" data-i18n="pref.soundVoice">Voix</option></select></div>
     <p class="note" data-i18n="pref.soundNote">Batterie faible, survitesse, moteur chaud, liaison perdue : une annonce quand le seuil est franchi, jamais en boucle. La vibration reste toujours active.</p>
+  </div>
+
+  <div class="card" id="bhCard">
+    <h2 data-i18n="bh.title">Santé de la batterie (estimation)</h2>
+    <div class="tgrid"><div><b id="bhCell">--</b><small data-i18n="bh.cell">tension par élément</small></div><div><b id="bhR">--</b><small data-i18n="bh.r">résistance interne</small></div><div><b id="bhDays">--</b><small data-i18n="bh.hist">historique</small></div></div>
+    <p class="note" id="bhTrend"></p>
+    <p class="note" data-i18n="bh.note">Mesurée pendant les accélérations, sans rien envoyer à la trottinette. Une batterie qui vieillit voit sa résistance monter. Ce n'est qu'une indication : la température et la charge la font varier.</p>
   </div>
 
   <div class="card" id="tireCard">

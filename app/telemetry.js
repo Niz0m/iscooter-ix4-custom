@@ -2,6 +2,7 @@
 import { $, ls, haptic, download } from './util.js';
 import { S, st, records, prefs, ble, real, linked, danger, nf, spd, U, ALERT } from './state.js';
 import { makeAlerter } from './alerts.js';
+import { makeResistance, addDay } from './battery.js';
 import { set, toast, say } from './ui.js';
 import { t } from './i18n.js';
 import { capOf, parseFrame, decodeReport, hex } from './protocol.js';
@@ -10,7 +11,16 @@ import { ctl, writeOk, act } from './link.js';
 
 export const chrono = makeChrono();
 const tap = makeDoubleTap();
-const alerter = makeAlerter(); // batterie faible, survitesse, moteur chaud : une annonce au franchissement
+const alerter = makeAlerter();
+// Santé batterie (estimation, lecture seule) : résistance interne mesurée pendant les accélérations, vraie trottinette seulement.
+export const battR = { live: makeResistance(), day: null, today: [] };
+function feedBattery(now, r) {
+  if (!ble() || r.current == null) return;
+  const x = battR.live.feed(now, S.voltage, r.current); if (x == null) return;
+  const d = new Date().toISOString().slice(0, 10); if (battR.day !== d) { battR.day = d; battR.today = []; }
+  battR.today.push(x);
+  if (battR.today.length % 10 === 0) ls.put('battR', addDay(ls.get('battR', []), d, battR.today));
+} // batterie faible, survitesse, moteur chaud : une annonce au franchissement
 export const tele = { badSpeed: 0 }; // trames à vitesse absurde ignorées (affichées en alerte)
 
 /* ---------------- chrono 0 → 45 et records ---------------- */
@@ -52,6 +62,7 @@ export function onFrame(u8) {
   Object.assign(S, r);
   if (r.current != null && tap.feed(now, r.current) && prefs.tapBoost && writeOk() && !ctl.boost.end && (ble() || st.simTimer)) { haptic([40, 40, 40]); act(() => ctl.startBoost(30, { danger: danger() })); }
   if (r.speed != null) feedChrono(now, r.speed);
+  feedBattery(now, r);
   if (linked()) for (const k of alerter({ ...S, battLow: prefs.battLow, over: prefs.over, warn: ALERT.tempWarn, hot: ALERT.tempHot }, Date.now()))
     say(t('say.' + k, { b: nf(S.battery), v: `${nf(spd(prefs.over))} ${UNITS[U()].speed}`, t: nf(S.motorTemp) }), { strong: k === 'hot' });
   const trip = st.trip;
