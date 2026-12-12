@@ -19,6 +19,20 @@ jobs:
       - run: npm run lint
       - run: npm run coverage # échoue sous 95 % des lignes / 85 % des branches des modules testés
 
+  e2e:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e # démo, onglets, réglage relu, limitation 25 km/h, langue, hors ligne, accessibilité
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: playwright, path: playwright-report/, retention-days: 14 }
+
   lighthouse:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
