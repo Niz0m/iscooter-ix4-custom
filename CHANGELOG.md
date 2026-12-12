@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Trottinette bridée sur elle-même (bornes 6-25 km/h, lecture `62` à la connexion, comme l'app officielle) :
   plafonds des modes affichés 6 / 10 / 15 / 25 km/h au lieu de 15 / 25 / 35, profils et Boost limités à 25,
   vitesse max au-dessus refusée avec un message clair (capture 2026-12-12, `docs/capture-bridage.md`).
+- Compteur « MAX … BRIDÉE » quand la trottinette est bridée sur elle-même ; textes des profils sans vitesse fixe.
+- Bridage 25 km/h de l'appli + trottinette déjà bridée : le mode n'est plus forcé en ÉCO (10 km/h), Race (15) reste permis.
+- Curseur « Vitesse max en Sport » sur toute la largeur (il était réduit à ~130 px).
+- Boutons de mode : plus de case vide quand Race / Sport sont cachés ; plafonds du texte d'aide justes (bridée ou non).
 
 ## [1.3.0] — 2026-12-12
 

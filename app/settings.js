@@ -60,6 +60,9 @@ export function renderSettings() {
   $('modeBtns').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.m === S.mode));
   document.querySelectorAll('.tg').forEach((b) => b.classList.toggle('on', !!(b.dataset.k === 'lock' ? S.locked : S[b.dataset.k])));
   $('vmaxIn').max = Math.min(ctl.bridage() ? BRIDAGE_KMH : 45, S.speedMax ?? 45);
+  const scootLim = S.speedMax <= 25; // bridée sur la trottinette (lecture 62)
+  document.body.classList.toggle('scootlim', scootLim); $('bridScoot').hidden = !scootLim;
+  set('vmaxTxt', t('set.vmaxTxt', { m: capOf(0, null, S.speedMax), e: capOf(1, null, S.speedMax), r: capOf(2, null, S.speedMax) }));
   const w = ctl.warmCfg(); $('warmBtn').setAttribute('aria-pressed', String(w.on)); set('warmBtn', t(w.on ? 'set.warmOff' : 'set.warmOn'));
   $('tapBoost').checked = !!prefs.tapBoost;
   const brid = ctl.bridage(); $('bridBtn').setAttribute('aria-pressed', String(brid)); set('bridBtn', t(brid ? 'set.bridOff' : 'set.bridOn'));

@@ -138,3 +138,14 @@ test('bridée sur la trottinette (lecture 62 = 25) : profils et Boost plafonnés
   await c.setOne('vmax', 20); assert.equal(state.vmax, 20);
   await c.startBoost(30); assert.equal(state.vmax, 25); await c.stopBoost();
 });
+
+test('bridage appli + trottinette déjà bridée : mode gardé, Race (15) permis', async () => {
+  const { state, c } = fake();
+  Object.assign(state, { speedMax: 25, mode: 2, vmax: 25 });
+  await c.setBridage(true);
+  assert.deepEqual([state.mode, state.vmax], [2, 25]); // pas forcé en ÉCO (10 km/h)
+  await c.setOne('mode', 0); await c.setOne('mode', 2); assert.equal(state.mode, 2);
+  assert.equal(await c.tick(), null); // Race à 15 ne casse pas le bridage
+  state.speedMax = undefined; // trottinette débridée : Race = 35, interdit comme avant
+  await assert.rejects(c.setOne('mode', 2), /Race/);
+});
