@@ -4,11 +4,15 @@ export const ls = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem('ix4.' + k)) ?? d; } catch { return d; } },
   put: (k, v) => localStorage.setItem('ix4.' + k, JSON.stringify(v)),
 };
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // texte sûr dans du HTML
 export const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 export const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export function haptic(ms = 8) { try { navigator.vibrate?.(ms); } catch { /* iPhone : pas de vibration web */ } }
+export function haptic(ms = 8) { // sans geste préalable, le navigateur refuse (et l'écrit en console) : on n'essaie pas
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  try { navigator.vibrate?.(ms); } catch { /* iPhone : pas de vibration web */ }
+}
 // Bip d'alerte : le son n'est permis qu'après un geste (appui sur « Connecter ») : unlockAudio() est appelé à ce moment-là.
 let actx = null;
 export function unlockAudio() { try { actx ??= new AudioContext(); actx.resume?.(); } catch { /* pas de son web */ } }

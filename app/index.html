@@ -44,6 +44,7 @@
 <link rel="modulepreload" href="ui.js">
 <link rel="modulepreload" href="sim.js">
 <link rel="modulepreload" href="alerts.js">
+<link rel="modulepreload" href="backup.js">
 <link rel="modulepreload" href="sensors.js">
 <link rel="modulepreload" href="ble.js">
 <link rel="modulepreload" href="link.js">
@@ -356,6 +357,14 @@
     <h2 data-i18n="rec.title">Records</h2>
     <p class="note"><span data-i18n="rec.vmax">Vitesse max (tous trajets)</span> : <b id="recVmax2">--</b> · <span data-i18n="rec.gps">Vitesse max GPS</span> : <b id="recGps2">--</b> · <span data-i18n="rec.chronos">Meilleurs 0 → 25 / 35 / 45</span> : <b id="recChrono2">--</b></p>
     <button id="resetRec" class="btn danger" type="button" data-i18n="rec.reset">Réinitialiser les records</button>
+  </div>
+
+  <div class="card" id="backupCard">
+    <h2 data-i18n="bak.title">Sauvegarde</h2>
+    <p class="note" data-i18n="bak.txt">Un seul fichier avec tes réglages d'affichage, profils perso, records, pneus et trajets (courbes comprises). Pratique pour changer de téléphone. Il reste chez toi : rien n'est envoyé.</p>
+    <div class="actions"><button id="bakSave" class="btn" type="button" data-i18n="bak.save">Sauvegarder</button><button id="bakLoad" class="btn ghost" type="button" data-i18n="bak.load">Restaurer</button></div>
+    <input id="bakFile" type="file" accept="application/json,.json" hidden>
+    <p class="note" data-i18n="bak.note">La restauration ajoute les trajets manquants et remplace les réglages de l'appli. Elle ne touche jamais aux réglages de la trottinette.</p>
   </div>
 
   <div class="card" id="demoCard">

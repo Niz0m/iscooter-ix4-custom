@@ -1,12 +1,14 @@
 // Onglet Plus : préférences, pneus (rappels), profils d'affichage (style).
-import { $, ls, haptic, reduceMotion } from './util.js';
-import { S, prefs, savePrefs, U, nf, spd, dst, pressTxt, hooks } from './state.js';
+import { $, ls, haptic, reduceMotion, download } from './util.js';
+import { APP_VERSION, S, prefs, savePrefs, U, nf, spd, dst, pressTxt, hooks } from './state.js';
 import { cache, toast, banner, closeBanner, confirm2, say } from './ui.js';
 import { t, lang, setLang } from './i18n.js';
 import { UNITS, toPress, fromPress, TIRE_PROFILES, REMIND_DAYS, tireDue } from './calc.js';
 import { ctl } from './link.js';
 import { currentTemp, renderWake } from './sensors.js';
 import { drawGauge, startSweep } from './dash.js';
+import { allTrips, addTrip, getSamples, putSamples } from './store.js';
+import { makeBackup, parseBackup } from './backup.js';
 
 /* ---------------- préférences ---------------- */
 export function buildPrefs() {
@@ -120,3 +122,24 @@ $('sizeSel').onchange = (e) => { sty.size = e.target.value; saveStyle(); };
 $('sideSel').onchange = (e) => { sty.side = e.target.value; saveStyle(); };
 confirm2($('styleReset'), () => { sty = { ...STYLE0 }; saveStyle(); toast(t('sty.done')); });
 applyStyle();
+
+/* ---------------- sauvegarde / restauration ---------------- */
+const BAK_KEYS = ['prefs', 'style', 'custom', 'gcal', 'tires', 'records', 'chronoLast', 'cons']; // jamais les réglages de la trottinette
+$('bakSave').onclick = async () => {
+  const data = Object.fromEntries(BAK_KEYS.map((k) => [k, ls.get(k, null)]).filter(([, v]) => v != null));
+  const trips = await allTrips(), samples = {};
+  for (const x of trips) { const s = await getSamples(x.start); if (s.length) samples[x.start] = s; }
+  download(`ix4-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, makeBackup({ version: APP_VERSION, data, trips, samples }), 'application/json');
+};
+$('bakLoad').onclick = () => { $('bakFile').value = ''; $('bakFile').click(); };
+$('bakFile').onchange = async (e) => {
+  const f = e.target.files?.[0]; if (!f) return;
+  try {
+    if (f.size > 30e6) throw Object.assign(new Error(), { key: 'tooBig' });
+    const r = parseBackup(await f.text(), { tireProfiles: Object.keys(TIRE_PROFILES), remindDays: REMIND_DAYS, styleProfiles: Object.keys(PROFILES_UI), tiles: [...document.querySelectorAll('[data-tile]')].map((el) => el.dataset.tile) });
+    for (const [k, v] of Object.entries(r.data)) ls.put(k, k === 'prefs' || k === 'style' ? { ...ls.get(k, {}), ...v } : v);
+    const have = new Set((await allTrips()).map((x) => x.start)); let n = 0;
+    for (const x of r.trips) if (!have.has(x.start)) { if (r.samples[x.start]) await putSamples(x.start, r.samples[x.start]); await addTrip(x); n++; }
+    toast(t('bak.done', { n })); setTimeout(() => location.reload(), 1500); // tout relire proprement
+  } catch (err) { toast(t('bak.err.' + (err.key ?? 'notJson'))); }
+};
