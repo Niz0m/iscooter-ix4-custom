@@ -48,6 +48,7 @@
 <link rel="modulepreload" href="link.js">
 <link rel="modulepreload" href="telemetry.js">
 <link rel="modulepreload" href="trip.js">
+<link rel="modulepreload" href="tripstats.js">
 <link rel="modulepreload" href="settings.js">
 <link rel="modulepreload" href="dash.js">
 <link rel="modulepreload" href="more.js">
@@ -288,6 +289,10 @@
 <!-- ===== TRAJETS ===== -->
 <section id="v-trips" class="view" hidden>
   <h2 class="ltitle" data-i18n="nav.trips">Trajets</h2>
+  <div id="tripSum" class="card tripsum" hidden>
+    <div id="tripWeek"></div>
+    <div id="tripMonth"></div>
+  </div>
   <div class="card recs">
     <div><span class="k" data-i18n="rec.vmax">Vitesse max (tous trajets)</span><b><span id="recVmax">--</span> <small data-u="speed">km/h</small></b></div>
     <div><span class="k" data-i18n="rec.gps">Vitesse max GPS</span><b><span id="recGps">--</span> <small data-u="speed">km/h</small></b></div>
@@ -323,6 +328,7 @@
     <div class="field"><label for="langSel" data-i18n="pref.lang">Langue</label><select id="langSel"><option value="fr">Français</option><option value="en">English</option></select></div>
     <div class="field"><label for="unitSel" data-i18n="pref.units">Unités</label><select id="unitSel"><option value="metric" data-i18n="pref.metric">km/h · km · bar</option><option value="imperial" data-i18n="pref.imperial">mph · miles · psi</option></select></div>
     <div class="field"><label for="wakeChk" data-i18n="pref.wake">Garder l'écran allumé pendant la conduite</label><input id="wakeChk" type="checkbox" class="switch"></div>
+    <div class="field"><label for="gpsChk" data-i18n="pref.gps">Garder le tracé GPS des trajets (reste sur le téléphone)</label><input id="gpsChk" type="checkbox" class="switch"></div>
     <p id="wakeNote" class="note" hidden></p>
   </div>
 
@@ -414,6 +420,24 @@
   <h2 id="helpTitle"></h2>
   <div id="helpBody" class="note"></div>
   <form method="dialog"><button class="btn primary" type="submit" data-i18n="btn.ok">Compris</button></form>
+</dialog>
+
+<dialog id="tripDlg" class="sheet" aria-labelledby="tdTitle">
+  <h2 id="tdTitle"></h2>
+  <div id="tdGrid" class="tgrid"></div>
+  <div id="tdCharts" class="tcharts"></div>
+  <p id="tdNote" class="note" hidden data-i18n="trips.noCurves">Courbes disponibles pour les trajets enregistrés à partir de la version 1.3</p>
+  <div id="tdPathBox" class="tpath" hidden>
+    <div class="k" data-i18n="trips.route">Tracé GPS</div>
+    <svg viewBox="0 0 300 200" aria-hidden="true"><polyline id="tdLine" points=""/><circle id="tdA" r="5" class="a"/><circle id="tdZ" r="5" class="z"/></svg>
+  </div>
+  <div class="actions">
+    <button id="tdGpx" class="btn" type="button" data-i18n="trips.gpx">Exporter GPX</button>
+    <button id="tdCsv" class="btn" type="button" data-i18n="trips.csvDetail">Exporter CSV détaillé</button>
+    <button id="tdShare" class="btn" type="button" data-i18n="trips.share">Partager</button>
+    <button id="tdDel" class="btn danger" type="button" data-i18n="trips.delete">Supprimer ce trajet</button>
+    <button id="tdClose" class="btn primary" type="button" data-i18n="btn.close">Fermer</button>
+  </div>
 </dialog>
 
 <dialog id="tour" class="tour" aria-labelledby="tourTitle">

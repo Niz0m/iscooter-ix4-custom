@@ -454,3 +454,24 @@ dialog[open] { animation: pop .3s var(--ease); }
   body.overspeed::after { opacity: 1; }
 }
 .sporthint { text-align: center; margin: 0; }
+
+/* ---------- détail d'un trajet ---------- */
+.trips li > .tripbtn { display: block; width: 100%; margin: 0; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.trips li > .tripbtn:active { opacity: .7; }
+.tripsum > div { font-size: 1.0625rem; font-family: var(--round); padding: 3px 0; }
+dialog.sheet { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border-radius: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+dialog.sheet > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 8px; margin: 12px auto 16px; font-size: .8125rem; color: var(--dim); }
+.tgrid b { display: block; font-family: var(--round); font-size: 1.1875rem; font-weight: 600; color: var(--txt); }
+.tcharts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.chart, .tpath { background: var(--panel2); border-radius: var(--rs); padding: 10px 12px 8px; }
+.chart .k, .tpath .k { min-height: 0; margin-bottom: 4px; }
+.chart svg { display: block; width: 100%; height: 70px; }
+.chart polyline, .tpath polyline { fill: none; stroke: var(--neon); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.chart.c-power polyline { stroke: var(--orange); } .chart.c-batt polyline { stroke: var(--green); }
+.tpath { margin-top: 12px; }
+.tpath svg { display: block; width: 100%; height: auto; max-height: 40vh; }
+.tpath circle.a { fill: var(--green); } .tpath circle.z { fill: var(--red); }
+dialog.sheet .actions { margin: 16px auto 0; } dialog.sheet .actions .btn { flex: 1 1 160px; }
+@media (prefers-reduced-motion: reduce) { dialog.sheet[open] { animation: none; } .trips li > .tripbtn:active { opacity: 1; } }
