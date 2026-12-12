@@ -67,3 +67,19 @@ test('chaque nom importé est bien exporté par son module', () => {
 test('syntaxe valide de chaque fichier JS', () => {
   for (const f of readdirSync('app').filter((x) => x.endsWith('.js'))) execFileSync(process.execPath, ['--check', `app/${f}`]);
 });
+
+test('sécurité : CSP stricte sur chaque page, sans script ni style en ligne', () => {
+  for (const f of ['index.html', 'a-propos.html', 'about.html']) {
+    const html = readFileSync(new URL(`../app/${f}`, import.meta.url), 'utf8');
+    const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
+    assert.ok(csp, `${f} : CSP absente`);
+    assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|\*/, `${f} : CSP trop large`);
+    assert.match(csp, /object-src 'none'/); assert.match(csp, /base-uri 'none'/);
+    assert.doesNotMatch(html, /<style|\sstyle="|\son[a-z]+="/, `${f} : style ou gestionnaire en ligne`);
+    assert.deepEqual([...html.matchAll(/<script(?![^>]*(type="module" src=|type="application\/ld\+json"))[^>]*>/g)].map((m) => m[0]), [], `${f} : script en ligne`);
+    assert.match(html, /<meta name="referrer" content="no-referrer">/);
+  }
+  // Le seul serveur extérieur joint par l'appli : la météo (facultative, sans compte).
+  const index = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+  assert.match(index, /connect-src 'self' https:\/\/api\.open-meteo\.com;/);
+});

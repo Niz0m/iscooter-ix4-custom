@@ -5,10 +5,10 @@
   --bg: #000; --panel: #1c1c1e; --panel2: #2c2c2e; --panel3: #3a3a3c;
   --fill: rgba(120, 120, 128, .32); --fill2: rgba(118, 118, 128, .24); --sep: rgba(84, 84, 88, .65);
   --line: rgba(84, 84, 88, .36); --line2: rgba(84, 84, 88, .65);
-  --neon: #0a84ff; --neon-d: rgba(10, 132, 255, .2);
-  --green: #30d158; --orange: #ff9f0a; --yellow: #ffd60a; --red: #ff453a; --pink: #ff375f;
-  --teal: #64d2ff; --indigo: #5e5ce6; --purple: #bf5af2; --gray: #8e8e93;
-  --txt: #fff; --dim: rgba(235, 235, 245, .6); --faint: rgba(235, 235, 245, .3); --track: rgba(120, 120, 128, .24); --on-neon: #fff;
+  --neon: #4da3ff; --neon-d: rgba(77, 163, 255, .2); /* bleu, rouge, rose, indigo éclaircis : texte ≥ 4,5:1 (WCAG AA) */
+  --green: #30d158; --orange: #ff9f0a; --yellow: #ffd60a; --red: #ff7b73; --pink: #ff6482;
+  --teal: #64d2ff; --indigo: #7d7aff; --purple: #bf5af2; --gray: #8e8e93;
+  --txt: #fff; --dim: rgba(235, 235, 245, .6); --faint: rgba(235, 235, 245, .3); --track: rgba(120, 120, 128, .24); --on-neon: #000;
   --seg-on: #636366; --glass: rgba(37, 37, 40, .72); --glass-b: rgba(255, 255, 255, .1);
   --r: 20px; --rc: 20px; --rs: 10px; --nav: 86px; --top: 52px;
   --sans: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
@@ -20,9 +20,9 @@
   :root { --bg: #f2f2f7; --panel: #fff; --panel2: #e5e5ea; --panel3: #d1d1d6;
     --fill: rgba(120, 120, 128, .16); --fill2: rgba(118, 118, 128, .12); --sep: rgba(60, 60, 67, .29);
     --line: rgba(60, 60, 67, .12); --line2: rgba(60, 60, 67, .29);
-    --neon: #007aff; --neon-d: rgba(0, 122, 255, .12); --green: #248a3d; --orange: #c93400; --yellow: #a05a00;
-    --red: #d70015; --pink: #d30f45; --teal: #0071a4; --indigo: #3634a3; --purple: #8944ab; --gray: #6c6c70;
-    --txt: #000; --dim: rgba(60, 60, 67, .6); --faint: rgba(60, 60, 67, .3); --track: rgba(120, 120, 128, .16); --on-neon: #fff;
+    --neon: #0062cc; --neon-d: rgba(0, 98, 204, .12); --green: #156a2c; --orange: #b02e00; --yellow: #8a4d00;
+    --red: #c00013; --pink: #a8002f; --teal: #0071a4; --indigo: #3634a3; --purple: #8944ab; --gray: #6c6c70;
+    --txt: #000; --dim: rgba(60, 60, 67, .8); --faint: rgba(60, 60, 67, .3); --track: rgba(120, 120, 128, .16); --on-neon: #fff;
     --seg-on: #fff; --glass: rgba(255, 255, 255, .72); --glass-b: rgba(0, 0, 0, .06); color-scheme: light; }
   .card, .tile, .menu, .prof, .dock .btn { box-shadow: 0 1px 2px rgba(0, 0, 0, .03); }
   body:not([data-pal]) .speed[data-lv="mid"], body[data-pal="neon"] .speed[data-lv="mid"], body[data-pal="green"] .speed[data-lv="mid"] { color: var(--orange); }
@@ -479,3 +479,10 @@ dialog.sheet .actions { margin: 16px auto 0; } dialog.sheet .actions .btn { flex
 /* En roulant, en paysage : la barre d'onglets s'efface pour laisser tout l'écran au compteur (retour à l'arrêt). */
 .tabs { transition: transform .3s var(--ease), opacity .3s; }
 @media (orientation: landscape) { body.riding .tabs { transform: translateY(140%); opacity: 0; pointer-events: none; } }
+
+/* Bouton choisi d'un groupe : le petit texte suit la couleur du bouton (lisible sur le fond choisi). */
+button.on small { color: inherit; }
+
+/* Sprite d'icônes caché, et pages « À propos » (avant : styles en ligne, interdits par la CSP). */
+.sprite { position: absolute; }
+body.doc { padding-top: 16px; } .doc main { max-width: 760px; } .doc h1 { font-size: 1.6rem; margin: .2rem 0 1rem; } .doc h2 { margin-top: 1.4rem; } .doc p, .doc li { line-height: 1.55; } .doc a { color: var(--neon); }

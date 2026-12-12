@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>About & FAQ — iX4 Custom, the open-source iScooter iX4 companion app</title>
 <meta name="description" content="FAQ for iX4 Custom, the free iScooter iX4 dashboard app: Bluetooth connection, iPhone support, G-meter calibration, winter range, 10-inch tyre pressure, 0-45 km/h timer.">
@@ -16,7 +18,6 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
-<style>body{padding-top:16px}main{max-width:760px}h1{font-size:1.6rem;margin:.2rem 0 1rem}h2{margin-top:1.4rem}p,li{line-height:1.55}a{color:var(--neon)}</style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"FAQPage","inLanguage":"en","mainEntity":[
 {"@type":"Question","name":"Does the iX4 Custom app work on iPhone?","acceptedAnswer":{"@type":"Answer","text":"Yes, but Safari has no Web Bluetooth. To connect to the scooter, open the app in the free Bluefy browser. In Safari, the demo, manual mode, records and offline mode all work."}},
@@ -28,7 +29,7 @@
 ]}
 </script>
 </head>
-<body>
+<body class="doc">
 <main>
 <p><a href="./?lang=en">← Open the iX4 Custom app</a> · <a href="a-propos.html" hreflang="fr">Français</a></p>
 <article>
