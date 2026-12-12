@@ -52,7 +52,13 @@ export async function hello() { // même début de session que l'app officielle 
   if (helloSent || st.simTimer) return;
   helloSent = true;
   for (const f of CMD.hello()) await ctl.send(f);
-  await ctl.send(CMD.limits()); // bornes de vitesse : 6-25 si bridée sur la trottinette (plafonds des modes réduits)
+  readLimits().catch(() => {});
+}
+// Bornes de vitesse (lecture 62) : 6-25 si bridée sur la trottinette (plafonds des modes réduits).
+// La trottinette ne répond pas toujours (l'app officielle l'envoie 3 fois) : jusqu'à 3 essais, 1 s d'écart.
+export async function readLimits() {
+  delete S.speedMax; delete S.speedMin;
+  for (let i = 0; i < 3 && S.speedMax == null && ble(); i++) { await ctl.send(CMD.limits()); await sleep(1000); }
 }
 setInterval(() => { if (helloSent && ble()) ctl.send(CMD.heartbeat()).catch(() => {}); }, 1000);
 export const ctl = makeControl({ state: S, write, storage: localStorage, sim: () => !!st.simTimer });
