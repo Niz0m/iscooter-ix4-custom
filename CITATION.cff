@@ -1,0 +1,23 @@
+# Citation du logiciel (bouton « Cite this repository » sur GitHub)
+cff-version: 1.2.0
+message: "If you use this software or its protocol notes, please cite it as below."
+title: "iX4 Custom: open-source dashboard and Bluetooth companion app for the iScooter iX4"
+type: software
+authors:
+  - alias: Niz0m
+license: MIT
+repository-code: "https://github.com/Niz0m/iscooter-ix4-custom"
+url: "https://niz0m.github.io/iscooter-ix4-custom/"
+abstract: >-
+  Offline progressive web app for the iScooter iX4 electric scooter: live telemetry over
+  Web Bluetooth (speed, battery, voltage, current, power, motor temperature), weather-aware
+  range estimate, trip history, 0-45 km/h timer and G-meter, with a documented,
+  whitelisted BLE protocol (PROTOCOL.md).
+keywords:
+  - iscooter
+  - electric scooter
+  - web bluetooth
+  - ble
+  - pwa
+  - reverse engineering
+version: 1.3.0
