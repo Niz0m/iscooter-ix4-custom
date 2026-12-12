@@ -12,4 +12,5 @@ export default [
   },
   { files: ['app/sw.js'], languageOptions: { sourceType: 'script', globals: { ...globals.serviceworker } } },
   { files: ['tests/**/*.mjs', 'e2e/**/*.mjs', 'eslint.config.js', 'playwright.config.js'], languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.node } } },
+  { files: ['e2e/**/*.mjs'], languageOptions: { globals: { ...globals.browser } } }, // code passé à page.evaluate : tourne dans la page
 ];
