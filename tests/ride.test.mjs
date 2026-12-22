@@ -13,7 +13,7 @@ function drive({ speed, on = () => true, arrive = (t) => t, end, trip = T(), c0 
     if (!on(t / 1000)) continue;
     const a = arrive(t), s = r.speed(a, v); trip.dist += s.km; if (v > 1) trip.moveSec += s.sec;
     const from = trip.ctr?.at ?? wall0 + a, km = r.counter(a + 5, wall0 + a, Math.floor(total * 10 + 1e-6) / 10, trip);
-    if (km > 0) { fillGap(trip, km, (wall0 + a - from) / 1000); filled += km; }
+    if (km) { fillGap(trip, km, (wall0 + a - from) / 1000); filled += km; }
   }
   return { trip, real, filled };
 }
@@ -25,12 +25,13 @@ test('sans trou : distance juste, rien d\'ajouté', () => {
 test('coupure de 5 min en roulant : la distance est retrouvée à 100 m près', () => {
   for (const c0 of [0, 3.04, 7.77]) {
     const { trip, real, filled } = drive({ speed: () => 24, on: (s) => s < 300 || s > 600, end: 1200e3, c0 });
-    near(trip.dist, real, 0.1); near(filled, 2, 0.1); near(trip.filled, filled, 1e-9); near(trip.moveSec, 1200, 20);
+    near(trip.dist, real, 0.06); near(filled, 2, 0.06); near(trip.filled, filled, 1e-9); near(trip.moveSec, 1200, 20);
   }
 });
 test('coupures courtes répétées : pas de dérive', () => {
   const { trip, real } = drive({ speed: () => 25, on: (s) => s % 60 < 50, end: 3600e3 });
-  near(trip.dist, real, 0.6); // 25 km, 60 coupures de 10 s
+  near(trip.dist, real, 0.11); // 25 km, 60 coupures de 10 s : rien ne se perd, même les morceaux de moins de 100 m
+  const b = drive({ speed: () => 25, on: (s) => s % 20 < 17, end: 3600e3 }); near(b.trip.dist, b.real, 0.11);
 });
 test('coupure à l\'arrêt : rien d\'ajouté', () => {
   const { filled, trip, real } = drive({ speed: (s) => (s < 300 ? 20 : 0), on: (s) => s < 400 || s > 1000, end: 1100e3 });

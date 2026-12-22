@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   « -- » et se grise ; après 8 s la liaison est refaite (3 essais au plus).
 - Vitesse inconnue : « -- » au lieu d'un faux « 0 », et seuls les réglages qui ralentissent sont acceptés (on roule peut-être).
 - Distance, temps et énergie comptés à chaque trame reçue, plus par un minuteur que le téléphone ralentit écran éteint.
-- Coupure Bluetooth ou appli fermée en route : la distance manquée est reprise sur le compteur de la trottinette (précision 100 m).
+- Coupure Bluetooth ou appli fermée en route : la distance manquée est reprise sur le compteur de la trottinette (à 50 m près).
 - Boost, limitation et battement de cœur : gardés à l'heure par les trames quand le téléphone ralentit les minuteurs.
 - Chrono : un trou dans les données annule l'essai au lieu de donner un faux temps.
 
