@@ -25,6 +25,13 @@ test('survitesse désactivée (0) : jamais d\'alerte', () => {
   assert.deepEqual(makeAlerter()({ ...base, over: 0, speed: 45 }, 0), []);
 });
 
+test('retour trop long : une annonce, réarmée quand il redevient possible', () => {
+  const f = makeAlerter();
+  assert.deepEqual(f({ ...base, back: false }, 0), []); assert.deepEqual(f({ ...base, back: true }, 1), ['back']);
+  assert.deepEqual(f({ ...base, back: true }, 2), []); f({ ...base, back: false }, 3);
+  assert.deepEqual(f({ ...base, back: true }, REPEAT_MS + 10), ['back']);
+});
+
 test('moteur : chaud puis brûlant', () => {
   const f = makeAlerter();
   assert.deepEqual(f({ ...base, motorTemp: 82 }, 0), ['warm']);

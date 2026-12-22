@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.4.0] — non publiée
 
 ### Added
+- Vais-je pouvoir rentrer ? La tuile Autonomie montre la distance de retour (1,3 fois la ligne droite) et l'appli prévient,
+  à l'écran et à la voix, quand l'autonomie devient juste. Point de départ : là où la dernière charge a été faite, ou un endroit choisi.
 - Où est ma trottinette : la dernière position reste sur le téléphone. Une minute après la coupure, le compteur propose l'itinéraire.
   Rien n'est gardé si le tracé GPS est désactivé.
 - Données protégées : l'appli demande au navigateur de ne jamais les effacer, et propose une sauvegarde dans l'onglet Trajets

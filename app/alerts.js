@@ -3,7 +3,7 @@
 export const REPEAT_MS = 60e3; // même alerte au plus une fois par minute
 const HYST = { batt: 2, over: 2, temp: 5 }; // marge de retour pour réarmer (évite l'alerte qui clignote)
 
-// s = { battery, battLow, speed, over, motorTemp, warn, hot }
+// s = { battery, battLow, speed, over, motorTemp, warn, hot, back }
 export function makeAlerter() {
   const on = {}, last = {};
   return function feed(s, now) {
@@ -18,6 +18,7 @@ export function makeAlerter() {
       edge('hot', s.motorTemp >= s.hot, s.motorTemp < s.hot - HYST.temp);
       edge('warm', s.motorTemp >= s.warn && s.motorTemp < s.hot, s.motorTemp < s.warn - HYST.temp);
     }
+    if (s.back != null) edge('back', s.back, !s.back); // marge déjà dans geo.js tooFar
     return out;
   };
 }

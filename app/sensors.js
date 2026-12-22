@@ -1,7 +1,7 @@
 // Capteurs du téléphone : GPS, météo (Open-Meteo), G-mètre, écran toujours allumé.
 import { $, ls, sleep, isIOS, haptic } from './util.js';
-import { prefs, savePrefs, S, st, records, cons, linked, reconnecting, real, nf, spd, dst, hooks } from './state.js';
-import { cache, set, toast, help, helpExtra } from './ui.js';
+import { prefs, savePrefs, S, st, records, linked, reconnecting, real, nf, spd } from './state.js';
+import { cache, set, toast, help } from './ui.js';
 import { t } from './i18n.js';
 import { seasonalTemp, guessLat } from './calc.js';
 import { markSpot } from './park.js';
@@ -49,19 +49,6 @@ export async function refreshWeather(force = false) {
 }
 if (prefs.weather) refreshWeather();
 setInterval(() => prefs.weather && refreshWeather(), 15 * 60e3);
-helpExtra['help.range'] = () => {
-  const T = currentTemp(), w = cons.whKm();
-  return {
-    html: `<p>${t('range.detail', { t: nf(T.t), wh: w && cons.s.km >= 3 ? nf(w, 1) : '—', km: nf(dst(cons.s.km), 1) })}</p>
-      <p><button class="btn" type="button" id="weatherBtn">${t(prefs.weather ? 'range.wxNow' : 'range.wxOn')}</button></p>
-      <p class="fine">${t('range.attr')} <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>`,
-    wire: () => $('weatherBtn').addEventListener('click', async (e) => {
-      prefs.weather = true; savePrefs(); e.target.classList.add('busy');
-      await refreshWeather(true); e.target.classList.remove('busy'); $('helpDlg').close(); hooks.render();
-      toast(ls.get('weather', null) ? t('range.wxOk', { t: nf(ls.get('weather').t) }) : t('range.wxFail'));
-    }),
-  };
-};
 
 /* ---------------- écran toujours allumé (Wake Lock) ---------------- */
 let wakeLock = null;

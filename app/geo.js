@@ -16,3 +16,28 @@ export function nextFix(old, fix) {
 }
 /** Itinéraire à pied jusqu'au point, dans l'appli de cartes du téléphone ou dans le navigateur. */
 export const routeUrl = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat.toFixed(6)},${p.lon.toFixed(6)}&travelmode=walking`;
+
+// Retour au point de départ. Les rues ne vont pas tout droit : en ville, un trajet fait en moyenne ~1,3 fois la ligne droite.
+const DETOUR = 1.3, MAX_BACK_KM = 80; // plus loin qu'une batterie pleine : trottinette transportée, le départ n'a plus de sens
+export function backKm(home, p) {
+  if (home?.lat == null) return null;
+  const km = distKm(home, p) * DETOUR;
+  return km > MAX_BACK_KM && !home.pin ? null : km;
+}
+/** Le retour ne passe plus (à 10 % près) dans l'autonomie basse. Marge pour ne pas clignoter ; sous 1 km, rien à dire. */
+export const tooFar = (was, back, lo) => back >= (was ? 0.8 : 1) && back >= lo * (was ? 0.75 : 0.9);
+/**
+ * Point où il faut rentrer, { lat, lon, soc, seen, due?, pin? } : l'endroit où la trottinette a été reliée après sa dernière charge.
+ * noteCharge, à chaque lecture de la batterie : remontée d'au moins 8 % après 10 min sans liaison = chargée (due).
+ * nextHome, à la première position trouvée dans les 5 min : le point de départ change. Un point choisi (pin) ne bouge pas.
+ */
+export function noteCharge(home, soc, now) {
+  const h = { ...home, soc, seen: now };
+  if (home?.seen != null && now - home.seen >= 600e3 && soc >= home.soc + 8) h.due = now;
+  return h;
+}
+export function nextHome(home, fix, now) {
+  if (!home || home.pin || !(fix.acc <= 100) || (home.lat != null && home.due == null)) return home;
+  const { due, ...h } = home;
+  return h.lat != null && now - due > 300e3 ? h : { ...h, lat: fix.lat, lon: fix.lon };
+}
