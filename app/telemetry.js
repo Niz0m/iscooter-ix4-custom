@@ -7,7 +7,7 @@ import { set, toast, say } from './ui.js';
 import { t } from './i18n.js';
 import { capOf, parseFrame, decodeReport, decodeLimits, hex } from './protocol.js';
 import { makeChrono, makeDoubleTap, UNITS, localDay } from './calc.js';
-import { ctl, writeOk, act, readLimits } from './link.js';
+import { ctl, writeOk, act, readLimits, alive } from './link.js';
 
 export const chrono = makeChrono();
 const tap = makeDoubleTap();
@@ -65,6 +65,7 @@ export function onFrame(u8) {
   // Valeur incohérente avec V × I (trame abîmée) : on recalcule.
   if (r.power != null && r.voltage > 0 && r.current != null && Math.abs(r.power - r.voltage * r.current) > 50 + 0.2 * r.voltage * r.current) r.power = Math.round(r.voltage * r.current * 10) / 10;
   Object.assign(S, r);
+  if (r.speed != null) alive(now);
   if (r.current != null && tap.feed(now, r.current) && prefs.tapBoost && writeOk() && !ctl.boost.end && (ble() || st.simTimer)) { haptic([40, 40, 40]); act(() => ctl.startBoost(30, { danger: danger() })); }
   if (r.speed != null) feedChrono(now, r.speed);
   feedBattery(now, r);

@@ -1,7 +1,7 @@
 // Connexion Bluetooth avec un faux appareil : une seule connexion à la fois, une seule boucle, attente croissante.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeLink, bleError, BACKOFF } from '../app/ble.js';
+import { makeLink, makeWatch, bleError, BACKOFF } from '../app/ble.js';
 
 const tick = () => new Promise((r) => setImmediate(r));
 function fakeDevice({ fail = 0 } = {}) {
@@ -120,4 +120,37 @@ test('« Déconnecter » pendant la connexion : jamais « connecté » ensuite',
   const p = link.open(d); link.close();
   await assert.rejects(p, (e) => bleError(e) === 'cancel');
   assert.equal(link.connected(), false); assert.equal(d.gatt.connected, false); assert.ok(!states.includes('on'));
+});
+
+/* ---------- chien de garde : liaison ouverte mais trottinette muette ---------- */
+// Fait tourner le chien de garde toutes les 500 ms de t0 à t1 ; renvoie [instant, signal].
+const run = (w, t0, t1, step = 500) => { const out = []; for (let t = t0; t <= t1; t += step) { const x = w.check(t); if (x) out.push([t, x]); } return out; };
+
+test('silence : valeurs figées signalées à 2,5 s, liaison refaite à 8 s, une seule fois', () => {
+  const w = makeWatch(); w.start(0);
+  assert.deepEqual(run(w, 0, 30000), [[3000, 'stall'], [8500, 'restart']]);
+  assert.ok(w.stalled); assert.equal(w.frame(30100), true); assert.ok(!w.stalled); assert.equal(w.frame(30400), false);
+});
+test('trames régulières : aucun signal ; avant la connexion et après « Déconnecter » non plus', () => {
+  const w = makeWatch(); assert.deepEqual(run(w, 0, 20000), []); assert.equal(w.frame(5), false);
+  w.start(0); for (let t = 0; t < 60000; t += 300) { w.frame(t); assert.equal(w.check(t + 100), null); }
+  w.stop(); assert.deepEqual(run(w, 60000, 90000), []);
+});
+test('toujours muette après reconnexion : 3 essais, puis on arrête d\'insister ; une donnée réarme', () => {
+  const w = makeWatch(); let n = 0;
+  for (let k = 0; k < 6; k++) { w.start(k * 20000); n += run(w, k * 20000, k * 20000 + 15000).filter(([, x]) => x === 'restart').length; }
+  assert.equal(n, 3);
+  w.start(200000); w.frame(200100); assert.equal(run(w, 200500, 215000).filter(([, x]) => x === 'restart').length, 1);
+});
+test('appli endormie par le téléphone : au réveil, pas de fausse coupure avant d\'avoir laissé venir les trames', () => {
+  const w = makeWatch(); w.start(0); w.frame(1000); w.check(1200);
+  assert.equal(w.check(600000), null); // 10 min de sommeil
+  assert.deepEqual(run(w, 600500, 604000), [[603000, 'stall']]);
+});
+test('raccrocher une liaison muette : la boucle reconnecte, un seul appareil à la fois', async () => {
+  const d = fakeDevice(), { link, states } = setup();
+  link.restart(); assert.equal(d.calls.connect, 0); // pas connecté : rien
+  await link.open(d); link.restart();
+  for (let i = 0; i < 20 && !link.connected(); i++) await tick();
+  assert.ok(link.connected()); assert.equal(d.calls.connect, 2); assert.equal(d.calls.maxInFlight, 1); assert.equal(states.at(-1), 'on');
 });

@@ -119,6 +119,7 @@ test('préchauffage : rien sans liaison ni sans réglage', async () => {
   assert.equal(await c.tick(), null); // pas activé
   c.setWarmup({ on: true, profile: 'sport' });
   assert.equal(await c.tick({ live: false }), null);
+  assert.equal(await c.tick({ fresh: false }), null); // vitesse inconnue (trottinette muette) : le préchauffage ne change rien
 });
 
 test('sous 20 km/h : tous les réglages permis', async () => {

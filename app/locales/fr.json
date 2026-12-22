@@ -420,5 +420,6 @@
  "wake.on": "Écran allumé ✓",
  "warm.alert": "Préchauffage : moteur {t} / {w} °C — conduite souple (ÉCO 25 km/h)",
  "warm.offToast": "Préchauffage coupé",
- "warm.onToast": "Préchauffage activé (jusqu'à {w} °C)"
+ "warm.onToast": "Préchauffage activé (jusqu'à {w} °C)",
+ "link.stall": "Pas de données…"
 }

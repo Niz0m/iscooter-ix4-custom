@@ -13,14 +13,15 @@ test.beforeEach(async ({ page }) => {
       const { SIM, simFrames } = await sim(); const me = { ...SIM, mode: 1, vmax: 30, ...JSON.parse(localStorage.getItem(KEY)) };
       const save = () => localStorage.setItem(KEY, JSON.stringify(me)); save();
       ch.me = me; ch.save = save;
-      timer = setInterval(() => { const demo = { ...SIM }; Object.assign(SIM, me); const f = simFrames(0); Object.assign(SIM, demo); f.forEach((v) => { ch.value = new DataView(v.buffer); ch.dispatchEvent(new Event('characteristicvaluechanged')); }); }, 100);
+      // window.__muet : liaison ouverte mais plus aucune trame ; window.__t : instant du trajet de démo (vitesse).
+      timer = setInterval(() => { if (window.__muet) return; const demo = { ...SIM }; Object.assign(SIM, me); const f = simFrames(window.__t ?? 0); Object.assign(SIM, demo); f.forEach((v) => { ch.value = new DataView(v.buffer); ch.dispatchEvent(new Event('characteristicvaluechanged')); }); }, 100);
     };
     ch.writeValueWithoutResponse = async (u8) => {
       const f = (await proto()).parseFrame(u8), d = f.data;
       ({ 0x36: () => { ch.me.vmax = d[0]; }, 0x35: () => { ch.me.mode = d[0]; }, 0x39: () => { ch.me.kick = d[0] === 1; } })[f.cmd]?.(); ch.save();
     };
     const dev = { name: 'iX4-faux', gatt: { connected: false,
-      async connect() { dev.gatt.connected = true; return { getPrimaryService: async () => ({ getCharacteristic: async () => ch }) }; },
+      async connect() { window.__liaisons = (window.__liaisons ?? 0) + 1; dev.gatt.connected = true; return { getPrimaryService: async () => ({ getCharacteristic: async () => ch }) }; },
       disconnect() { clearInterval(timer); dev.gatt.connected = false; dev.ongattserverdisconnected?.(); } } };
     Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice: async () => dev, getDevices: async () => (sessionStorage.getItem('auto') ? [dev] : []), addEventListener() {} } });
   });
@@ -63,4 +64,20 @@ test('Boost lancé en démo : rien n\'est envoyé ensuite à la vraie trottinett
   await page.evaluate(() => { const n = Date.now; Date.now = () => n() + 120e3; }); // le Boost de la démo serait fini
   await page.waitForTimeout(2500);
   expect(await scooter(page)).toBe('mode 1, 30 km/h');
+});
+
+test('trottinette muette, liaison ouverte : vitesse effacée, puis liaison refaite et vitesse de retour', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ix4.style', '{"anim":false}')); // sans l'animation de démarrage, qui fait bouger le compteur
+  await page.goto('./'); await connect(page);
+  await page.evaluate(() => { window.__t = 23; }); // croisière, au plafond du mode ÉCO
+  await expect(page.locator('#speed')).toHaveText('25', { timeout: 5000 });
+  await page.evaluate(() => { window.__muet = true; });
+  await expect(page.locator('#linkTxt')).toHaveText('Pas de données…', { timeout: 5000 });
+  await expect(page.locator('#speed')).toHaveText('--');
+  await expect(page.locator('body')).toHaveClass(/stale/);
+  await expect.poll(() => page.evaluate(() => window.__liaisons), { timeout: 12000 }).toBe(2); // raccroche et reconnecte
+  await page.evaluate(() => { window.__muet = false; });
+  await expect(page.locator('#speed')).toHaveText('25', { timeout: 5000 });
+  await expect(page.locator('#linkTxt')).toHaveText('Connectée');
+  await expect(page.locator('body')).not.toHaveClass(/stale/);
 });

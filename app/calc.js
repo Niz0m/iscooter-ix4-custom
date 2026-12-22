@@ -117,12 +117,14 @@ export function tireDue({ last = 0, days = 14, temp, odo, odoAt, now = Date.now(
 // (plafond atteint sous la cible, croisière). Les temps intermédiaires déjà passés restent valables.
 const CHRONO_START_KMH = 1, CHRONO_CONFIRM_MS = 200;
 export const CHRONO_SPLITS = [25, 35, 45], CHRONO_MAX_MS = 30000, CHRONO_STALL_MS = 3000, CHRONO_DROP_KMH = 3;
+const CHRONO_GAP_MS = 1500; // trou dans les trames (~330 ms d'habitude) : l'instant de passage ne se devine plus
 const cross = (t0, v0, t1, v1, v) => (v1 === v0 ? t1 : t0 + ((v - v0) * (t1 - t0)) / (v1 - v0));
 export function makeChrono() {
   const c = { state: 'idle', t0: 0, elapsed: 0, result: null, target: 45, prev: null, armedAt: 0, splits: {}, peak: 0, peakAt: 0 };
   // `t` = horodatage de réception de la trame (ms), `v` = km/h. États : idle → arming → run → done | fail.
   c.feed = (t, v, target = 45) => {
-    const p = c.prev; c.prev = [t, v];
+    let p = c.prev; c.prev = [t, v];
+    if (p && t - p[0] > CHRONO_GAP_MS) { p = null; if (c.state === 'arming' || c.state === 'run') { c.state = 'fail'; c.elapsed = 0; return c; } }
     if (c.state === 'done' || c.state === 'fail') { if (v < 0.5) c.state = 'idle'; return c; } // nouvel essai : repasser à l'arrêt
     if (c.state === 'idle') {
       if (v <= CHRONO_START_KMH || !p || p[1] > CHRONO_START_KMH) return c; // à l'arrêt, ou départ lancé
