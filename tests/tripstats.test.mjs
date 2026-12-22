@@ -1,19 +1,11 @@
 // Calculs purs du détail d'un trajet : réduction, énergie, bilans, GPX, CSV, tracés.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { downsample, minMax, whFromSamples, periodStats, weeks, costOf, toGPX, samplesCSV, pathPoints, linePoints } from '../app/tripstats.js';
+import { minMax, whFromSamples, periodStats, weeks, costOf, toGPX, samplesCSV, pathXY, linePoints } from '../app/tripstats.js';
 
 const trip = { start: Date.UTC(2026, 11, 12, 8, 0, 0) };
 const s = (t, v, b, p, m, la, lo) => [t, v, b, p, m, la ?? null, lo ?? null];
 const gps = [s(0, 100, 90, 500, 30, 4885000, 235000), s(2, 200, 90, 800, 31, 4885100, 235100), s(4, 250, 89, null, 31, 4885200, 235300)];
-
-test('downsample : garde premier et dernier, longueur max', () => {
-  const a = Array.from({ length: 1000 }, (_, i) => [i]);
-  const d = downsample(a, 300);
-  assert.equal(d.length, 300); assert.equal(d[0][0], 0); assert.equal(d.at(-1)[0], 999);
-  assert.equal(downsample(a.slice(0, 10), 300).length, 10);
-  assert.deepEqual(downsample(a, 1), [[0]]);
-});
 
 test('whFromSamples : intègre la puissance, ignore trous et valeurs absentes', () => {
   assert.equal(whFromSamples([s(0, 0, 0, 3600), s(1, 0, 0, 3600)]), 1); // 3600 W pendant 1 s = 1 Wh
@@ -50,16 +42,16 @@ test('samplesCSV : en-tête, une ligne par échantillon, vides pour null', () =>
   assert.equal(lines.length, 3);
 });
 
-test('pathPoints : tracé ajusté à la boîte, orienté nord en haut, null sous 2 points', () => {
-  assert.equal(pathPoints([gps[0]], 300, 200, 10), null);
-  assert.equal(pathPoints([], 300, 200, 10), null);
-  const pts = pathPoints(gps, 300, 200, 10).split(' ').map((p) => p.split(',').map(Number));
+test('pathXY : tracé ajusté à la boîte, orienté nord en haut, null sous 2 points', () => {
+  assert.equal(pathXY([gps[0]], 300, 200, 10), null);
+  assert.equal(pathXY([], 300, 200, 10), null);
+  const pts = pathXY(gps, 300, 200, 10).map((p) => [p.x, p.y]);
   assert.equal(pts.length, 3);
   for (const [x, y] of pts) { assert.ok(x >= 10 && x <= 290 && y >= 10 && y <= 190); }
   assert.ok(pts[2][1] < pts[0][1]); // plus au nord = plus haut (y plus petit)
   assert.ok(pts[2][0] > pts[0][0]); // plus à l'est = plus à droite
   // correction cos(lat) : 0,001° de longitude vaut moins que 0,001° de latitude à 48°N
-  const sq = pathPoints([s(0, 0, 0, 0, 0, 4800000, 200000), s(1, 0, 0, 0, 0, 4800100, 200100)], 1000, 1000, 0).split(' ').map((p) => p.split(',').map(Number));
+  const sq = pathXY([s(0, 0, 0, 0, 0, 4800000, 200000), s(1, 0, 0, 0, 0, 4800100, 200100)], 1000, 1000, 0).map((p) => [p.x, p.y]);
   assert.ok(Math.abs(sq[1][0] - sq[0][0]) < Math.abs(sq[1][1] - sq[0][1]));
 });
 
@@ -78,7 +70,7 @@ test('courbe réduite : les pics et les arrêts restent visibles', () => {
   assert.ok(out.length <= 100);
   assert.equal(Math.max(...out), 45); assert.equal(Math.min(...out), 0);
   assert.deepEqual(minMax([1, 2, 3], 10), [1, 2, 3]);
-  assert.deepEqual(minMax(Array(10).fill(null), 4), [null, null]);
+  assert.deepEqual(minMax(Array(10).fill(null), 4), [null, null, null, null]); // deux valeurs par tranche, même vides : le curseur tombe juste
 });
 
 test('semaines : lundi 0 h, la dernière est celle en cours, les plus vieilles sont ignorées', () => {
@@ -88,4 +80,9 @@ test('semaines : lundi 0 h, la dernière est celle en cours, les plus vieilles s
   assert.deepEqual(w.at(-1), { from: new Date(2026, 11, 7).getTime(), n: 2, km: 5, moveSec: 120, wh: 20 });
   assert.ok(w.every((x) => new Date(x.from).getDay() === 1 && new Date(x.from).getHours() === 0)); // changement d'heure d'octobre compris
   assert.ok(Math.abs(costOf(850, 0.2) - 0.2) < 1e-9); // 850 Wh roulés = 1 kWh au mur
+});
+
+test('pathXY : garde le numéro d\'échantillon et la vitesse (points sans GPS sautés)', () => {
+  const p = pathXY([s(0, 100), s(2, 200, 0, 0, 0, 100000, 0), s(4, 300, 0, 0, 0, 100010, 10)], 100, 100);
+  assert.deepEqual(p.map((x) => [x.i, x.v]), [[1, 20], [2, 30]]);
 });

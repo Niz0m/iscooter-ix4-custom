@@ -3,14 +3,6 @@
 const T = 0, V = 1, B = 2, P = 3, M = 4, LA = 5, LO = 6;
 const r1 = (x) => Math.round(x * 10) / 10;
 
-// Garde au plus `max` points, répartis régulièrement ; premier et dernier toujours conservés.
-export function downsample(samples, max) {
-  const n = samples.length;
-  if (n <= max) return samples;
-  if (max < 2) return n ? [samples[0]] : [];
-  return Array.from({ length: max }, (_, i) => samples[Math.round((i * (n - 1)) / (max - 1))]);
-}
-
 // Énergie (Wh) = puissance intégrée sur le temps, pour les trajets sans « wh ». Trou > 10 s ignoré. null sans donnée de puissance.
 export function whFromSamples(samples) {
   let wh = 0, ok = false;
@@ -71,18 +63,18 @@ export function samplesCSV(trip, samples) {
     ...samples.map((s) => [iso(trip, s), f(s[V], 10), f(s[B]), f(s[P]), f(s[M]), f(s[LA], 1e5), f(s[LO], 1e5)].join(';'))].join('\n');
 }
 
-// Tracé GPS en points SVG « x,y x,y » ; projection équirectangulaire (longitude × cos(latitude)), ajusté à w×h avec marge pad.
-export function pathPoints(samples, w, h, pad = 0) {
-  const pts = gpsPts(samples);
+// Tracé GPS : [{ x, y, i (n° d'échantillon), v (km/h) }] ; projection équirectangulaire (longitude × cos(latitude)), ajusté à w×h avec marge pad.
+export function pathXY(samples, w, h, pad = 0) {
+  const pts = samples.map((s, i) => ({ s, i })).filter(({ s }) => s[LA] != null && s[LO] != null);
   if (pts.length < 2) return null;
-  const lat0 = pts.reduce((a, s) => a + s[LA], 0) / pts.length / 1e5, k = Math.cos((lat0 * Math.PI) / 180);
-  const xy = pts.map((s) => [(s[LO] / 1e5) * k, -(s[LA] / 1e5)]);
-  const xs = xy.map((p) => p[0]), ys = xy.map((p) => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const lat0 = pts.reduce((a, { s }) => a + s[LA], 0) / pts.length / 1e5, k = Math.cos((lat0 * Math.PI) / 180);
+  const xy = pts.map(({ s }) => [(s[LO] / 1e5) * k, -(s[LA] / 1e5)]);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of xy) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const dx = x1 - x0, dy = y1 - y0, aw = w - 2 * pad, ah = h - 2 * pad;
   const sc = dx || dy ? Math.min(dx ? aw / dx : Infinity, dy ? ah / dy : Infinity) : 1;
   const ox = pad + (aw - dx * sc) / 2, oy = pad + (ah - dy * sc) / 2;
-  return xy.map(([x, y]) => `${r1(ox + (x - x0) * sc)},${r1(oy + (y - y0) * sc)}`).join(' ');
+  return xy.map(([x, y], n) => ({ x: r1(ox + (x - x0) * sc), y: r1(oy + (y - y0) * sc), i: pts[n].i, v: pts[n].s[V] / 10 }));
 }
 
 // Courbe en points SVG ; l'abscisse suit l'index, les valeurs nulles sont sautées. null s'il reste moins de 2 points.
@@ -93,7 +85,7 @@ export function linePoints(values, w, h) {
   return ok.map(([v, i]) => `${r1((i / n) * w)},${r1(hi === lo ? h / 2 : h - 1 - ((v - lo) / (hi - lo)) * (h - 2))}`).join(' ');
 }
 
-// Série d'une courbe : au plus `max` points, en gardant le min et le max de chaque tranche (pics et arrêts restent visibles).
+// Série d'une courbe : au plus `max` points, deux par tranche (l'abscisse reste juste), en gardant le min et le max de chaque tranche (pics et arrêts restent visibles).
 export function minMax(values, max) {
   const n = values.length;
   if (n <= max) return values;
@@ -105,7 +97,7 @@ export function minMax(values, max) {
       if (lo == null || v < lo) { lo = v; iLo = i; }
       if (hi == null || v > hi) { hi = v; iHi = i; }
     }
-    if (lo == null) out.push(null); else if (iLo === iHi) out.push(lo); else out.push(...(iLo < iHi ? [lo, hi] : [hi, lo]));
+    out.push(...(iLo < iHi ? [lo, hi] : [hi, lo]));
   }
   return out;
 }

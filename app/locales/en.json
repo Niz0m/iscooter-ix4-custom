@@ -490,5 +490,6 @@
  "gps.wait": "not measured yet. It takes about a minute at steady speed, outdoors, screen on.",
  "gps.same": "they agree within 1%.",
  "gps.more": "the scooter reads about {p}% too high.",
- "gps.less": "the scooter reads about {p}% too low."
+ "gps.less": "the scooter reads about {p}% too low.",
+ "trips.scrub": "Pick a moment of the ride"
 }

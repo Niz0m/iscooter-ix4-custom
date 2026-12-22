@@ -490,5 +490,6 @@
  "gps.wait": "pas encore mesuré. Il faut environ une minute à vitesse stable, dehors, écran allumé.",
  "gps.same": "d'accord, à moins de 1 % près.",
  "gps.more": "la trottinette affiche environ {p} % de trop.",
- "gps.less": "la trottinette affiche environ {p} % de moins que la réalité."
+ "gps.less": "la trottinette affiche environ {p} % de moins que la réalité.",
+ "trips.scrub": "Choisir un instant du trajet"
 }

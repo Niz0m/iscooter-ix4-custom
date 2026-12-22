@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.4.0] — non publiée
 
 ### Added
+- Détail d'un trajet : toucher une courbe, ou glisser le curseur, donne l'heure, la vitesse, la puissance et la batterie à cet instant.
+  Le point se déplace sur le tracé GPS, dont le ton est plus fort quand ça roule plus vite.
 - Compteur contre GPS : l'écart moyen entre la vitesse de la trottinette et celle du GPS, en %, dans Plus → Records.
 - Kilomètres par semaine : 12 barres, une par semaine. Toucher une barre montre ses trajets, sa durée et son coût.
 - Coût de l'électricité de chaque trajet, du mois et depuis le début. Prix réglable, 0,20 € le kWh au départ (Tarif Bleu, août 2026).

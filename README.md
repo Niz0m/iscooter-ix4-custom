@@ -45,7 +45,7 @@ Elle s'ouvre dans le navigateur, se connecte en **Bluetooth** sans compte, s'ins
 - **Écran toujours allumé** (bouton sur le compteur), **FR / EN**, **km/h ↔ mph, km ↔ miles, bar ↔ psi**.
 - **Réglages trottinette** : profils Pluie / Éco / Sport / Extrême / perso, Boost, bridage 25 km/h, chaque réglage relu sur la trottinette.
 - **Historique** des trajets (IndexedDB) avec export CSV / JSON, **démo** et **saisie manuelle** sans trottinette.
-- **Détail d'un trajet** : courbes vitesse, puissance et batterie, tracé GPS (sans carte, hors ligne), énergie (Wh) et conso (Wh/km), export **GPX** et CSV détaillé, image à partager (sans le tracé). Kilomètres par semaine en barres, bilan du mois et depuis le début, coût de l'électricité (prix du kWh réglable).
+- **Détail d'un trajet** : courbes vitesse, puissance et batterie à toucher pour lire chaque instant, tracé GPS coloré par la vitesse (sans carte, hors ligne), énergie (Wh) et conso (Wh/km), export **GPX** et CSV détaillé, image à partager (sans le tracé). Kilomètres par semaine en barres, bilan du mois et depuis le début, coût de l'électricité (prix du kWh réglable).
 - **Vais-je pouvoir rentrer ?** Distance de retour affichée sous l'autonomie, et alerte quand la batterie devient juste.
 - **Où est ma trottinette** : dernière position connue, gardée sur le téléphone, avec un bouton itinéraire.
 - **Alertes sonores** au choix : bip ou **voix** (batterie faible, survitesse, moteur chaud, liaison perdue), une seule fois par franchissement.
@@ -89,7 +89,7 @@ It runs in the browser, connects over **Bluetooth** with no account, installs on
 - **Keep screen on** toggle, **FR / EN**, **km/h ↔ mph, km ↔ miles, bar ↔ psi**.
 - **Scooter settings**: Rain / Eco / Sport / Extreme / custom profiles, Boost, 25 km/h limiter, every change read back from the scooter.
 - **Trip history** (IndexedDB) with CSV / JSON export, **demo** and **manual mode** without a scooter. **Auto-update** without reinstalling.
-- **Trip details**: speed, power and battery curves, GPS track (no map, offline), energy (Wh) and consumption (Wh/km), **GPX** and detailed CSV export, shareable image (without the track). Weekly distance chart, monthly and all-time summary, electricity cost (adjustable price per kWh).
+- **Trip details**: speed, power and battery curves you can touch to read any moment, GPS track shaded by speed (no map, offline), energy (Wh) and consumption (Wh/km), **GPX** and detailed CSV export, shareable image (without the track). Weekly distance chart, monthly and all-time summary, electricity cost (adjustable price per kWh).
 - **Can I get back?** Way-back distance shown under the range, and an alert when the battery gets tight.
 - **Where is my scooter**: last known position, kept on the phone, with a directions button.
 - **Sound alerts**: beep or **voice** (low battery, overspeed, hot motor, link lost), once per threshold crossing.

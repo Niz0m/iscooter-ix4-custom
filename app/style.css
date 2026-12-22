@@ -567,3 +567,10 @@ body.doc { padding-top: 16px; } .doc main { max-width: 760px; } .doc h1 { font-s
 .wk small { font-size: .75rem; line-height: 1.4; white-space: nowrap; } .wk span > small { flex: none; visibility: hidden; color: var(--txt); font-weight: 600; }
 .wk.most span > small, .wk[aria-pressed="true"] span > small { visibility: visible; } .wk[aria-pressed="true"] i { opacity: 1; } .wk[aria-pressed="true"] .d { color: var(--txt); }
 @media (hover: hover) { .wk:hover i { opacity: .8; } }
+
+/* instant choisi : curseur, trait sur les courbes, point sur le tracé ; tracé : un seul ton, plus fort quand ça roule plus vite */
+.scrub { margin: 0 auto 10px; } .scrub output { display: block; font-family: var(--round); font-weight: 600; font-size: 1.0625rem; min-height: 1.4em; } .scrub input { width: 100%; margin: 0; }
+.chart svg { touch-action: pan-y; cursor: crosshair; } .chart .at { stroke: var(--dim); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tpath .q0 { opacity: .25; } .tpath .q1 { opacity: .42; } .tpath .q2 { opacity: .6; } .tpath .q3 { opacity: .8; } .tpath .q4 { opacity: 1; } .tpath polyline { stroke-width: 3.5; stroke-linecap: butt; }
+.tpath .dot { fill: var(--txt); stroke: var(--panel); stroke-width: 2; }
+.ramp { display: flex; align-items: center; gap: 2px; margin-top: 8px; font-size: .75rem; color: var(--dim); } .ramp i { width: 28px; height: 4px; background: var(--neon); } .ramp span:first-child { margin-right: 4px; } .ramp span:last-child { margin-left: 4px; }
