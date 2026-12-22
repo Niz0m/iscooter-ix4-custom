@@ -7,7 +7,7 @@ import { UNITS, tripStale, tripHasContent, finishTrip, localDay, tempFactor } fr
 import { allTrips, addTrip, clearTrips, getSamples, putSamples, deleteTrip } from './store.js';
 import { currentTemp, flushG } from './sensors.js';
 import { makeRide, fillGap } from './ride.js';
-import { downsample, minMax, whFromSamples, periodStats, toGPX, samplesCSV, pathPoints, linePoints } from './tripstats.js';
+import { downsample, minMax, whFromSamples, periodStats, weeks, costOf, toGPX, samplesCSV, pathPoints, linePoints } from './tripstats.js';
 
 // Sauvegarde locale du trajet en cours (vraie trottinette seulement) : toutes les 5 s, en quittant l'appli et à la perte de liaison.
 const SAMPLE_MS = 2000, SAMPLE_MAX = 10800; // un échantillon toutes les 2 s, 6 h au plus
@@ -114,7 +114,8 @@ const lbl = (v, k) => { const d = document.createElement('div'), b = document.cr
 const tripEnd = (x) => x.end ?? x.start + (x.moveSec || 0) * 1000;
 const hhmm = (ms) => new Date(ms).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
 const hhmmDur = (s) => `${Math.floor(s / 3600)} h ${String(Math.floor(s / 60) % 60).padStart(2, '0')}`; // total : « 1 h 05 », plus clair que 65:00
-const sumTxt = (r) => { const u = UNITS[U()]; return `${nf(dst(r.km), 1)} ${u.dist} · ${r.n === 1 ? t('trips.one') : t('trips.many', { n: r.n })} · ${hhmmDur(r.moveSec)}`; };
+const euro = (v) => (v > 0 && v < 0.005 ? '< ' : '') + Math.max(v, v > 0 ? 0.01 : 0).toLocaleString(lang, { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
+const sumTxt = (r) => { const u = UNITS[U()]; return `${nf(dst(r.km), 1)} ${u.dist} · ${r.n === 1 ? t('trips.one') : t('trips.many', { n: r.n })} · ${hhmmDur(r.moveSec)}${r.wh >= 1 && prefs.kwh ? ` · ≈ ${euro(costOf(r.wh, prefs.kwh))}` : ''}`; };
 
 export async function renderTrips() {
   hooks.renderBackup?.();
@@ -126,8 +127,30 @@ export async function renderTrips() {
     || `<li class="note">${t('trips.none')}</li>`;
   if (list.length) keepStorage();
   $('clearTrips').hidden = !list.length; $('expCsv').parentElement.hidden = !list.length; $('tripSum').hidden = !list.length;
-  $('tripWeek').textContent = t('trips.week', { v: sumTxt(periodStats(list, now, 'week')) });
+  $('tripAll').textContent = t('trips.all', { v: sumTxt(periodStats(list, now, 'all')) });
+  renderWeeks(list, now);
   $('tripMonth').textContent = t('trips.month', { v: sumTxt(periodStats(list, now, 'month')) });
+}
+// Une barre par semaine : toucher (ou clavier) = détail dessous. Seules la semaine choisie et la plus grosse portent leur valeur.
+let weekSel = null; // semaine choisie, gardée quand la liste change
+function renderWeeks(list, now) {
+  const ws = weeks(list, now), top = Math.max(...ws.map((w) => w.km)), best = ws.map((w) => w.km).lastIndexOf(top), box = $('weeks');
+  const name = (w) => t('weeks.of', { d: new Date(w.from).toLocaleDateString(lang, { day: 'numeric', month: 'short' }) });
+  const txt = (w) => `${name(w)} : ${sumTxt(w)}`;
+  const kept = ws.findIndex((w) => w.from === weekSel), focus = box.contains(document.activeElement);
+  box.setAttribute('aria-label', t('weeks.title'));
+  const pick = (i) => {
+    weekSel = ws[i].from;
+    [...box.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    $('weekTxt').textContent = txt(ws[i]);
+  };
+  box.replaceChildren(...ws.map((w, i) => {
+    const b = document.createElement('button'), v = document.createElement('small'), bar = document.createElement('i'), d = document.createElement('small');
+    b.type = 'button'; b.className = 'wk' + (top > 0 && i === best ? ' most' : ''); b.setAttribute('aria-label', txt(w));
+    v.textContent = nf(dst(w.km)); bar.style.setProperty('--h', top ? w.km / top : 0); d.className = 'd'; d.textContent = i % 4 === 3 ? new Date(w.from).toLocaleDateString(lang, { day: 'numeric', month: 'numeric' }) : '';
+    const col = document.createElement('span'); col.append(v, bar); b.append(col, d); b.onclick = () => pick(i); return b;
+  }));
+  pick(kept < 0 ? ws.length - 1 : kept); if (focus) box.children[kept < 0 ? ws.length - 1 : kept].focus();
 }
 $('tripList').addEventListener('click', (e) => { const b = e.target.closest('[data-start]'); if (b) openTrip(+b.dataset.start); });
 
@@ -160,7 +183,7 @@ async function openTrip(start) {
   const cells = [
     [`${nf(dst(trip.dist), 1)} ${u.dist}`, 'trips.dist'], [hm(trip.moveSec), 'trips.moving'], [`${nf(spd(trip.avg))} ${u.speed}`, 'trips.avg'], [`${nf(spd(trip.vmax))} ${u.speed}`, 'trips.max'],
     [wh == null ? '--' : `${nf(wh, 1)} Wh`, 'trips.energy'], [wh == null || trip.dist < 0.05 ? '--' : `${nf(wh / dst(trip.dist), 1)} Wh/${u.dist}`, 'trips.cons'],
-    [used == null ? '--' : `${nf(used)} %`, 'trips.batt'], [trip.tmax == null ? '--' : `${nf(trip.tmax)} °C`, 'trips.tmax'], [trip.gmax == null ? '--' : `${nf(trip.gmax, 2)} G`, 'trips.gmax'],
+    [used == null ? '--' : `${nf(used)} %`, 'trips.batt'], [wh == null || !prefs.kwh ? '--' : euro(costOf(wh, prefs.kwh)), 'trips.cost'], [trip.tmax == null ? '--' : `${nf(trip.tmax)} °C`, 'trips.tmax'], [trip.gmax == null ? '--' : `${nf(trip.gmax, 2)} G`, 'trips.gmax'],
   ];
   $('tdGrid').replaceChildren(...cells.map(([v, k]) => lbl(v, k)));
   const charts = samples.length >= 2 ? [

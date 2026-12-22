@@ -140,3 +140,22 @@ test('point de route à voix haute : exemple au réglage, puis annonce en roulan
   await page.evaluate(async () => { (await import('/state.js')).st.trip.dist = 0.99; }); // presque 1 km de démo
   await expect.poll(() => page.evaluate(() => window.__dit.length), { timeout: 15000 }).toBe(2);
 });
+
+test('kilomètres par semaine : une barre par semaine, détail au toucher', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ix4.toured', 'true'));
+  await page.goto('./');
+  await page.evaluate(async () => {
+    const { addTrip } = await import('/store.js');
+    for (const [i, dist] of [[0, 4], [1, 10], [3, 6]]) { const start = Date.now() - i * 7 * 86400e3; await addTrip({ start, end: start + 6e5, last: start + 6e5, dist, moveSec: 600, avg: 18, vmax: 25, gmax: 0, tmax: 30, bmin: 80, bstart: 90, wmax: 300, wh: 850 }); }
+  });
+  await goTab(page, 'trips');
+  await expect(page.locator('#weeks button')).toHaveCount(12);
+  await expect(page.locator('#weekTxt')).toContainText('4,0 km · 1 trajet · 0 h 10 · ≈ 0,20');
+  await page.locator('#weeks button').nth(10).click();
+  await expect(page.locator('#weekTxt')).toContainText('10,0 km');
+  await expect(page.locator('#tripAll')).toContainText('20,0 km · 3 trajets');
+  await goTab(page, 'more'); await page.locator('#kwhIn').fill('0,5'); await page.locator('#kwhIn').blur(); // virgule acceptée
+  await goTab(page, 'trips'); await expect(page.locator('#weekTxt')).toContainText('10,0 km · 1 trajet · 0 h 10 · ≈ 0,50'); // semaine choisie gardée
+  const h = await page.locator('#weeks i').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().height)));
+  expect(h[10]).toBeGreaterThan(60); expect(Math.abs(h[11] / h[10] - 0.4)).toBeLessThan(0.05); // hauteur proportionnelle
+});

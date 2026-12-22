@@ -23,21 +23,39 @@ export function whFromSamples(samples) {
 }
 
 // Bilan depuis lundi 0 h (semaine) ou le 1er du mois 0 h, en heure locale.
+// Somme de trajets. Trajets sans énergie (avant la 1.3) : comptés à la conso moyenne des autres, sinon le coût serait trop bas.
+function total() {
+  let n = 0, km = 0, moveSec = 0, wh = 0, kmWh = 0;
+  return {
+    add(x) { n++; km += x.dist || 0; moveSec += x.moveSec || 0; if (x.wh != null) { wh += x.wh; kmWh += x.dist || 0; } },
+    end: () => ({ n, km, moveSec, wh: kmWh > 0 ? (wh * km) / kmWh : wh }),
+  };
+}
 export function periodStats(trips, now, kind) {
   const d = new Date(now); d.setHours(0, 0, 0, 0);
-  if (kind === 'month') d.setDate(1); else d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  const from = d.getTime(), r = { n: 0, km: 0, moveSec: 0, wh: 0 };
-  for (const x of trips) {
-    if (x.start < from) continue;
-    r.n++; r.km += x.dist || 0; r.moveSec += x.moveSec || 0; r.wh += x.wh || 0;
-  }
-  return r;
+  if (kind === 'all') d.setTime(0); else if (kind === 'month') d.setDate(1); else d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  const from = d.getTime(), r = total();
+  for (const x of trips) if (x.start >= from) r.add(x);
+  return r.end();
 }
 
 const gpsPts = (samples) => samples.filter((s) => s[LA] != null && s[LO] != null);
 const iso = (trip, s) => new Date(trip.start + s[T] * 1000).toISOString();
 
 // GPX 1.1 : une trace, un point par échantillon GPS. null sans aucun point.
+/** Les `n` dernières semaines (lundi 0 h, heure locale), de la plus ancienne à celle en cours : { from, n, km, moveSec, wh }. */
+export function weeks(trips, now, n = 12) {
+  const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * n);
+  const out = Array.from({ length: n }, () => { d.setDate(d.getDate() + 7); return { from: d.getTime(), r: total() }; }); // setDate : juste aussi au changement d'heure
+  for (const x of trips) {
+    let i = out.length - 1; while (i >= 0 && x.start < out[i].from) i--;
+    out[i]?.r.add(x);
+  }
+  return out.map((w) => ({ from: w.from, ...w.r.end() }));
+}
+/** Coût de l'électricité prise au mur : le chargeur et la batterie en perdent environ 15 %. */
+export const costOf = (wh, kwhPrice) => (wh / 0.85 / 1000) * kwhPrice;
+
 export function toGPX(trip, samples) {
   const pts = gpsPts(samples);
   if (!pts.length) return null;

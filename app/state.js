@@ -8,7 +8,8 @@ import { t, lang } from './i18n.js';
 export const APP_VERSION = '1.4.0'; // = package.json = version.json = sw.js (vérifié par les tests)
 export const ALERT = { tempWarn: 80, tempHot: 100, voltLow: 42 }; // 42 V = 3,23 V/cellule en 13S : fin de décharge sous charge
 
-export const prefs = { units: 'metric', battLow: 20, over: 0, wake: true, tireProf: 'std', tireDays: 14, weather: false, tapBoost: true, sound: 'beep', gpsTrace: true, sayEvery: 0, ...ls.get('prefs', {}) };
+// kwh : prix du kWh. 0,20 € = Tarif Bleu, option Base, depuis le 1er août 2026 (edf.fr).
+export const prefs = { units: 'metric', battLow: 20, over: 0, wake: true, tireProf: 'std', tireDays: 14, weather: false, tapBoost: true, sound: 'beep', gpsTrace: true, sayEvery: 0, kwh: 0.2, ...ls.get('prefs', {}) };
 export const savePrefs = () => ls.put('prefs', prefs);
 export const U = () => prefs.units;
 

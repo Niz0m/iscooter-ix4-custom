@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.4.0] — non publiée
 
 ### Added
+- Kilomètres par semaine : 12 barres, une par semaine. Toucher une barre montre ses trajets, sa durée et son coût.
+- Coût de l'électricité de chaque trajet, du mois et depuis le début. Prix réglable, 0,20 € le kWh au départ (Tarif Bleu, août 2026).
 - Point de route à voix haute, tous les 1, 2, 5 ou 10 km : distance, batterie, autonomie. Une alerte passe toujours avant.
 - Force G : le zéro se refait tout seul à chaque arrêt, téléphone immobile. Plus besoin de recalibrer après avoir bougé le support.
 - Entretien : visserie tous les 300 km, freins et usure des pneus tous les 500 km, avec la date du dernier contrôle.
