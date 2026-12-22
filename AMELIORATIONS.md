@@ -22,7 +22,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 ## À faire, par valeur pour l'utilisateur
 
-5. **Vais-je pouvoir rentrer ?** : distance de retour comparée à l'autonomie, avec une alerte « demi-tour ».
 6. **Autonomie apprise** : capacité réelle de la batterie et consommation par mode, mesurées sur les vrais trajets.
 7. **Contrôle d'usure des pneus** : le rappel des 500 km est remis à zéro à chaque contrôle de pression, donc il ne vient presque jamais. Ajouter un petit carnet d'entretien.
 8. **Force G sans calibrage** : zéro refait tout seul à l'arrêt, et juste après avoir tourné le téléphone.
@@ -42,6 +41,7 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 | 2026-12-22 | Distance, temps et énergie comptés à chaque trame, écran allumé ou éteint. Après une coupure, les kilomètres manqués sont repris sur le compteur de la trottinette (à 50 m près). Le détail du trajet dit combien. | Roule en gardant l'appli ouverte, coupe le Bluetooth du téléphone 2 min, rallume-le. Le message « Coupure rattrapée : +… km » doit apparaître. |
 | 2026-12-22 | Trajets protégés : demande au navigateur de ne pas les effacer, rappel dans Trajets quand 10 trajets ne sont dans aucune sauvegarde. | Plus → Sauvegarde : la date de la dernière sauvegarde et le nombre de trajets qui ne sont dans aucun fichier. |
 | 2026-12-22 | Où est ma trottinette : dernière position connue gardée sur le téléphone, itinéraire en un appui, bouton Oublier. | se connecter dehors, se déconnecter, attendre une minute : la carte apparaît en haut du compteur. |
+| 2026-12-22 | Vais-je pouvoir rentrer ? Distance de retour dans la tuile Autonomie, alerte à l'écran et à la voix quand la batterie devient juste. | rouler à plus de 1 km : la tuile Autonomie affiche « Retour ≈ … km ». Le « ? » de la tuile permet de choisir le point de départ. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué
@@ -53,3 +53,4 @@ Rien.
 - Trottinette muette : le comportement est vérifié avec une fausse trottinette, pas avec la vraie.
 - Kilomètres rattrapés et écran éteint : vérifiés avec une fausse trottinette. À essayer en vrai : est-ce que Chrome garde la liaison, téléphone en poche ?
 - Précision de la dernière position avec le téléphone en poche.
+- Retour estimé à 1,3 fois la ligne droite : une moyenne de ville, à comparer à tes vraies routes.

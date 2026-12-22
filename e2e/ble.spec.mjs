@@ -133,3 +133,16 @@ test('où est ma trottinette : position gardée à la déconnexion, itinéraire,
   await expect(page.locator('#spot')).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('ix4.spot'))).toBeNull();
 });
+
+test('retour : distance au point de départ, puis alerte quand l\'autonomie devient juste', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']); await context.setGeolocation({ latitude: 0.1, longitude: 0.2, accuracy: 9 });
+  await page.goto('./'); await connect(page);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ix4.home'))?.lat), { timeout: 8000 }).toBe(0.1);
+  await context.setGeolocation({ latitude: 0.15, longitude: 0.2, accuracy: 9 }); // 5,6 km plus loin
+  await expect(page.locator('#rangeSrc')).toHaveText('Retour ≈ 7 km', { timeout: 5000 });
+  await expect(page.locator('#alerts')).not.toContainText('retour');
+  await context.setGeolocation({ latitude: 0.6, longitude: 0.2, accuracy: 9 });
+  await expect(page.locator('#alerts')).toContainText('Pense au retour', { timeout: 5000 });
+  await page.locator('[data-help="help.range"]').click(); await page.locator('#homeBtn').click(); // « Je veux rentrer ici »
+  await expect(page.locator('#alerts')).not.toContainText('retour', { timeout: 5000 });
+});

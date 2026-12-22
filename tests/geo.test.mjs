@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { distKm, nextFix, routeUrl } from '../app/geo.js';
+import { distKm, nextFix, routeUrl, backKm, tooFar, noteCharge, nextHome } from '../app/geo.js';
 
 const A = { lat: 0, lon: 0 };
 test('distance : 1 degré = 111,2 km, 0 au même point', () => {
@@ -18,4 +18,24 @@ test('dernière position : la plus précise gagne sur place, un vrai déplacemen
 test('itinéraire : point exact, à pied', () => {
   const u = new URL(routeUrl({ lat: -1.5, lon: 2.25 }));
   assert.equal(u.host, 'www.google.com'); assert.equal(u.searchParams.get('destination'), '-1.500000,2.250000'); assert.equal(u.searchParams.get('travelmode'), 'walking');
+});
+
+test('retour : 1,3 fois la ligne droite ; alerte quand l\'autonomie basse devient juste, sans clignoter', () => {
+  assert.ok(Math.abs(backKm(A, { lat: 0.1, lon: 0 }) - 14.45) < 0.05); assert.equal(backKm(null, A), null);
+  assert.equal(tooFar(false, 8, 10), false); assert.equal(tooFar(false, 9, 10), true);
+  assert.equal(tooFar(true, 8, 10), true); assert.equal(tooFar(true, 7, 10), false);
+  assert.equal(tooFar(false, 0.9, 0.5), false); assert.equal(tooFar(true, 0.9, 0.5), true); // tout près
+  assert.equal(backKm({ lat: 3, lon: 0 }, A), null); assert.ok(backKm({ lat: 3, lon: 0, pin: true }, A) > 400); // transportée en voiture
+});
+test('point de départ : change après une charge, jamais en roulant, et jamais s\'il est choisi', () => {
+  const M = 60e3, f = (lat, acc = 10) => ({ lat, lon: 0, acc });
+  let h = noteCharge(null, 80, 0); assert.equal(backKm(h, A), null); // batterie connue avant le GPS
+  assert.equal(nextHome(null, f(1), 0), null); assert.equal(nextHome(h, f(1, 150), 0).lat, undefined); // position trop floue
+  h = nextHome(h, f(1), 0); assert.equal(h.lat, 1);
+  h = nextHome(noteCharge(h, 50, 10 * M), f(2), 10 * M); assert.equal(h.lat, 1); // batterie qui baisse
+  h = nextHome(noteCharge(h, 59, 11 * M), f(2), 11 * M); assert.equal(h.lat, 1); // remonte à l'arrêt : pas une charge
+  const full = noteCharge(h, 100, 100 * M); assert.equal(nextHome(full, f(2), 101 * M).lat, 2); // rechargée ailleurs
+  assert.equal(nextHome(nextHome(full, f(2), 101 * M), f(3), 102 * M).lat, 2); // une seule fois par charge
+  const late = nextHome(full, f(2), 106 * M); assert.equal(late.lat, 1); assert.equal(late.due, undefined); // GPS trop tard : l'ancien départ reste
+  assert.equal(nextHome({ ...full, pin: true }, f(2), 101 * M).lat, 1);
 });

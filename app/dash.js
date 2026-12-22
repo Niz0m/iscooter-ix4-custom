@@ -5,10 +5,11 @@ import { cache, set } from './ui.js';
 import { t } from './i18n.js';
 import { capOf } from './protocol.js';
 import { WARM_C } from './control.js';
-import { UNITS, estimateRange, season, TIRE_PROFILES, CHRONO_SPLITS } from './calc.js';
+import { UNITS, season, CHRONO_SPLITS } from './calc.js';
 import { ctl } from './link.js';
 import { chrono, chronoTarget, tele } from './telemetry.js';
-import { currentTemp, renderG } from './sensors.js';
+import { renderG } from './sensors.js';
+import { rangeNow, rangeTxt } from './range.js';
 import { renderSpot } from './park.js';
 import { renderSettings } from './settings.js';
 
@@ -114,13 +115,13 @@ export function render() {
   renderSettings(); renderAlerts(); renderSpot();
 }
 
-/* ---------------- autonomie (formule complète : calc.js estimateRange + README) ---------------- */
+/* ---------------- autonomie et retour (range.js) ---------------- */
 function renderRange() {
-  const T = currentTemp(), tp = TIRE_PROFILES[prefs.tireProf], tires = ls.get('tires', {});
-  const r = estimateRange({ soc: S.battery, temp: T.t, whKm: cons.whKm(), measuredKm: cons.s.km, mode: S.mode ?? 1, bar: tires.bar, targetBar: tp.min });
-  set('range', r ? `≈ ${nf(dst(r.lo))}–${nf(dst(r.hi))} ${UNITS[U()].dist}` : `≈ -- ${UNITS[U()].dist}`);
+  const { r, T, back } = rangeNow();
+  set('range', rangeTxt(r));
   const s = season(T.t); if ($('seasonIco').dataset.s !== s) { $('seasonIco').dataset.s = s; $('seasonIco').innerHTML = `<use href="#i-${s}"/>`; }
-  set('rangeSrc', T.src === 'season' ? t('range.season', { t: nf(T.t) }) : T.src === 'cache' ? t('range.cache', { t: nf(T.t), h: T.age }) : t('range.live', { t: nf(T.t) }));
+  const src = T.src === 'season' ? t('range.season', { t: nf(T.t) }) : T.src === 'cache' ? t('range.cache', { t: nf(T.t), h: T.age }) : t('range.live', { t: nf(T.t) });
+  set('rangeSrc', back >= 1 ? t('back.sub', { d: nf(dst(back)), u: UNITS[U()].dist }) : src);
 }
 
 /* ---------------- chrono et records ---------------- */
@@ -146,6 +147,8 @@ function renderAlerts() {
   if (S.motorTemp >= ALERT.tempHot) a.push(t('alert.hot', { t: S.motorTemp }));
   else if (S.motorTemp >= ALERT.tempWarn) a.push(t('alert.warm', { t: S.motorTemp }));
   if (S.voltage > 0 && S.voltage < ALERT.voltLow) a.push(t('alert.volt', { v: nf(S.voltage, 1) }));
+  const { r, back, far } = rangeNow();
+  if (far && back != null) a.push(t('back.alert', { d: nf(dst(back)), u: UNITS[U()].dist, r: rangeTxt(r) }));
   if (S.locked) a.push(t('alert.locked'));
   if (tele.badSpeed) a.push(t('alert.badSpeed', { n: tele.badSpeed }));
   let html = a.map((x) => `<div class="alert" role="alert"><svg><use href="#i-warn"/></svg>${x}</div>`).join('');

@@ -206,7 +206,7 @@
  "pref.alerts": "Alerts",
  "pref.battLow": "Low battery alert",
  "pref.battNote": "20% recommended: often riding below 20% wears the cells faster.",
- "pref.gps": "Keep the GPS trace of trips and the last position (stays on the phone)",
+ "pref.gps": "Keep the GPS trace of trips and the last places: scooter, start (stays on the phone)",
  "pref.imperial": "mph · miles · psi",
  "pref.lang": "Language",
  "pref.metric": "km/h · km · bar",
@@ -437,5 +437,17 @@
  "spot.txt": "Last position: {d}, within {m} m.",
  "spot.go": "Directions",
  "spot.del": "Forget",
- "spot.late": "It may have moved since: it was still connected to the phone on {d}, without GPS."
+ "spot.late": "It may have moved since: it was still connected to the phone on {d}, without GPS.",
+ "back.sub": "Way back ≈ {d} {u}",
+ "back.alert": "Think about the way back: ≈ {d} {u}, for {r} of range",
+ "say.back": "Think about the way back: about {d}, battery {b} %",
+ "back.help": "\"Way back\": distance to your starting point, estimated at 1.3 times the straight line. The app warns you when the range gets tight, as long as GPS works (screen on).",
+ "back.auto": "Your starting point: where you connected after the last charge.",
+ "back.pinned": "Your starting point: the place you chose.",
+ "back.pin": "I want to come back here",
+ "back.unpin": "Automatic starting point",
+ "back.done": "Starting point kept on this phone",
+ "back.unpinned": "The starting point will follow your next charge",
+ "back.noGps": "No recent GPS position: connect to the scooter, outdoors",
+ "back.gpsOff": "First turn on \"Keep the GPS trace\" in More → Display"
 }

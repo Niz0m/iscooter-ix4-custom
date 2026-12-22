@@ -206,7 +206,7 @@
  "pref.alerts": "Alertes",
  "pref.battLow": "Alerte batterie faible",
  "pref.battNote": "20 % conseillé : rouler souvent sous 20 % use les cellules plus vite.",
- "pref.gps": "Garder le tracé GPS des trajets et la dernière position (reste sur le téléphone)",
+ "pref.gps": "Garder le tracé GPS des trajets et les derniers lieux : trottinette, départ (reste sur le téléphone)",
  "pref.imperial": "mph · miles · psi",
  "pref.lang": "Langue",
  "pref.metric": "km/h · km · bar",
@@ -437,5 +437,17 @@
  "spot.txt": "Dernière position : {d}, à {m} m près.",
  "spot.go": "Itinéraire",
  "spot.del": "Oublier",
- "spot.late": "Elle a pu bouger ensuite : elle était encore reliée au téléphone {d}, sans GPS."
+ "spot.late": "Elle a pu bouger ensuite : elle était encore reliée au téléphone {d}, sans GPS.",
+ "back.sub": "Retour ≈ {d} {u}",
+ "back.alert": "Pense au retour : ≈ {d} {u}, pour {r} d'autonomie",
+ "say.back": "Pense au retour : environ {d}, batterie {b} %",
+ "back.help": "« Retour » : distance pour revenir à ton point de départ, estimée à 1,3 fois la ligne droite. L'appli prévient quand l'autonomie devient juste, tant que le GPS marche (écran allumé).",
+ "back.auto": "Ton point de départ : l'endroit où tu t'es connecté après la dernière charge.",
+ "back.pinned": "Ton point de départ : l'endroit que tu as choisi.",
+ "back.pin": "Je veux rentrer ici",
+ "back.unpin": "Point de départ automatique",
+ "back.done": "Point de départ gardé sur ce téléphone",
+ "back.unpinned": "Le point de départ suivra ta prochaine charge",
+ "back.noGps": "Pas de position GPS récente : connecte-toi à la trottinette, dehors",
+ "back.gpsOff": "Active d'abord « Garder le tracé GPS » dans Plus → Affichage"
 }

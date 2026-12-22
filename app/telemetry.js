@@ -1,6 +1,6 @@
 // Trames reçues : décodage, contrôles de cohérence, chrono 0 → 45 et records, double appui Boost, enregistreur.
 import { $, ls, haptic, download } from './util.js';
-import { S, st, records, prefs, ble, real, linked, danger, nf, spd, U, ALERT } from './state.js';
+import { S, st, records, prefs, ble, real, linked, danger, nf, spd, dst, U, ALERT } from './state.js';
 import { makeAlerter } from './alerts.js';
 import { makeResistance, addDay } from './battery.js';
 import { set, toast, say } from './ui.js';
@@ -8,6 +8,7 @@ import { t } from './i18n.js';
 import { capOf, parseFrame, decodeReport, decodeLimits, hex } from './protocol.js';
 import { makeChrono, makeDoubleTap, UNITS, localDay } from './calc.js';
 import { ctl, writeOk, act, readLimits, alive } from './link.js';
+import { rangeNow } from './range.js';
 import { onSpeed, onPower } from './trip.js';
 
 export const chrono = makeChrono();
@@ -71,8 +72,9 @@ export function onFrame(u8) {
   if (r.current != null && tap.feed(now, r.current) && prefs.tapBoost && writeOk() && !ctl.boost.end && (ble() || st.simTimer)) { haptic([40, 40, 40]); act(() => ctl.startBoost(30, { danger: danger() })); }
   if (r.speed != null) feedChrono(now, r.speed);
   feedBattery(now, r);
-  if (linked()) for (const k of alerter({ ...S, battLow: prefs.battLow, over: prefs.over, warn: ALERT.tempWarn, hot: ALERT.tempHot }, Date.now()))
-    say(t('say.' + k, { b: nf(S.battery), v: `${nf(spd(prefs.over))} ${UNITS[U()].speed}`, t: nf(S.motorTemp) }), { strong: k === 'hot' });
+  const { back, far } = rangeNow(now);
+  if (linked()) for (const k of alerter({ ...S, back: back == null ? null : far, battLow: prefs.battLow, over: prefs.over, warn: ALERT.tempWarn, hot: ALERT.tempHot }, Date.now()))
+    say(t('say.' + k, { b: nf(S.battery), v: `${nf(spd(prefs.over))} ${UNITS[U()].speed}`, t: nf(S.motorTemp), d: `${nf(dst(back))} ${UNITS[U()].dist}` }), { strong: k === 'hot' });
   const trip = st.trip;
   if (r.motorTemp != null) trip.tmax = Math.max(trip.tmax ?? -99, r.motorTemp);
   if (r.battery != null) trip.bmin = Math.min(trip.bmin ?? 999, r.battery);
