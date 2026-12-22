@@ -491,5 +491,7 @@
  "gps.same": "d'accord, à moins de 1 % près.",
  "gps.more": "la trottinette affiche environ {p} % de trop.",
  "gps.less": "la trottinette affiche environ {p} % de moins que la réalité.",
- "trips.scrub": "Choisir un instant du trajet"
+ "trips.scrub": "Choisir un instant du trajet",
+ "sty.night": "Couleurs de nuit au coucher du soleil",
+ "sty.night.x": "Même écran, en ambre faible, jusqu'au lever. Sans position connue : de 19 h à 7 h."
 }

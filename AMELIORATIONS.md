@@ -22,7 +22,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 ## À faire, par valeur pour l'utilisateur
 
-14. **Nuit automatique** au coucher du soleil.
 15. **Alerte « Vitesse illisible »** : elle reste affichée jusqu'au rechargement après une seule trame abîmée.
 
 ## Fait
@@ -42,6 +41,7 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 | 2026-12-22 | Compteur contre GPS : écart moyen en %, mesuré à vitesse stable. | rouler une minute à vitesse stable, dehors, écran allumé, puis Plus → Records. |
 | 2026-12-22 | Courbes d'un trajet à toucher, et tracé GPS coloré par la vitesse. | Trajets → un trajet : glisser le curseur, ou le doigt sur une courbe. |
 | 2026-12-22 | Trames coupées recollées : l'affichage marche aussi si la trottinette envoie une trame en deux paquets Bluetooth. | rien à faire. |
+| 2026-12-22 | Couleurs de nuit au coucher du soleil, sur l'écran déjà choisi. La barre du haut du téléphone prend aussi la couleur du fond. | Plus → Style → « Couleurs de nuit au coucher du soleil » (coupé au départ), puis ouvrir l'appli le soir. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué

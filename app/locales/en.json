@@ -491,5 +491,7 @@
  "gps.same": "they agree within 1%.",
  "gps.more": "the scooter reads about {p}% too high.",
  "gps.less": "the scooter reads about {p}% too low.",
- "trips.scrub": "Pick a moment of the ride"
+ "trips.scrub": "Pick a moment of the ride",
+ "sty.night": "Night colours at sunset",
+ "sty.night.x": "Same screen in dim amber until sunrise. Without a known position: 7 pm to 7 am."
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { distKm, nextFix, routeUrl, backKm, tooFar, noteCharge, nextHome, makeGpsCheck } from '../app/geo.js';
+import { distKm, nextFix, routeUrl, backKm, tooFar, noteCharge, nextHome, makeGpsCheck, sunAlt, isNight } from '../app/geo.js';
 
 const A = { lat: 0, lon: 0 };
 test('distance : 1 degré = 111,2 km, 0 au même point', () => {
@@ -47,4 +47,16 @@ test('compteur contre GPS : écart mesuré à vitesse stable seulement', () => {
   go(40, () => 26, () => 25); assert.equal(c.pct(), null); assert.ok(kept > 30);
   go(60, () => 26, (s) => (s === 30 ? 60 : 25)); assert.ok(Math.abs(c.pct() - 4) < 0.01, String(c.pct())); // saut GPS ignoré
   const n = kept; go(10, () => 5, () => 5); t += 60e3; assert.equal(c.gps(t, 25), false); assert.equal(kept, n); // trop lent, puis trou
+});
+
+test('nuit : lever et coucher du soleil à 3 min près, règle fixe sans position', () => {
+  const paris = { lat: 48.8566, lon: 2.3522 }, ptp = { lat: 16.24, lon: -61.53 }, day = (p, from) => { // minutes (heure universelle) où la nuit change
+    const t0 = Date.parse(from), out = []; let was = isNight(p, new Date(t0));
+    for (let m = 1; m <= 1440; m++) { const n = isNight(p, new Date(t0 + m * 6e4)); if (n !== was) out.push([n ? 'nuit' : 'jour', m]); was = n; }
+    return out;
+  }, near = (got, want) => { assert.equal(got.length, want.length); want.forEach(([k, m], i) => { assert.equal(got[i][0], k); assert.ok(Math.abs(got[i][1] - m) <= 3, `${k} ${got[i][1]} ≠ ${m}`); }); };
+  near(day(paris, '2026-06-21T00:00Z'), [['jour', 3 * 60 + 47], ['nuit', 19 * 60 + 58]]); // 5 h 47 et 21 h 58 à Paris
+  near(day(paris, '2026-12-21T00:00Z'), [['jour', 7 * 60 + 41], ['nuit', 15 * 60 + 56]]); // 8 h 41 et 16 h 56
+  assert.ok(sunAlt(ptp, Date.parse('2026-12-21T16:04Z')) > 50 && sunAlt(ptp, Date.parse('2026-12-21T16:04Z')) < 50.5); // midi solaire en Guadeloupe : 90 − 16,24 − 23,44
+  for (const [h, n] of [[0, true], [6, true], [7, false], [18, false], [19, true]]) assert.equal(isNight(null, new Date(2026, 5, 21, h)), n);
 });
