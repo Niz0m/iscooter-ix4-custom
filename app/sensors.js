@@ -20,6 +20,12 @@ export function startGps() {
   }, (e) => { if (e.code === 1) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } }, { enableHighAccuracy: true, maximumAge: 1000 }); // refus : redemandé à la prochaine connexion
 }
 
+// Déconnexion voulue : la position n'est plus suivie (batterie du téléphone, vie privée).
+export function stopGps() {
+  if (gpsWatch != null) navigator.geolocation.clearWatch(gpsWatch);
+  gpsWatch = null; set('gps', '--');
+}
+
 /* ---------------- météo (Open-Meteo, sans clé, CC BY 4.0) ---------------- */
 export function currentTemp() {
   const w = ls.get('weather', null), now = Date.now();

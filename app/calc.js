@@ -174,6 +174,12 @@ export function finishTrip(tr, end = lastMove(tr)) {
   return { ...tr, end, avg: tr.moveSec ? tr.dist / (tr.moveSec / 3600) : 0 };
 }
 
+// Jour « AAAA-MM-JJ » à l'heure du téléphone (toISOString donne le jour UTC : déjà demain le soir en Guadeloupe).
+export function localDay(ms) {
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 // Couleurs lisibles : rapport de contraste WCAG, et couleur assombrie (fond clair) ou éclaircie (fond sombre)
 // jusqu'au rapport voulu. Sert à la couleur principale choisie par l'utilisateur (blanc sur fond blanc → gris lisible).
 export const hexRgb = (h) => { if (h.length === 4) h = '#' + [...h.slice(1)].map((x) => x + x).join(''); return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); }; // #000 ou #000000

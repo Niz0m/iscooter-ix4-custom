@@ -39,7 +39,7 @@ export function median(a) {
 // Historique : une valeur par jour (médiane du jour, ≥ 10 mesures), 365 jours au plus.
 // hist = [{ d: 'AAAA-MM-JJ', r: Ω, n }] ; renvoie un nouveau tableau.
 export function addDay(hist, day, vals, min = 10) {
-  if (vals.length < min) return hist;
+  if (vals.length < min || hist.some((h) => h.d === day && h.n > vals.length)) return hist; // appli relancée le même jour : la valeur la mieux mesurée reste
   const r = median(vals), rest = hist.filter((h) => h.d !== day);
   return [...rest, { d: day, r, n: vals.length }].sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-365);
 }
