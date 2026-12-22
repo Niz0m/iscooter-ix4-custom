@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.4.0] — non publiée
 
 ### Added
+- Où est ma trottinette : la dernière position reste sur le téléphone. Une minute après la coupure, le compteur propose l'itinéraire.
+  Rien n'est gardé si le tracé GPS est désactivé.
 - Données protégées : l'appli demande au navigateur de ne jamais les effacer, et propose une sauvegarde dans l'onglet Trajets
   dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
 

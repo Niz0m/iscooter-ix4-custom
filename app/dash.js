@@ -9,6 +9,7 @@ import { UNITS, estimateRange, season, TIRE_PROFILES, CHRONO_SPLITS } from './ca
 import { ctl } from './link.js';
 import { chrono, chronoTarget, tele } from './telemetry.js';
 import { currentTemp, renderG } from './sensors.js';
+import { renderSpot } from './park.js';
 import { renderSettings } from './settings.js';
 
 /* ---------------- jauge ---------------- */
@@ -110,7 +111,7 @@ export function render() {
   document.body.classList.toggle('stale', stale());
   document.body.classList.toggle('riding', live && sp > 5); // en roulant : barre d'onglets masquée en paysage
   $('empty').hidden = live; $('live').hidden = !live; $('tripMax').hidden = !live;
-  renderSettings(); renderAlerts();
+  renderSettings(); renderAlerts(); renderSpot();
 }
 
 /* ---------------- autonomie (formule complète : calc.js estimateRange + README) ---------------- */

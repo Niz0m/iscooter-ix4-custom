@@ -113,3 +113,23 @@ test('écran éteint (minuteurs arrêtés) : le Boost finit quand même à l\'he
   await page.evaluate(() => { const n = Date.now; Date.now = () => n() + 60e3; }); // 30 s de Boost écoulées
   await expect.poll(() => scooter(page), { timeout: 8000 }).toBe('mode 1, 30 km/h');
 });
+
+test('où est ma trottinette : position gardée à la déconnexion, itinéraire, puis oubliée', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']); await context.setGeolocation({ latitude: 0.1, longitude: 0.2, accuracy: 9 });
+  await page.goto('./'); await connect(page);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ix4.spot'))?.lat)).toBe(0.1);
+  await expect(page.locator('#spot')).toBeHidden(); // connectée : rien à chercher
+  await page.locator('#disconnect').click(); await expect(page.locator('#empty')).toBeVisible();
+  await expect(page.locator('#spot')).toBeHidden(); // moins d'une minute : elle est à côté
+  await page.evaluate(() => { const n = Date.now; Date.now = () => n() + 2 * 3600e3; });
+  await expect(page.locator('#spotTxt')).toContainText('à 9 m près');
+  await expect(page.locator('#spotGo')).toHaveAttribute('href', /destination=0\.100000,0\.200000/);
+  await expect(page.locator('#spotTxt')).not.toContainText('bouger');
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('ix4.spot')); s.seen = s.at + 1800e3; localStorage.setItem('ix4.spot', JSON.stringify(s)); sessionStorage.setItem('garde', localStorage.getItem('ix4.spot')); });
+  await page.addInitScript(() => { const g = sessionStorage.getItem('garde'); if (g) { localStorage.setItem('ix4.spot', g); sessionStorage.removeItem('garde'); const n = Date.now; Date.now = () => n() + 2 * 3600e3; } });
+  await page.reload();
+  await expect(page.locator('#spotTxt')).toContainText('Elle a pu bouger ensuite'); // reliée 30 min de plus, sans GPS
+  await page.locator('#spotDel').click(); await page.locator('#spotDel').click();
+  await expect(page.locator('#spot')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('ix4.spot'))).toBeNull();
+});

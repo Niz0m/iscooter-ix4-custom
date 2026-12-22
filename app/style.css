@@ -542,3 +542,9 @@ button.on small { color: inherit; }
 /* Sprite d'icônes caché, et pages « À propos » (avant : styles en ligne, interdits par la CSP). */
 .sprite { position: absolute; }
 body.doc { padding-top: 16px; } .doc main { max-width: 760px; } .doc h1 { font-size: 1.6rem; margin: .2rem 0 1rem; } .doc h2 { margin-top: 1.4rem; } .doc p, .doc li { line-height: 1.55; } .doc a { color: var(--neon); }
+
+/* dernière position de la trottinette */
+.spot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 auto 12px; max-width: 720px; }
+.spot > div:first-child { flex: 1 1 220px; } .spot > .actions { flex: 1 1 220px; margin: 0; }
+.spot b { display: flex; align-items: center; gap: 6px; } .spot b svg { width: 18px; height: 18px; color: var(--neon); }
+.spot .note { margin: 2px 0 0; }
