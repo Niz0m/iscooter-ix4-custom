@@ -17,7 +17,7 @@ import { makeBackup, parseBackup, backupDue, unsaved, BAK_LATER_DAYS } from './b
 
 /* ---------------- préférences ---------------- */
 export function buildPrefs() {
-  $('langSel').value = lang; $('unitSel').value = U(); $('battSel').value = String(prefs.battLow);
+  $('langSel').value = lang; $('unitSel').value = U(); showKwh(); $('battSel').value = String(prefs.battLow);
   $('overSel').innerHTML = `<option value="0">${t('pref.off')}</option>` + [25, 30, 35, 40, 45].map((v) => `<option value="${v}">${nf(spd(v))} ${UNITS[U()].speed}</option>`).join('');
   $('overSel').value = String(prefs.over); $('soundSel').value = prefs.sound;
   $('saySel').innerHTML = [0, 1, 2, 5, 10].map((v) => `<option value="${v}">${v ? t('pref.sayEvery', { d: v, u: UNITS[U()].dist }) : t('pref.sayOff')}</option>`).join(''); $('saySel').value = String(prefs.sayEvery);
@@ -30,6 +30,8 @@ $('gpsChk').onchange = (e) => { prefs.gpsTrace = e.target.checked; savePrefs(); 
 $('battSel').onchange = (e) => { prefs.battLow = +e.target.value; savePrefs(); };
 $('overSel').onchange = (e) => { prefs.over = +e.target.value; savePrefs(); };
 $('saySel').onchange = (e) => { prefs.sayEvery = +e.target.value; savePrefs(); if (prefs.sayEvery) { const x = trackTxt(prefs.sayEvery, rangeNow().r); speak(x); toast(x); } }; // exemple tout de suite : l'iPhone n'autorise la voix qu'après un geste
+const showKwh = () => { $('kwhIn').value = prefs.kwh.toLocaleString(lang, { maximumFractionDigits: 4 }); };
+$('kwhIn').onchange = (e) => { const v = Number(e.target.value.trim().replace(',', '.') || NaN); if (v >= 0 && v <= 5) { prefs.kwh = v; savePrefs(); } showKwh(); };
 $('soundSel').onchange = (e) => { prefs.sound = e.target.value; savePrefs(); say(t('say.test')); };
 
 /* ---------------- profils de conducteur (onglet Plus → Style) ---------------- */

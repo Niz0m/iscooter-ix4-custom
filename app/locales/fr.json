@@ -396,7 +396,6 @@
  "trips.route": "Tracé GPS",
  "trips.share": "Partager",
  "trips.tmax": "moteur max",
- "trips.week": "Cette semaine : {v}",
  "upd.btn": "Chercher une mise à jour",
  "upd.forceT": "Mise à jour obligatoire ({v}).",
  "upd.forceX": "Cette version n'est plus compatible. Arrête-toi puis mets à jour.",
@@ -481,5 +480,10 @@
  "track.mi": "miles",
  "track.batt": "Batterie {b} %.",
  "track.range": "Autonomie {a} à {b} {u}.",
- "track.mi1": "mile"
+ "track.mi1": "mile",
+ "weeks.title": "Distance par semaine",
+ "weeks.of": "Semaine du {d}",
+ "trips.all": "Depuis le début : {v}",
+ "trips.cost": "électricité",
+ "pref.kwh": "Prix du kWh (€), pour le coût des trajets"
 }

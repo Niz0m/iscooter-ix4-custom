@@ -375,14 +375,14 @@ body.police .prof.risky, body.police:not(.scootlim) .seg4 [data-m="2"], body.pol
 .card > h2 + .field::before, .card > .note + .field::before { display: none; }
 .field label { flex: 1; font-size: 1.0625rem; }
 .field > b { min-width: 2ch; text-align: right; font-family: var(--round); }
-select, input[type=number], input:not([type]) { min-height: 40px; border-radius: var(--rs); border: 0; background-color: var(--fill2); color: var(--txt);
+select, input[inputmode=decimal], input:not([type]) { min-height: 40px; border-radius: var(--rs); border: 0; background-color: var(--fill2); color: var(--txt);
   padding: 0 12px; font-size: 1.0625rem; max-width: 100%; }
 select { -webkit-appearance: none; appearance: none; background-color: transparent; color: var(--dim); padding: 0 20px 0 4px; text-align: right; text-align-last: right; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16'%3E%3Cpath d='M2 6 5 3l3 3M2 10l3 3 3-3' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 2px center; background-size: 9px 15px; }
 .row select { background-color: var(--fill2); padding: 0 26px 0 14px; text-align: left; text-align-last: left; background-position: right 12px center; border-radius: 999px; min-height: 50px; color: var(--txt); }
-input:not([type])::placeholder, input[type=number]::placeholder { color: var(--faint); }
-input[type=number] { width: 6em; text-align: right; }
+input:not([type])::placeholder, input[inputmode=decimal]::placeholder { color: var(--faint); }
+input[inputmode=decimal] { width: 6em; text-align: right; }
 input[type=range] { flex: 1; width: 100%; min-height: 44px; accent-color: var(--neon); }
 .switch { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 51px; height: 31px; margin: 0; border-radius: 999px; background: var(--fill); cursor: pointer;
   transition: background .25s var(--ease); }
@@ -556,3 +556,14 @@ body.doc { padding-top: 16px; } .doc main { max-width: 760px; } .doc h1 { font-s
 /* entretien : contrôles au kilomètre */
 .care > div { flex: 1; min-width: 0; } .care b { display: block; } .care small { display: block; color: var(--dim); line-height: 1.35; } .care .btn { flex: none; }
 .care.due b { color: var(--orange); }
+
+/* kilomètres par semaine : une barre par semaine, 24 px au plus, coin rond en haut, posée sur une ligne fine */
+.tripsum > h3.k { margin: 14px 0 4px; font-size: .875rem; }
+.weeks { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); border: 0; padding: 0; }
+.wk { display: grid; grid-template-rows: 112px 1.4em; min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: var(--dim); font: inherit; cursor: pointer; }
+.wk > span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; border-bottom: 1px solid var(--sep); }
+.wk .d { justify-self: center; display: flex; justify-content: center; width: 0; }
+.wk i { width: min(24px, calc(100% - 4px)); height: calc(var(--h) * 94px); flex: none; border-radius: 4px 4px 0 0; background: var(--neon); opacity: .55; }
+.wk small { font-size: .75rem; line-height: 1.4; white-space: nowrap; } .wk span > small { flex: none; visibility: hidden; color: var(--txt); font-weight: 600; }
+.wk.most span > small, .wk[aria-pressed="true"] span > small { visibility: visible; } .wk[aria-pressed="true"] i { opacity: 1; } .wk[aria-pressed="true"] .d { color: var(--txt); }
+@media (hover: hover) { .wk:hover i { opacity: .8; } }

@@ -22,7 +22,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 ## À faire, par valeur pour l'utilisateur
 
-10. **Bilan** : kilomètres par semaine, coût de l'électricité.
 11. **Compteur contre GPS** : écart réel en %.
 12. **Courbes d'un trajet** : toucher pour lire une valeur, tracé coloré selon la vitesse.
 13. **Trames coupées** : recoller une trame reçue en deux morceaux.
@@ -42,6 +41,7 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 | 2026-12-22 | Carnet d'entretien : visserie, freins, usure des pneus, au kilomètre. Vérifier la pression ne remet plus l'usure à zéro. | Plus → Entretien : les kilomètres restants, et « C'est fait » après chaque contrôle. |
 | 2026-12-22 | Force G sans calibrage : zéro refait à chaque arrêt, et provisoire juste après avoir tourné le téléphone. | s'arrêter 2 secondes, téléphone sur son support : le point revient au centre. |
 | 2026-12-22 | Point de route à voix haute : distance, batterie et autonomie tous les 1, 2, 5 ou 10 km. | Plus → Alertes → « Point de route à voix haute » : un exemple est lu tout de suite. |
+| 2026-12-22 | Kilomètres par semaine en barres, total depuis le début, coût de l'électricité. | onglet Trajets : toucher une barre. Plus → Affichage : le prix du kWh. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué

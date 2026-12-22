@@ -18,7 +18,6 @@ export function renderCare() {
   $('tireDays').innerHTML = REMIND_DAYS.map((d) => `<option value="${d}">${t('tire.days', { d })}</option>`).join('');
   $('tireDays').value = String(prefs.tireDays);
   $('tireTarget').textContent = t('tire.target', { p: pressTxt(p) });
-  $('tireIn').step = U() === 'imperial' ? '1' : '0.1';
   $('tireIn').placeholder = nf(toPress(p.min, U()), pDigits());
   $('tireLast').textContent = tr.last ? t('tire.lastTxt', { d: new Date(tr.last).toLocaleDateString(lang), p: tr.bar ? `${nf(toPress(tr.bar, U()), pDigits())} ${UNITS[U()].press}` : t('tire.noValue') }) : t('tire.never');
   const u = UNITS[U()].dist;
@@ -66,7 +65,7 @@ export function careBanners() {
   const tr = ls.get('tires', {});
   if (tireDue({ last: tr.last ?? tr.from ?? 0, days: prefs.tireDays, temp: currentTemp().t }).pressure && !quiet('tire')) {
     banner('tire', `<p><b>${t('tire.bannerT')}</b> ${t('tire.bannerX', { p: pressTxt(p) })}</p>
-      <div class="field"><label for="tireBIn">${t('tire.measured')} (${UNITS[U()].press})</label><input id="tireBIn" type="number" inputmode="decimal" step="${U() === 'imperial' ? 1 : 0.1}" placeholder="${nf(toPress(p.min, U()), pDigits())}"></div>
+      <div class="field"><label for="tireBIn">${t('tire.measured')} (${UNITS[U()].press})</label><input id="tireBIn" type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="${nf(toPress(p.min, U()), pDigits())}"></div>
       <div class="actions"><button class="btn primary" type="button" data-ok>${t('tire.ok')}</button>${LATER()}</div>`,
     (el) => { el.querySelector('[data-ok]').onclick = () => tireChecked(el.querySelector('input').value); el.querySelector('[data-later]').addEventListener('click', () => later('tire')); }, 'warn');
   }

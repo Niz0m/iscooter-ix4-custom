@@ -306,8 +306,11 @@
 <section id="v-trips" class="view" hidden>
   <h2 class="ltitle" data-i18n="nav.trips">Trajets</h2>
   <div id="tripSum" class="card tripsum" hidden>
-    <div id="tripWeek"></div>
+    <h3 class="k" data-i18n="weeks.title">Distance par semaine</h3>
+    <div id="weeks" class="weeks" role="group"></div>
+    <div id="weekTxt" aria-live="polite"></div>
     <div id="tripMonth"></div>
+    <div id="tripAll"></div>
   </div>
   <div id="bakDue" class="card" hidden>
     <p class="note" id="bakDueTxt"></p>
@@ -351,6 +354,7 @@
     <div class="field"><label for="unitSel" data-i18n="pref.units">Unités</label><select id="unitSel"><option value="metric" data-i18n="pref.metric">km/h · km · bar</option><option value="imperial" data-i18n="pref.imperial">mph · miles · psi</option></select></div>
     <div class="field"><label for="wakeChk" data-i18n="pref.wake">Garder l'écran allumé pendant la conduite</label><input id="wakeChk" type="checkbox" class="switch"></div>
     <div class="field"><label for="gpsChk" data-i18n="pref.gps">Garder le tracé GPS des trajets et les derniers lieux : trottinette, départ (reste sur le téléphone)</label><input id="gpsChk" type="checkbox" class="switch"></div>
+    <div class="field"><label for="kwhIn" data-i18n="pref.kwh">Prix du kWh (€), pour le coût des trajets</label><input id="kwhIn" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></div>
     <p id="wakeNote" class="note" hidden></p>
   </div>
 
@@ -378,7 +382,7 @@
     <p class="note" id="tireTarget"></p>
     <div class="field"><label for="tireProf" data-i18n="tire.use">Utilisation</label><select id="tireProf"><option value="std" data-i18n="tire.std">Standard (moins de 90 kg)</option><option value="heavy" data-i18n="tire.heavy">Pilote lourd (90 kg et plus)</option><option value="offroad" data-i18n="tire.off">Tout-terrain</option></select></div>
     <div class="field"><label for="tireDays" data-i18n="tire.every">Me rappeler tous les</label><select id="tireDays"></select></div>
-    <div class="field"><label for="tireIn" data-i18n="tire.measured">Pression mesurée</label><input id="tireIn" type="number" inputmode="decimal" step="0.1" min="0" max="80"></div>
+    <div class="field"><label for="tireIn" data-i18n="tire.measured">Pression mesurée</label><input id="tireIn" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></div>
     <button id="tireOk" class="btn" type="button" data-i18n="tire.ok">J'ai vérifié</button>
     <p class="note" id="tireLast"></p>
   </div>

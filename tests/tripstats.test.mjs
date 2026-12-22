@@ -1,7 +1,7 @@
 // Calculs purs du détail d'un trajet : réduction, énergie, bilans, GPX, CSV, tracés.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { downsample, minMax, whFromSamples, periodStats, toGPX, samplesCSV, pathPoints, linePoints } from '../app/tripstats.js';
+import { downsample, minMax, whFromSamples, periodStats, weeks, costOf, toGPX, samplesCSV, pathPoints, linePoints } from '../app/tripstats.js';
 
 const trip = { start: Date.UTC(2026, 11, 12, 8, 0, 0) };
 const s = (t, v, b, p, m, la, lo) => [t, v, b, p, m, la ?? null, lo ?? null];
@@ -26,8 +26,9 @@ test('periodStats : semaine depuis lundi 0 h, mois depuis le 1er (heure locale)'
   const now = new Date(2026, 11, 12, 15).getTime(); // samedi 12/12/2026
   const mk = (d, h, o = {}) => ({ start: new Date(2026, 11, d, h).getTime(), dist: 2, moveSec: 300, wh: 10, ...o });
   const trips = [mk(12, 9), mk(7, 0), mk(6, 23), mk(1, 0), { ...mk(30, 9), start: new Date(2026, 10, 30, 9).getTime() }, mk(9, 9, { wh: undefined })];
-  assert.deepEqual(periodStats(trips, now, 'week'), { n: 3, km: 6, moveSec: 900, wh: 20 });
-  assert.deepEqual(periodStats(trips, now, 'month'), { n: 5, km: 10, moveSec: 1500, wh: 40 });
+  assert.deepEqual(periodStats(trips, now, 'week'), { n: 3, km: 6, moveSec: 900, wh: 30 }); // le trajet sans énergie compte à la moyenne
+  assert.deepEqual(periodStats(trips, now, 'month'), { n: 5, km: 10, moveSec: 1500, wh: 50 });
+  assert.equal(periodStats(trips, now, 'all').n, trips.length);
   assert.deepEqual(periodStats([], now, 'week'), { n: 0, km: 0, moveSec: 0, wh: 0 });
 });
 
@@ -78,4 +79,13 @@ test('courbe réduite : les pics et les arrêts restent visibles', () => {
   assert.equal(Math.max(...out), 45); assert.equal(Math.min(...out), 0);
   assert.deepEqual(minMax([1, 2, 3], 10), [1, 2, 3]);
   assert.deepEqual(minMax(Array(10).fill(null), 4), [null, null]);
+});
+
+test('semaines : lundi 0 h, la dernière est celle en cours, les plus vieilles sont ignorées', () => {
+  const now = new Date(2026, 11, 12, 15).getTime(), mk = (m, d, h, dist) => ({ start: new Date(2026, m, d, h).getTime(), dist, moveSec: 60, wh: 10 });
+  const w = weeks([mk(11, 12, 9, 2), mk(11, 7, 0, 3), mk(11, 6, 23, 5), mk(8, 1, 9, 99)], now);
+  assert.equal(w.length, 12); assert.deepEqual(w.map((x) => x.km), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5]);
+  assert.deepEqual(w.at(-1), { from: new Date(2026, 11, 7).getTime(), n: 2, km: 5, moveSec: 120, wh: 20 });
+  assert.ok(w.every((x) => new Date(x.from).getDay() === 1 && new Date(x.from).getHours() === 0)); // changement d'heure d'octobre compris
+  assert.ok(Math.abs(costOf(850, 0.2) - 0.2) < 1e-9); // 850 Wh roulés = 1 kWh au mur
 });
