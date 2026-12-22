@@ -28,7 +28,7 @@
  "bh.cell": "tension par élément",
  "bh.days": "{n} j",
  "bh.hist": "historique",
- "bh.note": "Mesurée pendant les accélérations, sans rien envoyer à la trottinette. Une batterie qui vieillit voit sa résistance monter. Ce n'est qu'une indication : la température et la charge la font varier.",
+ "bh.note": "La résistance est mesurée pendant les accélérations, sans rien envoyer à la trottinette. Une batterie qui vieillit voit sa résistance monter. Ce n'est qu'une indication : la température et la charge la font varier.",
  "bh.r": "résistance interne",
  "bh.title": "Santé de la batterie (estimation)",
  "bh.trend": "Évolution : {p} % depuis le {d}.",
@@ -235,7 +235,7 @@
  "prof.zero": "départ arrêté",
  "range.attr": "Données météo :",
  "range.cache": "Météo {t} °C · il y a {h} h",
- "range.detail": "Calcul : batterie × 720 Wh × 90 % utilisables × effet du froid ({t} °C) × pneus ÷ ta consommation. Ta consommation récente : {wh} Wh/km (sur {km} km).",
+ "range.detail": "Calcul : batterie × {e} × effet du froid ({t} °C) × pneus ÷ ta consommation. Ta consommation récente, tous modes : {wh} Wh/km (sur {km} km).",
  "range.live": "Météo {t} °C",
  "range.season": "Estimé pour la saison : {t} °C",
  "range.wxFail": "Météo indisponible : estimation selon la saison",
@@ -449,5 +449,11 @@
  "back.done": "Point de départ gardé sur ce téléphone",
  "back.unpinned": "Le point de départ suivra ta prochaine charge",
  "back.noGps": "Pas de position GPS récente : connecte-toi à la trottinette, dehors",
- "back.gpsOff": "Active d'abord « Garder le tracé GPS » dans Plus → Affichage"
+ "back.gpsOff": "Active d'abord « Garder le tracé GPS » dans Plus → Affichage",
+ "bh.cap": "capacité mesurée",
+ "bh.capWait": "Capacité : l'appli doit te voir utiliser environ 20 % de batterie.",
+ "bh.capTxt": "Capacité : environ {p} % des {w} Wh annoncés, d'après l'énergie sortie pour chaque % de batterie. L'autonomie s'en sert.",
+ "range.byMode": "Avec {b} % de batterie",
+ "range.capNew": "720 Wh × 90 % utilisables",
+ "range.capOwn": "{w} Wh mesurés sur ta batterie × 95 %"
 }

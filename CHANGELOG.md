@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.4.0] — non publiée
 
 ### Added
+- Autonomie apprise : l'appli mesure la capacité réelle de la batterie (énergie sortie par %) et la consommation dans chaque mode.
+  L'aide de la tuile Autonomie donne la fourchette pour les 4 modes, et Plus → Batterie affiche la capacité mesurée.
 - Vais-je pouvoir rentrer ? La tuile Autonomie montre la distance de retour (1,3 fois la ligne droite) et l'appli prévient,
   à l'écran et à la voix, quand l'autonomie devient juste. Point de départ : là où la dernière charge a été faite, ou un endroit choisi.
 - Où est ma trottinette : la dernière position reste sur le téléphone. Une minute après la coupure, le compteur propose l'itinéraire.
@@ -16,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
 
 ### Fixed
+- Détail d'un trajet : la batterie utilisée ne compte plus le creux passager d'une grosse accélération.
 - Trottinette muette alors que le Bluetooth reste ouvert : la dernière vitesse ne reste plus à l'écran. Après 2,5 s le compteur affiche
   « -- » et se grise ; après 8 s la liaison est refaite (3 essais au plus).
 - Vitesse inconnue : « -- » au lieu d'un faux « 0 », et seuls les réglages qui ralentissent sont acceptés (on roule peut-être).

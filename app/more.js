@@ -1,6 +1,6 @@
 // Onglet Plus : préférences, pneus (rappels), profils d'affichage (style).
 import { $, ls, haptic, reduceMotion, download } from './util.js';
-import { APP_VERSION, S, st, prefs, savePrefs, U, nf, spd, dst, pressTxt, hooks } from './state.js';
+import { APP_VERSION, S, st, prefs, capacity, savePrefs, U, nf, spd, dst, pressTxt, hooks } from './state.js';
 import { cache, toast, banner, closeBanner, confirm2, say } from './ui.js';
 import { t, lang, setLang } from './i18n.js';
 import { UNITS, toPress, fromPress, TIRE_PROFILES, REMIND_DAYS, tireDue, hexRgb, rgbHex, lum, contrast, readable, localDay } from './calc.js';
@@ -9,7 +9,7 @@ import { currentTemp, renderWake } from './sensors.js';
 import { forgetPlaces } from './park.js';
 import { drawGauge, startSweep } from './dash.js';
 import { allTrips, addTrip, getSamples, putSamples } from './store.js';
-import { cellV, median, trend } from './battery.js';
+import { cellV, median, trend, CAP_NEW } from './battery.js';
 import { battR } from './telemetry.js';
 import { makeBackup, parseBackup, backupDue, unsaved, BAK_LATER_DAYS } from './backup.js';
 
@@ -133,7 +133,7 @@ confirm2($('styleReset'), () => { sty = { ...STYLE0 }; saveStyle(); toast(t('sty
 applyStyle();
 
 /* ---------------- sauvegarde / restauration ---------------- */
-const BAK_KEYS = ['prefs', 'style', 'custom', 'gcal', 'tires', 'records', 'chronoLast', 'cons', 'battR']; // jamais les réglages de la trottinette
+const BAK_KEYS = ['prefs', 'style', 'custom', 'gcal', 'tires', 'records', 'chronoLast', 'cons', 'capa', 'battR']; // jamais les réglages de la trottinette
 async function saveBackup() {
   const data = Object.fromEntries(BAK_KEYS.map((k) => [k, ls.get(k, null)]).filter(([, v]) => v != null)), samples = {};
   let trips; try { trips = await allTrips(true); } catch { return toast(t('bak.err.read')); } // jamais un fichier sans trajets présenté comme une sauvegarde
@@ -172,6 +172,9 @@ export function renderBattHealth() {
   const hist = ls.get('battR', []), r = median(battR.today.length ? battR.today : hist.map((h) => h.r)), tr = trend(hist), cv = cellV(S.voltage);
   $('bhCell').textContent = cv == null ? '--' : `${nf(cv, 2)} V`;
   $('bhR').textContent = r == null ? '--' : `${nf(r * 1000)} mΩ`;
+  const full = capacity.full();
+  $('bhCap').textContent = full == null ? '--' : `${nf(Math.round(full / 10) * 10)} Wh`;
+  $('bhCapTxt').textContent = full == null ? t('bh.capWait') : t('bh.capTxt', { p: nf((100 * full) / CAP_NEW), w: nf(CAP_NEW) });
   $('bhDays').textContent = t('bh.days', { n: hist.length });
   $('bhTrend').textContent = tr ? t('bh.trend', { p: (tr.pct > 0 ? '+' : '') + tr.pct, d: new Date(`${tr.since}T00:00`).toLocaleDateString(lang) }) : t('bh.wait', { n: Math.max(0, 10 - hist.length) });
 }

@@ -51,3 +51,36 @@ export function trend(hist) {
   const first = avg(hist.slice(0, 5)), last = avg(hist.slice(-5));
   return { pct: Math.round(((last - first) / first) * 100), since: hist[0].d };
 }
+
+/* ---------------- capacité réelle : énergie sortie (Wh) pour chaque % de batterie ---------------- */
+// Un relevé tous les 3 % perdus d'un seul tenant, d'un changement de % au suivant. En pleine accélération le % plonge
+// puis remonte : il n'est lu que sans gros effort du moteur. Charge ou trou dans les trames : relevé jeté (énergie inconnue).
+// Ramené à 20 °C (`cold` = part de capacité restituée à cette température), pour ne pas prendre l'hiver pour de l'usure.
+const STEP = 3, HOLE_S = 10, CALM_W = 150, FORGET = 0.97; // oubli lent : ~ les 100 derniers % utilisés
+const CAP_MIN_PCT = 18; // ~ 20 % de batterie utilisée, vu l'oubli
+export const CAP_NEW = 48 * 15; // Wh, batterie neuve
+export function makeCapacity(saved) {
+  const s = { wh: 0, pct: 0, ...saved };
+  let from = null, low = null, exact = false, wh = 0, at = null;
+  const restart = (soc, ex) => { from = low = soc; exact = ex; wh = 0; };
+  return {
+    s,
+    /** Trame de puissance. now : s ; soc : % lu. Renvoie true quand un relevé vient de finir. */
+    feed(now, soc, watts, cold = 1) {
+      if (soc == null || watts == null) return false;
+      const dt = at == null ? Infinity : now - at; at = now;
+      if (from == null || dt > HOLE_S || soc > low + 5) { restart(watts > CALM_W ? null : soc, false); return false; }
+      wh += (watts * dt) / 3600;
+      if (soc >= low || watts > CALM_W) return false;
+      if (!exact && low - soc > 2) { restart(soc, false); return false; } // vieux % d'avant une coupure
+      low = soc;
+      if (!exact) { restart(soc, true); return false; } // début au milieu d'un % : on part du premier changement
+      const pct = from - low; if (pct < STEP) return false;
+      const one = wh / pct / cold; restart(low, true);
+      if (one * 100 < CAP_NEW * 0.4 || one * 100 > CAP_NEW * 1.25) return false; // impossible : % recalé d'un coup, trames abîmées
+      s.wh = s.wh * FORGET + one * pct; s.pct = s.pct * FORGET + pct; return true;
+    },
+    /** Batterie pleine, en Wh à 20 °C. null tant qu'on n'a pas mesuré ~20 % de batterie. */
+    full: () => (s.pct >= CAP_MIN_PCT ? (100 * s.wh) / s.pct : null),
+  };
+}

@@ -548,3 +548,7 @@ body.doc { padding-top: 16px; } .doc main { max-width: 760px; } .doc h1 { font-s
 .spot > div:first-child { flex: 1 1 220px; } .spot > .actions { flex: 1 1 220px; margin: 0; }
 .spot b { display: flex; align-items: center; gap: 6px; } .spot b svg { width: 18px; height: 18px; color: var(--neon); }
 .spot .note { margin: 2px 0 0; }
+
+/* liste « nom : valeur » dans une aide */
+.kv { list-style: none; margin: 0 0 12px; padding: 0; } .kv li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.kv li + li { border-top: .5px solid var(--sep); }

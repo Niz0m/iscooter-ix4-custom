@@ -42,7 +42,8 @@ export function sanitize(raw, opts) {
   const cl = obj(d.chronoLast);
   const chronoLast = cl ? clean({ target: int(cl.target, 10, 45), s: num(cl.s, 0.5, 120), at: num(cl.at, ...TIME) }) : undefined;
   const co = obj(d.cons);
-  const cons = co && num(co.wh, 0, 1e5) !== undefined && num(co.km, 0, 1e4) !== undefined ? { wh: co.wh, km: co.km } : undefined;
+  const cons = co && num(co.wh, 0, 1e5) !== undefined && num(co.km, 0, 1e4) !== undefined ? clean({ wh: co.wh, km: co.km, m: consModes(co.m) }) : undefined;
+  const ca = obj(d.capa), capa = ca && num(ca.wh, 0, 1e6) !== undefined && num(ca.pct, 0, 1e5) !== undefined ? { wh: ca.wh, pct: ca.pct } : undefined;
 
   const battR = Array.isArray(d.battR) ? d.battR.slice(-365).filter((h) => obj(h) && /^\d{4}-\d{2}-\d{2}$/.test(h.d) && num(h.r, 0.02, 1) !== undefined && int(h.n, 1, 1e6) !== undefined).map((h) => ({ d: h.d, r: h.r, n: h.n })) : undefined;
   const trips = (Array.isArray(r.trips) ? r.trips : []).map(trip).filter(Boolean);
@@ -52,9 +53,15 @@ export function sanitize(raw, opts) {
     if (keep.has(start) && Array.isArray(v)) samples[start] = v.slice(0, MAX_SAMPLES).filter((x) => Array.isArray(x) && x.length === 7 && x.every((y) => y === null || Number.isInteger(y))).map((x) => [...x]);
   }
   return {
-    data: clean({ prefs, style, custom, gcal, tires, records, chronoLast: Object.keys(chronoLast ?? {}).length === 3 ? chronoLast : undefined, cons, battR }),
+    data: clean({ prefs, style, custom, gcal, tires, records, chronoLast: Object.keys(chronoLast ?? {}).length === 3 ? chronoLast : undefined, cons, capa, battR }),
     trips, samples, at: num(Date.parse(r.date), ...TIME) ?? null,
   };
+}
+
+// Conso par mode : { 0..3: { wh, km } }
+function consModes(m) {
+  const out = Object.entries(obj(m) ?? {}).filter(([k, x]) => /^[0-3]$/.test(k) && num(obj(x)?.wh, 0, 1e5) !== undefined && num(x.km, 0, 1e4) !== undefined).map(([k, x]) => [k, { wh: x.wh, km: x.km }]);
+  return out.length ? Object.fromEntries(out) : undefined;
 }
 
 function trip(t) {
@@ -63,7 +70,7 @@ function trip(t) {
   return clean({
     start: t.start, end: num(t.end, ...TIME) ?? t.start, last: num(t.last, ...TIME), dist: num(t.dist, 0, 2000) ?? 0, moveSec: num(t.moveSec, 0, 864e3) ?? 0,
     avg: num(t.avg, 0, 100) ?? 0, vmax: num(t.vmax, 0, 100) ?? 0, gmax: num(t.gmax, 0, 5) ?? 0, tmax: n(t.tmax, 200), bmin: n(t.bmin, 100),
-    bstart: n(t.bstart, 100), wmax: num(t.wmax, 0, 1e4) ?? 0, wh: num(t.wh, 0, 1e5), filled: num(t.filled, 0, 2000),
+    bstart: n(t.bstart, 100), bend: num(t.bend, 0, 100), wmax: num(t.wmax, 0, 1e4) ?? 0, wh: num(t.wh, 0, 1e5), filled: num(t.filled, 0, 2000),
   });
 }
 

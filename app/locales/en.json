@@ -28,7 +28,7 @@
  "bh.cell": "voltage per cell",
  "bh.days": "{n} d",
  "bh.hist": "history",
- "bh.note": "Measured during acceleration, without sending anything to the scooter. An ageing battery shows rising resistance. It is only a hint: temperature and charge level make it vary.",
+ "bh.note": "Resistance is measured while accelerating, without sending anything to the scooter. An ageing battery has a rising resistance. This is only a hint: temperature and charge make it vary.",
  "bh.r": "internal resistance",
  "bh.title": "Battery health (estimate)",
  "bh.trend": "Change: {p} % since {d}.",
@@ -235,7 +235,7 @@
  "prof.zero": "zero-start",
  "range.attr": "Weather data:",
  "range.cache": "Weather {t} °C · {h} h ago",
- "range.detail": "Formula: battery × 720 Wh × 90% usable × cold effect ({t} °C) × tyres ÷ your consumption. Your recent consumption: {wh} Wh/km (over {km} km).",
+ "range.detail": "Formula: battery × {e} × cold effect ({t} °C) × tyres ÷ your consumption. Your recent consumption, all modes: {wh} Wh/km (over {km} km).",
  "range.live": "Weather {t} °C",
  "range.season": "Seasonal estimate: {t} °C",
  "range.wxFail": "Weather unavailable: seasonal estimate used",
@@ -449,5 +449,11 @@
  "back.done": "Starting point kept on this phone",
  "back.unpinned": "The starting point will follow your next charge",
  "back.noGps": "No recent GPS position: connect to the scooter, outdoors",
- "back.gpsOff": "First turn on \"Keep the GPS trace\" in More → Display"
+ "back.gpsOff": "First turn on \"Keep the GPS trace\" in More → Display",
+ "bh.cap": "measured capacity",
+ "bh.capWait": "Capacity: the app needs to see you use about 20% of battery.",
+ "bh.capTxt": "Capacity: about {p}% of the advertised {w} Wh, from the energy drawn for each % of battery. The range uses it.",
+ "range.byMode": "With {b}% battery",
+ "range.capNew": "720 Wh × 90% usable",
+ "range.capOwn": "{w} Wh measured on your battery × 95%"
 }
