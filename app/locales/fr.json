@@ -499,5 +499,6 @@
  "last.full": "Batterie pleine",
  "last.on": "le {d}",
  "csv.trips": "Départ|Arrivée|Distance (km)|En mouvement (min)|Vitesse moyenne (km/h)|Vitesse max (km/h)|Force G max|Moteur max (°C)|Batterie au départ (%)|Batterie à l'arrivée (%)|Puissance max (W)|Énergie (Wh)|Consommation (Wh/km)|Coût (€)",
- "csv.samples": "Heure|Vitesse (km/h)|Batterie (%)|Puissance (W)|Moteur (°C)|Latitude|Longitude"
+ "csv.samples": "Heure|Vitesse (km/h)|Batterie (%)|Puissance (W)|Moteur (°C)|Latitude|Longitude",
+ "trips.more": "Afficher {n} de plus"
 }

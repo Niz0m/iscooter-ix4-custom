@@ -207,3 +207,17 @@ test('exports CSV : liste des trajets et détail', async ({ page }) => {
   await page.locator('#tripList button').first().click();
   const one = await read('#tdCsv'); expect(one[1]).toBe('2026-12-01 08:00:00;10,5;90;200;30;0,1;0,2');
 });
+
+test('longue liste : par mois, 30 trajets à la fois, le reste sur demande', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ix4.toured', 'true'));
+  await page.goto('./');
+  await page.evaluate(async () => {
+    const { addTrip } = await import('/store.js');
+    for (let i = 0; i < 40; i++) { const start = new Date(2026, 9, 30 - i, 8).getTime(); await addTrip({ start, end: start + 600e3, dist: 1, moveSec: 600, avg: 6, vmax: 20, gmax: 0, tmax: 30 }); } // 30 en octobre, 10 en septembre
+  });
+  await goTab(page, 'trips');
+  const btn = page.locator('#tripList .tripbtn'), month = page.locator('#tripList .month');
+  await expect(btn).toHaveCount(30); await expect(month).toHaveCount(1); await expect(month).toContainText('Octobre 2026'); await expect(month).toContainText('30,0 km · 30 trajets');
+  await expect(page.locator('#tripMore')).toHaveText('Afficher 10 de plus'); await page.locator('#tripMore').click();
+  await expect(btn).toHaveCount(40); await expect(month).toHaveCount(2); await expect(page.locator('#tripMore')).toBeHidden(); await expect(btn.nth(30)).toBeFocused();
+});

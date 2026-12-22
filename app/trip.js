@@ -117,14 +117,21 @@ function resetTrip(discard = false) { // discard : trajet jeté, ses échantillo
 const hhmmDur = (s) => `${Math.floor(s / 3600)} h ${String(Math.floor(s / 60) % 60).padStart(2, '0')}`; // total : « 1 h 05 », plus clair que 65:00
 const sumTxt = (r) => { const u = UNITS[U()]; return `${nf(dst(r.km), 1)} ${u.dist} · ${r.n === 1 ? t('trips.one') : t('trips.many', { n: r.n })} · ${hhmmDur(r.moveSec)}${r.wh >= 1 && prefs.kwh ? ` · ≈ ${euro(costOf(r.wh, prefs.kwh))}` : ''}`; };
 
+const PAGE = 30; // trajets dessinés d'un coup
+let shown = PAGE;
+const monthOf = (ms) => { const s = new Date(ms).toLocaleDateString(lang, { month: 'long', year: 'numeric' }); return s[0].toUpperCase() + s.slice(1); };
 export async function renderTrips() {
   hooks.renderBackup?.();
   const list = await allTrips(), u = UNITS[U()], now = Date.now();
-  $('tripList').innerHTML = list.map((x) => `<li><button type="button" class="card tripbtn" data-start="${x.start}"><div class="k">${new Date(x.start).toLocaleString(lang)}</div>
+  const months = new Map(), mk = (ms) => { const d = new Date(ms); return d.getFullYear() * 12 + d.getMonth(); };
+  for (const x of list) { const k = mk(x.start); if (!months.has(k)) months.set(k, []); months.get(k).push(x); }
+  const head = (x) => { const l = months.get(mk(x.start)); return l[0] === x ? `<li class="month"><h3>${monthOf(x.start)}</h3><small>${sumTxt(periodStats(l, now, 'all'))}</small></li>` : ''; }; // au-dessus du 1er trajet du mois
+  $('tripList').innerHTML = list.slice(0, shown).map((x) => `${head(x)}<li><button type="button" class="card tripbtn" data-start="${x.start}"><div class="k">${new Date(x.start).toLocaleString(lang)}</div>
     <div class="t"><div><b>${nf(dst(x.dist), 1)} ${u.dist}</b>${t('trips.dist')}</div><div><b>${hm(x.moveSec)}</b>${t('trips.moving')}</div>
     <div><b>${nf(spd(x.avg))} ${u.speed}</b>${t('trips.avg')}</div><div><b>${nf(spd(x.vmax))} ${u.speed}</b>${t('trips.max')}</div>
     <div><b>${nf(x.gmax, 2)} G</b>${t('trips.gmax')}</div><div><b>${x.tmax ?? '--'} °C</b>${t('trips.tmax')}</div></div></button></li>`).join('')
     || `<li class="note">${t('trips.none')}</li>`;
+  const rest = list.length - shown; $('tripMore').hidden = rest <= 0; if (rest > 0) $('tripMore').textContent = t('trips.more', { n: Math.min(rest, PAGE) });
   if (list.length) keepStorage();
   $('clearTrips').hidden = !list.length; $('expCsv').parentElement.hidden = !list.length; $('tripSum').hidden = !list.length;
   $('tripAll').textContent = t('trips.all', { v: sumTxt(periodStats(list, now, 'all')) });
@@ -152,11 +159,12 @@ function renderWeeks(list, now) {
   }));
   pick(kept < 0 ? ws.length - 1 : kept); if (focus) box.children[kept < 0 ? ws.length - 1 : kept].focus();
 }
+$('tripMore').onclick = async () => { const from = shown; shown += PAGE; await renderTrips(); $('tripList').querySelectorAll('.tripbtn')[from]?.focus(); };
 $('tripList').addEventListener('click', (e) => { const b = e.target.closest('[data-start]'); if (b) openTrip(+b.dataset.start, renderTrips); });
 
 $('expCsv').onclick = async () => download('trajets-ix4.csv', tripsCSV(await allTrips(), { lang, head: t('csv.trips'), kwh: prefs.kwh }), 'text/csv');
 $('expJson').onclick = async () => download('trajets-ix4.json', JSON.stringify(await allTrips(), null, 2), 'application/json');
 $('save').onclick = saveTrip;
 confirm2($('reset'), () => { resetTrip(true); toast(t('trip.reset')); });
-confirm2($('clearTrips'), async () => { await clearTrips(); renderTrips(); toast(t('trips.cleared')); });
+confirm2($('clearTrips'), async () => { await clearTrips(); shown = PAGE; renderTrips(); toast(t('trips.cleared')); });
 confirm2($('resetRec'), () => { records.vmax = 0; records.gps = 0; records.chrono = {}; st.chronoLast = null; st.chronoZero = false; ls.put('records', records); ls.put('chronoLast', null); cache.clear(); toast(t('rec.done')); });
