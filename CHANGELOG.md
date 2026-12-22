@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
 
 ### Fixed
+- Trames reçues en deux paquets Bluetooth : elles sont recollées. Avant, elles étaient ignorées.
 - Force G : tourner le téléphone en roulant affichait plus de 1 G et faussait le G max du trajet.
 - G max : bouger le téléphone à la main, à l'arrêt, ne compte plus.
 - Contrôle d'usure des pneus : chaque vérification de pression le remettait à zéro, il ne venait presque jamais.

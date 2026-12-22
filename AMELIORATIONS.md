@@ -22,7 +22,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 ## À faire, par valeur pour l'utilisateur
 
-13. **Trames coupées** : recoller une trame reçue en deux morceaux.
 14. **Nuit automatique** au coucher du soleil.
 15. **Alerte « Vitesse illisible »** : elle reste affichée jusqu'au rechargement après une seule trame abîmée.
 
@@ -42,6 +41,7 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 | 2026-12-22 | Kilomètres par semaine en barres, total depuis le début, coût de l'électricité. | onglet Trajets : toucher une barre. Plus → Affichage : le prix du kWh. |
 | 2026-12-22 | Compteur contre GPS : écart moyen en %, mesuré à vitesse stable. | rouler une minute à vitesse stable, dehors, écran allumé, puis Plus → Records. |
 | 2026-12-22 | Courbes d'un trajet à toucher, et tracé GPS coloré par la vitesse. | Trajets → un trajet : glisser le curseur, ou le doigt sur une courbe. |
+| 2026-12-22 | Trames coupées recollées : l'affichage marche aussi si la trottinette envoie une trame en deux paquets Bluetooth. | rien à faire. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué
@@ -58,3 +58,4 @@ Rien.
 - Zéro automatique : essayé avec des mesures calculées, pas avec un vrai capteur sur la route.
 - Voix écran éteint : à essayer sur ton téléphone.
 - Écart avec le GPS : calcul essayé avec des vitesses inventées, pas avec un vrai GPS.
+- Trames en deux paquets : essayé avec des trames découpées au hasard. Je ne sais pas si l'iX4 le fait vraiment. Si elle tronque la trame au lieu d'envoyer la suite, rien ne change.

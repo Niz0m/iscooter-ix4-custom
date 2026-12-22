@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeLink, makeWatch, bleError, BACKOFF } from '../app/ble.js';
+import { buildFrame, makeFramer } from '../app/protocol.js';
 
 const tick = () => new Promise((r) => setImmediate(r));
 function fakeDevice({ fail = 0 } = {}) {
@@ -37,7 +38,8 @@ test('connexion : notifications actives, écriture possible, trames reçues', as
   await link.open(d);
   assert.ok(link.connected()); assert.deepEqual(states, ['wait', 'on']); assert.equal(d.calls.notify, 1);
   await link.write(new Uint8Array([1, 2])); assert.equal(d.calls.written.length, 1);
-  d.push([0x1a, 0xa1]); assert.deepEqual(frames, [[0x1a, 0xa1]]);
+  const f = [...buildFrame(0x20, 0x03, Array(18).fill(7))];
+  d.push(f.slice(0, 20)); assert.equal(frames.length, 0); d.push(f.slice(20)); assert.deepEqual(frames, [f]); // coupée en deux par le Bluetooth
 });
 
 test('deux demandes en même temps : une seule connexion GATT en cours', async () => {
@@ -158,4 +160,20 @@ test('appli cachée : la liaison muette n\'est pas coupée (elle ne pourrait pas
   const w = makeWatch(); w.start(0); const out = [];
   for (let t = 0; t <= 20000; t += 500) { const x = w.check(t, t < 15000); if (x) out.push([t, x]); }
   assert.deepEqual(out, [[3000, 'stall'], [15000, 'restart']]);
+});
+
+test('trames recollées : coupées, collées, bout perdu, faux début dans les données', () => {
+  const A = [...buildFrame(0x20, 0x03, Array.from({ length: 18 }, (_, i) => i))], B = [...buildFrame(0x21, 0x03, [0x1a, 0xa1, 200, 1, 2, 0x1a])];
+  const run = (...parts) => { const f = makeFramer(); return parts.flatMap((p) => f(Uint8Array.from(p))).map((x) => [...x]); };
+  assert.deepEqual(run(A, B), [A, B]);
+  for (let k = 2; k < A.length; k++) assert.deepEqual(run(A.slice(0, k), A.slice(k)), [A]); // coupée n'importe où
+  assert.deepEqual(run([...A, ...B.slice(0, 7)], B.slice(7)), [A, B]);
+  assert.deepEqual(run(A.slice(0, 20), B, A), [A.slice(0, 20), B, A]); // fin perdue : seule cette trame l'est, et le bout reste dans le journal
+  assert.deepEqual(run(A.slice(0, 20), A.slice(0, 20), A.slice(20)), [A.slice(0, 20), A]);
+  const long = [...A]; long[4] = 60;
+  assert.deepEqual(run(long, B), [long, B]); // longueur abîmée : la bonne trame suivante n'attend pas
+  assert.deepEqual(run([1, 2, 3], A), [[1, 2, 3], A]); // message inconnu : gardé pour le journal
+  let seed = 7; const rnd = (n) => (seed = (seed * 16807) % 2147483647) % n, all = Array.from({ length: 60 }, (_, i) => (i % 2 ? A : B)), bytes = all.flat(), parts = [];
+  for (let i = 0; i < bytes.length;) { const n = 2 + rnd(19); parts.push(bytes.slice(i, i + n)); i += n; }
+  assert.deepEqual(run(...parts), all); // découpage au hasard
 });
