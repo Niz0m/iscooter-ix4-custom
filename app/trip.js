@@ -5,7 +5,7 @@ import { cache, toast, confirm2 } from './ui.js';
 import { t, lang } from './i18n.js';
 import { UNITS, tripStale, tripHasContent, finishTrip, localDay, tempFactor } from './calc.js';
 import { allTrips, addTrip, clearTrips, getSamples, putSamples, deleteTrip } from './store.js';
-import { currentTemp } from './sensors.js';
+import { currentTemp, flushG } from './sensors.js';
 import { makeRide, fillGap } from './ride.js';
 import { downsample, minMax, whFromSamples, periodStats, toGPX, samplesCSV, pathPoints, linePoints } from './tripstats.js';
 
@@ -102,6 +102,7 @@ async function saveTrip() {
   if (!real()) return toast(t('trip.demo'));
   if (trip.dist < 0.01 && trip.moveSec < 5) return toast(t('trip.empty'));
   if (sampOk && st.samples.length) await putSamples(trip.start, st.samples);
+  flushG();
   try { await addTrip(finishTrip(trip, Date.now())); } catch { return toast(t('trip.saveFail')); } // trajet gardé à l'écran
   resetTrip(); toast(t('trip.saved'));
 }

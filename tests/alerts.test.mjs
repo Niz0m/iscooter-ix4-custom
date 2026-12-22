@@ -1,7 +1,7 @@
 // Alertes de conduite : une annonce au franchissement du seuil, réarmée seulement avec une marge.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeAlerter, REPEAT_MS } from '../app/alerts.js';
+import { makeAlerter, makeMilestones, REPEAT_MS } from '../app/alerts.js';
 
 const base = { battery: 50, battLow: 20, speed: 10, over: 30, motorTemp: 40, warn: 80, hot: 100 };
 
@@ -41,4 +41,15 @@ test('moteur : chaud puis brûlant', () => {
 
 test('données absentes : rien', () => {
   assert.deepEqual(makeAlerter()({ battLow: 20, over: 30, warn: 80, hot: 100 }, 0), []);
+});
+
+test('point de route : une annonce par palier, rien à la reprise, après une remise à zéro ou trop tard', () => {
+  const f = makeMilestones();
+  assert.equal(f(7.3, 0, 'a'), null); // coupé
+  assert.equal(f(7.3, 2, 'a'), null); assert.equal(f(7.9, 2, 'a'), null); assert.equal(f(8.01, 2, 'a'), 8); assert.equal(f(7.98, 2, 'a'), null);
+  assert.equal(f(8.01, 2, 'a'), null); // distance corrigée : pas deux fois
+  assert.equal(f(13, 2, 'a'), null); assert.equal(f(14.1, 2, 'a'), 14); // rattrapé après une coupure : 12 km est loin derrière
+  assert.equal(f(0.1, 2, 'b'), null); assert.equal(f(2, 2, 'b'), 2); // autre trajet
+  assert.equal(f(7.3, 2, 'a'), null); // retour au premier
+  assert.equal(f(7.5, 1, 'a'), null); assert.equal(f(8, 1, 'a'), 8); // réglage changé en route
 });

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.4.0] — non publiée
 
 ### Added
+- Point de route à voix haute, tous les 1, 2, 5 ou 10 km : distance, batterie, autonomie. Une alerte passe toujours avant.
 - Force G : le zéro se refait tout seul à chaque arrêt, téléphone immobile. Plus besoin de recalibrer après avoir bougé le support.
 - Entretien : visserie tous les 300 km, freins et usure des pneus tous les 500 km, avec la date du dernier contrôle.
 - Autonomie apprise : l'appli mesure la capacité réelle de la batterie (énergie sortie par %) et la consommation dans chaque mode.

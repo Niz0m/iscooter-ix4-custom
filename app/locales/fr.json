@@ -472,5 +472,14 @@
  "care.see": "Voir",
  "care.bannerT": "Contrôle à faire :",
  "tire.noValue": "pression non notée",
- "g.auto": "Se règle tout seul au prochain arrêt"
+ "g.auto": "Se règle tout seul au prochain arrêt",
+ "pref.say": "Point de route à voix haute",
+ "pref.sayOff": "Jamais",
+ "pref.sayEvery": "Tous les {d} {u}",
+ "pref.sayNote": "Distance, batterie et autonomie, lues pendant le trajet : pas besoin de regarder l'écran. Garde tes oreilles libres : utilise le haut-parleur du téléphone.",
+ "track.km": "km",
+ "track.mi": "miles",
+ "track.batt": "Batterie {b} %.",
+ "track.range": "Autonomie {a} à {b} {u}.",
+ "track.mi1": "mile"
 }
