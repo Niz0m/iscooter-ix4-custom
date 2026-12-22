@@ -23,23 +23,24 @@ export function makeRide() {
     power(now) { const dt = tP == null ? Infinity : (now - tP) / 1000; tP = now; return dt > GAP_S ? 0 : dt; },
     /** Juste après un trou : le compteur de la trottinette n'a pas encore parlé. */
     settling: (now) => gapAt != null && now - gapAt < GIVE_UP_MS,
-    /** Compteur de la trottinette (km, pas de 0,1). `trip.ctr` garde le repère d'un trou à l'autre, même appli relancée.
-     *  Renvoie la distance manquée pendant le trou (0 le plus souvent). */
+    /** Compteur de la trottinette (km, pas de 0,1). `trip.ctr` garde le repère d'un trou à l'autre, même appli relancée :
+     *  distance du trajet (d) à l'instant exact où le compteur est passé à `tick`. `open` : trou pas encore compté au plus juste.
+     *  Renvoie la distance à ajouter (0 le plus souvent) : une estimation dès le retour, puis sa correction au dixième suivant. */
     counter(now, wall, c, trip) {
       if (gapAt != null && now - gapAt < SETTLE_MS) return 0;
       const gap = gapAt != null, k = trip.ctr; gapAt = null;
-      let miss = 0;
-      if (k && gap && c > k.c) {
-        const sec = (wall - k.at) / 1000;
-        // Le compteur vaut entre c et c + 0,1 : on prend le milieu. Repère : dernier changement de dixième vu.
-        const km = c + 0.05 - (k.tick + trip.dist - k.d);
-        if (km > 0 && km <= (MAX_KMH * sec) / 3600 + 0.1 && (sec * 1000 <= TRIP_GAP_MS || km / (sec / 3600) >= RIDING_KMH)) miss = km;
+      const anchor = (add) => { trip.ctr = { c, tick: c, d: trip.dist + add, at: wall, open: false }; return add; };
+      const restart = () => { trip.ctr = { c, tick: c + 0.05, d: trip.dist, at: wall, open: false }; return 0; }; // le compteur vaut entre c et c + 0,1
+      if (!k || c < k.c) return restart();
+      const since = trip.dist - k.d, sec = (wall - k.at) / 1000;
+      if (!gap) {
+        if (c > k.c) return anchor(k.open ? c - k.tick - since : 0); // passage au dixième suivant vu en direct : instant exact
+        k.at = wall; return 0;
       }
-      const d = trip.dist + miss;
-      if (!k || gap || c < k.c) trip.ctr = { c, tick: c + 0.05, d, at: wall };
-      else if (c > k.c) trip.ctr = { c, tick: c, d, at: wall };
-      else k.at = wall;
-      return miss;
+      const moved = c > k.c, km = moved ? c + 0.05 - k.tick - since : 0;
+      if (moved && (km > (MAX_KMH * sec) / 3600 + 0.15 || (sec * 1000 > TRIP_GAP_MS && km / (sec / 3600) < RIDING_KMH))) return restart();
+      trip.ctr = { ...k, c, at: wall, open: true };
+      return km;
     },
     reset() { tS = tP = gapAt = null; v0 = 0; },
   };

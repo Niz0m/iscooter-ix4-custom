@@ -94,3 +94,22 @@ test('appli fermée 10 min en route : la distance manquée est reprise sur le co
   await expect(page.locator('#dur')).toHaveText('12:09'); // 3 min + 3,05 km à la moyenne du trajet (20 km/h)
   await expect(page.locator('.toast')).toContainText('3,1 km');
 });
+
+test('garée 2 h, puis départ pendant une coupure : la distance va au nouveau trajet, l\'ancien est rangé', async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = Date.now(); // dernier mouvement il y a 2 h, mais liaison encore vue il y a 2 min
+    localStorage.setItem('ix4.trip', JSON.stringify({ start: now - 7800e3, last: now - 7200e3, dist: 5, moveSec: 900, vmax: 25, gmax: 0, tmax: 30, bmin: 90, wmax: 300, wh: 75, bstart: 92, ctr: { c: 5, tick: 5, d: 5, at: now - 120e3 } }));
+    window.__km = 5.9;
+  });
+  await page.goto('./'); await connect(page);
+  await expect(page.locator('#trip')).toHaveText('1,0', { timeout: 5000 }); // 0,95 km, pas 5,95
+  await page.evaluate(() => { location.hash = 'trips'; });
+  await expect(page.locator('#tripList')).toContainText('5,0 km');
+});
+
+test('écran éteint (minuteurs arrêtés) : le Boost finit quand même à l\'heure, grâce aux trames', async ({ page }) => {
+  await page.addInitScript(() => { const s = window.setInterval; window.setInterval = (f, ms, ...a) => (ms === 1000 ? 0 : s(f, ms, ...a)); });
+  await page.goto('./'); await connect(page); await boost(page);
+  await page.evaluate(() => { const n = Date.now; Date.now = () => n() + 60e3; }); // 30 s de Boost écoulées
+  await expect.poll(() => scooter(page), { timeout: 8000 }).toBe('mode 1, 30 km/h');
+});

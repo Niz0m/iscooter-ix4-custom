@@ -28,7 +28,13 @@ function rollTrip() {
   if (!tripHasContent(old)) return;
   (oldS.length && sampOk ? putSamples(old.start, oldS) : Promise.resolve()).then(() => addTrip(finishTrip(old))).then(() => { toast(t('trip.autoSaved', { d: new Date(old.start).toLocaleDateString(lang) })); if (!$('v-trips').hidden) renderTrips(); }, () => toast(t('trip.saveFail')));
 }
-if (tripStale(st.trip, Date.now()) && tripHasContent(st.trip)) rollTrip(); // au lancement : trajet d'hier jamais terminé
+// Au lancement : trajet d'hier jamais terminé, rangé tout de suite. Trajet du jour : appli peut-être fermée en route, on laisse 1 min
+// pour se reconnecter, le compteur de la trottinette dira s'il faut le continuer.
+if (tripStale(st.trip, Date.now()) && tripHasContent(st.trip)) {
+  const old = st.trip, at = old.ctr?.at;
+  if (at && Date.now() - at < 3 * 3600e3 && localDay(at) === localDay(Date.now())) setTimeout(() => { if (st.trip === old && !real() && tripStale(old, Date.now())) rollTrip(); }, 60e3);
+  else rollTrip();
+}
 if (st.trip.last) { // trajet repris après un rechargement : on retrouve ses échantillons
   sampOk = false;
   const t0 = st.trip.start;
@@ -67,11 +73,15 @@ export function onSpeed(now, sp) {
 }
 /** Trame de puissance et de compteurs : énergie, et distance manquée pendant une coupure. */
 export function onPower(now, r) {
-  const dt = ride.power(now), trip = st.trip;
+  const dt = ride.power(now), trip = st.trip; // trajet d'avant une éventuelle clôture
   if (dt && r.power != null) { cons.add(r.power, S.speed ?? 0, dt); trip.wh = (trip.wh || 0) + (Math.max(0, r.power) * dt) / 3600; }
   if (!real() || r.trip == null) return;
-  const wall = Date.now(), from = trip.ctr?.at ?? wall, km = ride.counter(now, wall, r.trip, trip);
-  if (km <= 0) return;
+  const wall = Date.now(), k = trip.ctr, from = k?.at ?? wall;
+  if (k && r.trip > k.c && tripStale(trip, k.at)) { rollTrip(); st.trip.ctr = { ...k, d: k.d - trip.dist }; } // garée plus de 20 min avant ce trou : il compte pour le nouveau trajet
+  addMissed(st.trip, ride.counter(now, wall, r.trip, st.trip), from, wall);
+}
+function addMissed(trip, km, from, wall) {
+  if (!km) return;
   if (!trip.last) trip.start = from;
   fillGap(trip, km, (wall - from) / 1000); trip.last = wall;
   if (km >= 0.2) toast(t('trip.filled', { d: nf(dst(km), 1), u: UNITS[U()].dist }));
