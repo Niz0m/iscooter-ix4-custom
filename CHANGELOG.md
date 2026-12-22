@@ -30,6 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
 
 ### Fixed
+- Préchauffage et coupure d'Extrême : la vitesse ne remonte plus si un mode plus lent a été choisi entre-temps.
+  Une petite coupure Bluetooth ne relance plus le préchauffage en roulant.
 - Téléphone qui se réveille en roulant : les trames arrivées d'un coup pouvaient ressembler à un double appui et lancer un Boost, ou créer un record de chrono à 0,0 s.
 - Pression des pneus : 25 tapé au lieu de 2,5 était accepté et faussait l'autonomie. Trop bas ou trop haut : l'appli le dit.
 - Boost : un appui sur « Arrêter » pendant l'envoi des réglages du départ était refusé, et le Boost continuait.

@@ -300,7 +300,7 @@
  "set.warmOff": "Disable warm-up",
  "set.warmOn": "Enable warm-up",
  "set.warmSub": "Gentle ECO until 30 °C, then the chosen profile",
- "set.warmTxt": "On each connection, while the motor is cold: ECO mode (25 km/h, soft acceleration), Boost blocked. At 30 °C (or after 10 min) the chosen profile is applied and you can go above 25 km/h.",
+ "set.warmTxt": "On each connection, while the motor is cold: ECO mode (25 km/h, soft acceleration), Boost blocked. At 30 °C (or after 10 min) the chosen profile is applied and you can go above 25 km/h. If you pick something slower meanwhile, your choice stays.",
  "splash.sub": "DASHBOARD",
  "sport.boost": "Boost: full speed for a few seconds, then back to your setting",
  "sport.modes": "Riding mode: tap to change",

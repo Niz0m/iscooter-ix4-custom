@@ -300,7 +300,7 @@
  "set.warmOff": "Couper le préchauffage",
  "set.warmOn": "Activer le préchauffage",
  "set.warmSub": "ÉCO doux jusqu'à 30 °C, puis le profil choisi",
- "set.warmTxt": "À chaque connexion, tant que le moteur est froid : mode ÉCO (25 km/h, accélération douce), Boost bloqué. À 30 °C (ou après 10 min) le profil choisi est appliqué et on peut dépasser 25 km/h.",
+ "set.warmTxt": "À chaque connexion, tant que le moteur est froid : mode ÉCO (25 km/h, accélération douce), Boost bloqué. À 30 °C (ou après 10 min) le profil choisi est appliqué et on peut dépasser 25 km/h. Si tu choisis plus lent entre-temps, ton choix reste.",
  "splash.sub": "TABLEAU DE BORD",
  "sport.boost": "Boost : pleine vitesse quelques secondes, puis retour au réglage",
  "sport.modes": "Mode de conduite : touche pour changer",

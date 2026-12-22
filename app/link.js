@@ -153,7 +153,7 @@ navigator.bluetooth?.getDevices?.().then((ds) => {
 navigator.bluetooth?.addEventListener?.('availabilitychanged', (e) => { if (e.value && link.wanted && !ble()) link.reconnect(); });
 export function onLinkChange() {
   set('discTxt', t(st.simTimer ? 'btn.stopDemo' : st.manualOn ? 'btn.stopManual' : 'btn.disconnect'));
-  if (!ble() && !st.simTimer) ctl.warmReset(); // prochaine connexion = nouveau préchauffage
+  if (!ble() && !st.simTimer && !link.wanted) ctl.warmReset(); // prochaine connexion = nouveau préchauffage ; petite coupure : on continue
   wakeSync(); hooks.render();
   if (!linked()) hooks.maybeApplyUpdate();
 }
