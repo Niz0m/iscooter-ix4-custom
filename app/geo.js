@@ -64,3 +64,16 @@ export function makeGpsCheck(saved) {
     pct: () => (s.n >= 50 ? (s.v / s.g - 1) * 100 : null),
   };
 }
+
+/** Hauteur du soleil en degrés (négative sous l'horizon), à 0,1° près. Formule courte de l'Observatoire naval américain. */
+export function sunAlt(p, ms) {
+  const d = ms / 864e5 - 10957.5, g = (357.529 + 0.98560028 * d) * RAD, L = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, e = 23.439 * RAD;
+  const dec = Math.asin(Math.sin(e) * Math.sin(L)), ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+  const h = (280.46062 + 360.98564737 * d + p.lon) * RAD - ra, lat = p.lat * RAD;
+  return Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(h)) / RAD;
+}
+/** Fait-il nuit ? Entre le coucher et le lever du soleil. Sans position connue : de 19 h à 7 h. */
+export function isNight(p, date) {
+  if (p?.lat == null) { const h = date.getHours(); return h >= 19 || h < 7; }
+  return sunAlt(p, date.getTime()) < -0.833;
+}

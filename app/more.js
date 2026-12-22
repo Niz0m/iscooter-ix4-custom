@@ -7,7 +7,8 @@ import { UNITS, TIRE_PROFILES, REMIND_DAYS, hexRgb, rgbHex, lum, contrast, reada
 import { ctl } from './link.js';
 import { renderWake } from './sensors.js';
 import { renderCare } from './care.js';
-import { forgetPlaces } from './park.js';
+import { forgetPlaces, place } from './park.js';
+import { isNight } from './geo.js';
 import { drawGauge, startSweep } from './dash.js';
 import { allTrips, addTrip, getSamples, putSamples } from './store.js';
 import { cellV, median, trend, CAP_NEW } from './battery.js';
@@ -49,26 +50,31 @@ const PROFILES_UI = {
   sun: { arr: 'flow', cols: 2, pal: 'sun', g: ['#0047a0', '#b06a00', '#c4001d'], tiles: ['batt', 'range', 'temp', 'trip'] },
 };
 const ACCENT = { green: '#30d158', red: '#ff375f' }; // neon : couleurs de base ; night/sun : palette complète en CSS
-const STYLE0 = { profile: 'ecran', accent: null, anim: true, size: 'm', side: 'left', hide: [] };
+const STYLE0 = { profile: 'ecran', accent: null, anim: true, size: 'm', side: 'left', hide: [], nightAuto: false };
 let sty = { ...STYLE0, ...ls.get('style', {}) };
 if (!PROFILES_UI[sty.profile]) sty.profile = 'ecran'; // anciens réglages (ambiances 1.4)
-export function applyStyle() {
+let dark = false; // couleurs de nuit posées par l'heure (la disposition choisie reste)
+export function applyStyle(colorsOnly = false) {
   const key = ctl.bridage() ? 'daily' : sty.profile, P = PROFILES_UI[key], r = document.documentElement.style, body = document.body;
-  Object.assign(body.dataset, { profile: key, arr: P.arr, pal: P.pal, size: sty.size, side: sty.side });
+  dark = sty.nightAuto && isNight(place(), new Date());
+  const { pal, g } = dark ? PROFILES_UI.night : P;
+  Object.assign(body.dataset, { profile: key, arr: P.arr, pal, size: sty.size, side: sty.side });
   r.setProperty('--cols', P.cols);
-  const acc = sty.accent || ACCENT[P.pal];
+  const acc = sty.accent || ACCENT[pal];
   ['--neon', '--neon-d', '--on-neon', '--c-mid', '--c-hi'].forEach((v) => r.removeProperty(v));
   const css = getComputedStyle(body), col = (v) => hexRgb(css.getPropertyValue(v).trim() || '#000000');
-  if (acc && P.pal !== 'night' && P.pal !== 'sun') { // couleur choisie rendue lisible sur le thème (clair ou sombre)
+  if (acc && pal !== 'night' && pal !== 'sun') { // couleur choisie rendue lisible sur le thème (clair ou sombre)
     const bg = col('--panel3'), c = readable(hexRgb(acc), bg), hex = rgbHex(c); // --panel3 : le fond le plus proche du texte (boutons, cases cochées)
     r.setProperty('--neon', hex); r.setProperty('--neon-d', hex + (lum(bg) > 0.4 ? '1f' : '33'));
     r.setProperty('--on-neon', contrast(c, [0, 0, 0]) > contrast(c, [255, 255, 255]) ? '#000' : '#fff');
   }
-  document.querySelectorAll('#grad stop').forEach((s, i) => s.setAttribute('stop-color', P.g[i]));
+  document.querySelectorAll('#grad stop').forEach((s, i) => s.setAttribute('stop-color', g[i]));
   const page = col('--bg'); // chiffre de vitesse aux couleurs de l'anneau, assez foncé / clair pour rester lisible
-  r.setProperty('--c-mid', rgbHex(readable(hexRgb(P.g[1]), page, 3))); r.setProperty('--c-hi', rgbHex(readable(hexRgb(P.g[2]), page, 3)));
+  r.setProperty('--c-mid', rgbHex(readable(hexRgb(g[1]), page, 3))); r.setProperty('--c-hi', rgbHex(readable(hexRgb(g[2]), page, 3)));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = rgbHex(page); }); // barre du téléphone : même fond
+  r.background = rgbHex(page); r.colorScheme = pal === 'night' ? 'dark' : pal === 'sun' ? 'light' : ''; // rebond du défilement et menus : pas de blanc la nuit
   $('sideSel').closest('.field').hidden = P.arr !== 'sport'; // ne sert qu'au profil Sport
-  $('accentIn').closest('.field').hidden = P.pal === 'night' || P.pal === 'sun'; // palettes fixes : la couleur n'y change rien
+  $('accentIn').closest('.field').hidden = pal === 'night' || pal === 'sun'; // palettes fixes : la couleur n'y change rien
   document.querySelectorAll('[data-tile]').forEach((el) => {
     const i = P.tiles.indexOf(el.dataset.tile);
     el.hidden = i < 0 || sty.hide.includes(el.dataset.tile); el.style.order = i;
@@ -77,7 +83,7 @@ export function applyStyle() {
   const WIDE = key === 'tech' ? ['range', 'chrono'] : ['range', 'chrono', 'g'];
   const singles = [...document.querySelectorAll('[data-tile]')].filter((el) => !el.hidden && !WIDE.includes(el.dataset.tile)).sort((a, b) => a.style.order - b.style.order);
   singles.forEach((el, i) => el.classList.toggle('fill', P.cols === 2 && P.arr !== 'sport' && singles.length % 2 === 1 && i === singles.length - 1));
-  document.querySelector('details.more').open = !!P.more;
+  if (!colorsOnly) document.querySelector('details.more').open = !!P.more; // couleurs seules (heure, thème du téléphone) : un détail ouvert le reste
   cache.clear();
 }
 function saveStyle() { ls.put('style', sty); applyStyle(); buildStyle(); }
@@ -89,13 +95,16 @@ function buildStyle() {
   });
   const P = PROFILES_UI[sty.profile];
   $('accentIn').value = sty.accent || ACCENT[P.pal] || '#0a84ff';
-  $('animChk').checked = sty.anim; $('sizeSel').value = sty.size; $('sideSel').value = sty.side;
+  $('nightChk').checked = sty.nightAuto; $('animChk').checked = sty.anim; $('sizeSel').value = sty.size; $('sideSel').value = sty.side;
   $('tileChk').innerHTML = P.tiles.map((k) => `<label><input type="checkbox" data-k="${k}" ${sty.hide.includes(k) ? '' : 'checked'}>${t('sty.t.' + k)}</label>`).join('');
   $('tileChk').querySelectorAll('input').forEach((c) => c.onchange = () => {
     sty.hide = [...$('tileChk').querySelectorAll('input:not(:checked)')].map((x) => x.dataset.k); saveStyle();
   });
 }
 $('accentIn').oninput = (e) => { sty.accent = e.target.value; ls.put('style', sty); applyStyle(); };
+$('nightChk').onchange = (e) => { sty.nightAuto = e.target.checked; saveStyle(); };
+const dusk = () => { if (!document.hidden && (sty.nightAuto && isNight(place(), new Date())) !== dark) applyStyle(true); };
+setInterval(dusk, 30e3); document.addEventListener('visibilitychange', dusk);
 $('animChk').onchange = (e) => { sty.anim = e.target.checked; saveStyle(); if (sty.anim && !reduceMotion) startSweep(300); }; // aperçu tout de suite
 $('sizeSel').onchange = (e) => { sty.size = e.target.value; saveStyle(); };
 $('sideSel').onchange = (e) => { sty.side = e.target.value; saveStyle(); };
@@ -150,4 +159,4 @@ export function renderBattHealth() {
 }
 setInterval(() => { if (!$('v-more').hidden) renderBattHealth(); }, 2000);
 
-matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => applyStyle()); // thème du téléphone changé : couleurs recalculées
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => applyStyle(true)); // thème du téléphone changé : couleurs recalculées

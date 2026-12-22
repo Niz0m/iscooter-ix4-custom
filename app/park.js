@@ -29,6 +29,8 @@ setInterval(() => {
 }, 3000);
 addEventListener('pagehide', save);
 export const homePoint = () => home;
+/** Dernier endroit connu, même vieux : assez précis pour l'heure du coucher du soleil. */
+export const place = () => (st.lastPos ? { lat: st.lastPos.latitude, lon: st.lastPos.longitude } : spot ?? home);
 /** « Rentrer ici » : la position actuelle devient le point de départ, jusqu'à nouvel ordre. false : pas de position récente. */
 export function pinHome(on) {
   const p = st.lastPos;

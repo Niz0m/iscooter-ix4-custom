@@ -27,7 +27,7 @@ export function sanitize(raw, opts) {
   });
   const style = clean({
     profile: oneOf(s.profile, opts.styleProfiles), accent: typeof s.accent === 'string' && /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : s.accent === null ? null : undefined,
-    anim: bool(s.anim), size: oneOf(s.size, ['s', 'm', 'l']), side: oneOf(s.side, ['left', 'right']),
+    anim: bool(s.anim), nightAuto: bool(s.nightAuto), size: oneOf(s.size, ['s', 'm', 'l']), side: oneOf(s.side, ['left', 'right']),
     hide: Array.isArray(s.hide) ? [...new Set(s.hide.filter((x) => opts.tiles.includes(x)))] : undefined,
   });
   const custom = Array.isArray(d.custom) ? d.custom.slice(0, 20).map((c) => obj(c) && clean({

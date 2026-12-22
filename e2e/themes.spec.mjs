@@ -9,7 +9,8 @@ test.setTimeout(120e3); // 6 contrôles axe par combinaison
 
 const PROFILES = ['ecran', 'daily', 'tour', 'sport', 'tech', 'night', 'sun'];
 const ACCENTS = ['#ffffff', '#000000', '#ffd60a', '#30d158', '#7f7f7f'];
-const COMBOS = [...PROFILES.map((p) => ({ profile: p, accent: null })), ...ACCENTS.map((a) => ({ profile: 'ecran', accent: a }))];
+const COMBOS = [...PROFILES.map((p) => ({ profile: p, accent: null })), ...ACCENTS.map((a) => ({ profile: 'ecran', accent: a })),
+  ...['sport', 'tech'].map((p) => ({ profile: p, accent: '#30d158', night: true }))]; // couleurs de nuit posées par l'heure sur une autre disposition
 
 // Rapport de contraste WCAG entre deux couleurs CSS calculées (rgb/rgba sur fond opaque).
 const CONTRAST = `(a, b) => {
@@ -19,11 +20,12 @@ const CONTRAST = `(a, b) => {
 }`;
 
 for (const scheme of ['light', 'dark']) for (const c of COMBOS) {
-  const name = `${scheme} · ${c.profile}${c.accent ? ' · ' + c.accent : ''}`;
+  const name = `${scheme} · ${c.profile}${c.accent ? ' · ' + c.accent : ''}${c.night ? ' · nuit' : ''}`;
   test(`lisible : ${name}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile', 'une seule taille d\'écran suffit pour les couleurs');
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    await page.addInitScript((st) => { localStorage.setItem('ix4.toured', 'true'); localStorage.setItem('ix4.style', JSON.stringify(st)); }, { profile: c.profile, accent: c.accent, anim: false, size: 'm', side: 'left', hide: [] });
+    if (c.night) await page.clock.setFixedTime(new Date('2026-12-21T12:00:00Z')); // midi à Greenwich : nuit noire à la position donnée plus bas
+    await page.addInitScript((st) => { localStorage.setItem('ix4.toured', 'true'); localStorage.setItem('ix4.style', JSON.stringify(st)); localStorage.setItem('ix4.home', '{"lat":-17.7,"lon":178}'); }, { profile: c.profile, accent: c.accent, nightAuto: !!c.night, anim: false, size: 'm', side: 'left', hide: [] });
     await page.goto('./?demo=1');
     await expect(page.locator('#batt')).toHaveText('87', { timeout: 5000 });
     await page.evaluate(async () => { // un trajet pour avoir de quoi afficher
@@ -32,6 +34,7 @@ for (const scheme of ['light', 'dark']) for (const c of COMBOS) {
       await addTrip({ start, end: start + 100e3, last: start + 100e3, dist: 0.5, moveSec: 100, avg: 18, vmax: 25, gmax: 0.3, tmax: 35, bmin: 80, bstart: 90, wmax: 500, wmax2: 0, wh: 10 });
       (await import('/trip.js')).renderTrips();
     });
+    if (c.night) await expect(page.locator('body')).toHaveAttribute('data-pal', 'night');
     const bad = [];
     const check = async (where) => {
       const r = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
@@ -53,3 +56,17 @@ for (const scheme of ['light', 'dark']) for (const c of COMBOS) {
     expect(bad, name).toEqual([]);
   });
 }
+
+test('couleurs de nuit : posées au coucher, retirées au lever, la disposition reste', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-21T15:50:00Z') }); // Paris : coucher à 16 h 56, heure locale
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => { localStorage.setItem('ix4.toured', 'true'); localStorage.setItem('ix4.home', '{"lat":48.8566,"lon":2.3522}'); });
+  await page.goto('./#more');
+  const body = page.locator('body'), bar = () => page.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content));
+  await page.locator('label[for="nightChk"]').click();
+  await expect(page.locator('#nightChk')).toBeChecked(); await expect(body).toHaveAttribute('data-pal', 'neon'); expect(await bar()).toEqual(['#f2f2f7', '#f2f2f7']);
+  await page.clock.runFor(10 * 60e3);
+  await expect(body).toHaveAttribute('data-pal', 'night'); await expect(body).toHaveAttribute('data-profile', 'ecran'); expect(await bar()).toEqual(['#000000', '#000000']);
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)'); await expect(page.locator('#sizeSel')).toHaveCSS('color-scheme', 'dark'); await expect(page.locator('#accentIn')).toBeHidden();
+  await page.clock.fastForward(16 * 3600e3); await expect(body).toHaveAttribute('data-pal', 'neon'); // 9 h : le jour est levé
+});

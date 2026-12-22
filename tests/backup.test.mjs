@@ -9,7 +9,7 @@ const good = {
   version: '1.3.0',
   data: {
     prefs: { units: 'metric', battLow: 20, over: 30, wake: true, tireProf: 'std', tireDays: 14, weather: false, tapBoost: true, sound: 'voice', gpsTrace: true },
-    style: { profile: 'sport', accent: '#ff375f', anim: false, size: 'l', side: 'right', hide: ['trip'] },
+    style: { profile: 'sport', accent: '#ff375f', anim: false, nightAuto: true, size: 'l', side: 'right', hide: ['trip'] },
     custom: [{ name: 'Ville', mode: 1, vmax: 25, cruise: false, kickStart: true }],
     gcal: { g0: [0.1, 9.7, 0.4], sign: -1, a: 90 }, tires: { last: start, bar: 2.5, odoAt: 840 }, care: { odo: 900, items: { bolts: { odo: 842, at: start }, tread: { odo: 500 } } },
     records: { vmax: 44.6, gps: 43.1, chrono: { 25: 4.1, 45: 11.2 } }, chronoLast: { target: 45, s: 11.2, at: start }, cons: { wh: 150, km: 10, m: { 1: { wh: 40, km: 3 } } }, capa: { wh: 260, pct: 40 }, gpsCheck: { v: 2600, g: 2500, n: 100 },
