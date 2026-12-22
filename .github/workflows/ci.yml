@@ -6,7 +6,10 @@ on:
   schedule: [{ cron: '0 6 * * 1' }] # lundi : liens externes (un site tiers en panne ne bloque pas une PR)
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: 'ci-${{ github.ref }}', cancel-in-progress: true }
+# Une PR mise à jour annule son contrôle précédent. Sur main, chaque contrôle va au bout : une annulation envoie un mail d'échec.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   version:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
