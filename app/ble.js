@@ -19,13 +19,16 @@ export function makeLink({ onValue, onState, sleep, visible = () => null }) {
   const connected = () => !!device?.gatt.connected && !!writeChar;
   const onChar = (e) => { const v = e.target.value; onValue(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); };
 
+  // « Déconnecter » appuyé pendant la connexion : on raccroche au lieu de passer « connecté » malgré tout.
+  const stillWanted = (d) => { if (want) return; d.gatt.disconnect(); throw Object.assign(new Error('annulé'), { name: 'NotFoundError' }); };
   async function doAttach() {
-    const srv = await device.gatt.connect();
+    const d = device, srv = await d.gatt.connect(); stillWanted(d);
     const svc = await srv.getPrimaryService(SERVICE);
     const ch = await svc.getCharacteristic(NOTIFY);
     ch.addEventListener('characteristicvaluechanged', onChar); // même fonction : le navigateur ne l'ajoute pas deux fois
     await ch.startNotifications(); // télémétrie poussée par la trottinette (~3 trames/s) : aucun polling
-    writeChar = await svc.getCharacteristic(WRITE);
+    const w = await svc.getCharacteristic(WRITE); stillWanted(d);
+    writeChar = w;
     tries = 0; onState('on');
   }
   // Un seul essai de connexion en cours : un second appel attend le même.

@@ -3,7 +3,7 @@ import { $, ls, download } from './util.js';
 import { S, st, prefs, records, cons, newTrip, linked, real, U, nf, spd, dst, hm } from './state.js';
 import { cache, toast, confirm2 } from './ui.js';
 import { t, lang } from './i18n.js';
-import { UNITS, tripStale, tripHasContent, finishTrip } from './calc.js';
+import { UNITS, tripStale, tripHasContent, finishTrip, localDay } from './calc.js';
 import { allTrips, addTrip, clearTrips, getSamples, putSamples, deleteTrip } from './store.js';
 import { downsample, minMax, whFromSamples, periodStats, toGPX, samplesCSV, pathPoints, linePoints } from './tripstats.js';
 
@@ -101,7 +101,7 @@ $('tripList').addEventListener('click', (e) => { const b = e.target.closest('[da
 /* ---------------- détail d'un trajet ---------------- */
 const SVGNS = 'http://www.w3.org/2000/svg';
 let cur = null; // { trip, samples, gpx }
-const day = (x) => new Date(x.start).toISOString().slice(0, 10);
+const day = (x) => localDay(x.start);
 
 function curve(cls, name, vals, unit, d = 0) { // courbe SVG (pics gardés) + libellé + min / max du trajet entier
   const pts = linePoints(minMax(vals, 300), 300, 70);

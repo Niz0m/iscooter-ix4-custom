@@ -6,7 +6,7 @@ import { makeResistance, addDay } from './battery.js';
 import { set, toast, say } from './ui.js';
 import { t } from './i18n.js';
 import { capOf, parseFrame, decodeReport, decodeLimits, hex } from './protocol.js';
-import { makeChrono, makeDoubleTap, UNITS } from './calc.js';
+import { makeChrono, makeDoubleTap, UNITS, localDay } from './calc.js';
 import { ctl, writeOk, act, readLimits } from './link.js';
 
 export const chrono = makeChrono();
@@ -17,7 +17,7 @@ export const battR = { live: makeResistance(), day: null, today: [] };
 function feedBattery(now, r) {
   if (!ble() || r.current == null) return;
   const x = battR.live.feed(now, S.voltage, r.current); if (x == null) return;
-  const d = new Date().toISOString().slice(0, 10); if (battR.day !== d) { battR.day = d; battR.today = []; }
+  const d = localDay(Date.now()); if (battR.day !== d) { battR.day = d; battR.today = []; }
   battR.today.push(x);
   if (battR.today.length % 10 === 0) ls.put('battR', addDay(ls.get('battR', []), d, battR.today));
 } // batterie faible, survitesse, moteur chaud : une annonce au franchissement
@@ -53,9 +53,10 @@ export function onFrame(u8) {
   rawLog.unshift(hex(u8)); rawLog.length = Math.min(rawLog.length, 12);
   if (rec.on && rec.lines.length < 50000) rec.lines.push(`${((now - rec.t0) / 1000).toFixed(2)} ${hex(u8)}`);
   const f = parseFrame(u8), lim = decodeLimits(f);
-  if (lim) { Object.assign(S, lim); return; }
+  if (lim) { Object.assign(S, lim); st.limitsAt = now; return; }
   const r = decodeReport(f);
   if (!r) return;
+  if (r.vmax > S.speedMax) { delete S.speedMax; delete S.speedMin; } // au-dessus des bornes connues : elles sont périmées
   // Vitesse max changée sans nous (bridage / débridage sur la trottinette) : relire les bornes.
   if (r.vmax != null && S.vmax != null && r.vmax !== S.vmax && ble() && writeOk()) readLimits().catch(() => {});
   // Vitesse brute = dixièmes de km/h (0x01C2 = 450 → 45,0 km/h, capture à 45 km/h). Valeur absurde ignorée.
