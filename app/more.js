@@ -6,6 +6,7 @@ import { t, lang, setLang } from './i18n.js';
 import { UNITS, toPress, fromPress, TIRE_PROFILES, REMIND_DAYS, tireDue, hexRgb, rgbHex, lum, contrast, readable, localDay } from './calc.js';
 import { ctl } from './link.js';
 import { currentTemp, renderWake } from './sensors.js';
+import { forgetSpot } from './park.js';
 import { drawGauge, startSweep } from './dash.js';
 import { allTrips, addTrip, getSamples, putSamples } from './store.js';
 import { cellV, median, trend } from './battery.js';
@@ -25,7 +26,7 @@ export function buildPrefs() {
 $('langSel').onchange = async (e) => { prefs.lang = e.target.value; savePrefs(); await setLang(prefs.lang); hooks.afterLang(); };
 $('unitSel').onchange = (e) => { prefs.units = e.target.value; savePrefs(); drawGauge(); buildPrefs(); };
 $('gpsChk').checked = prefs.gpsTrace !== false;
-$('gpsChk').onchange = (e) => { prefs.gpsTrace = e.target.checked; savePrefs(); };
+$('gpsChk').onchange = (e) => { prefs.gpsTrace = e.target.checked; savePrefs(); if (!prefs.gpsTrace) forgetSpot(); };
 $('battSel').onchange = (e) => { prefs.battLow = +e.target.value; savePrefs(); };
 $('overSel').onchange = (e) => { prefs.over = +e.target.value; savePrefs(); };
 $('soundSel').onchange = (e) => { prefs.sound = e.target.value; savePrefs(); say(t('say.test')); };

@@ -39,6 +39,8 @@
 <link rel="modulepreload" href="state.js">
 <link rel="modulepreload" href="i18n.js">
 <link rel="modulepreload" href="calc.js">
+<link rel="modulepreload" href="geo.js">
+<link rel="modulepreload" href="park.js">
 <link rel="modulepreload" href="protocol.js">
 <link rel="modulepreload" href="control.js">
 <link rel="modulepreload" href="store.js">
@@ -117,6 +119,10 @@
 <!-- ===== COMPTEUR ===== -->
 <section id="v-dash" class="view on" aria-labelledby="pageTitle">
   <div id="alerts"></div>
+  <div id="spot" class="card spot" hidden>
+    <div><b><svg><use href="#i-pin"/></svg><span data-i18n="spot.title">Où est ma trottinette ?</span></b><p class="note" id="spotTxt"></p></div>
+    <div class="actions"><a id="spotGo" class="btn primary" target="_blank" rel="noopener noreferrer" data-i18n="spot.go">Itinéraire</a><button id="spotDel" class="btn ghost" type="button" data-i18n="spot.del">Oublier</button></div>
+  </div>
   <div class="dash">
     <div class="gauge-wrap" id="gauge">
       <svg class="gauge" viewBox="0 0 200 178" aria-hidden="true">
@@ -341,7 +347,7 @@
     <div class="field"><label for="langSel" data-i18n="pref.lang">Langue</label><select id="langSel"><option value="fr">Français</option><option value="en">English</option></select></div>
     <div class="field"><label for="unitSel" data-i18n="pref.units">Unités</label><select id="unitSel"><option value="metric" data-i18n="pref.metric">km/h · km · bar</option><option value="imperial" data-i18n="pref.imperial">mph · miles · psi</option></select></div>
     <div class="field"><label for="wakeChk" data-i18n="pref.wake">Garder l'écran allumé pendant la conduite</label><input id="wakeChk" type="checkbox" class="switch"></div>
-    <div class="field"><label for="gpsChk" data-i18n="pref.gps">Garder le tracé GPS des trajets (reste sur le téléphone)</label><input id="gpsChk" type="checkbox" class="switch"></div>
+    <div class="field"><label for="gpsChk" data-i18n="pref.gps">Garder le tracé GPS des trajets et la dernière position (reste sur le téléphone)</label><input id="gpsChk" type="checkbox" class="switch"></div>
     <p id="wakeNote" class="note" hidden></p>
   </div>
 

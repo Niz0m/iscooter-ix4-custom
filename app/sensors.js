@@ -4,6 +4,7 @@ import { prefs, savePrefs, S, st, records, cons, linked, reconnecting, real, nf,
 import { cache, set, toast, help, helpExtra } from './ui.js';
 import { t } from './i18n.js';
 import { seasonalTemp, guessLat } from './calc.js';
+import { markSpot } from './park.js';
 import { makeFrame, project, averageStill, level } from './gmeter.js';
 
 /* ---------------- GPS ---------------- */
@@ -11,7 +12,7 @@ let gpsWatch = null;
 export function startGps() {
   if (gpsWatch != null || !navigator.geolocation) return;
   gpsWatch = navigator.geolocation.watchPosition((p) => {
-    st.lastPos = p.coords; st.lastPosAt = Date.now();
+    st.lastPos = p.coords; st.lastPosAt = Date.now(); markSpot(p.coords);
     const g = p.coords.speed != null && p.coords.accuracy < 25 ? p.coords.speed * 3.6 : null;
     set('gps', g == null ? '--' : nf(spd(g)));
     // Record GPS : vraie trottinette connectée, bonne précision, cohérent avec le compteur (pas de saut GPS).

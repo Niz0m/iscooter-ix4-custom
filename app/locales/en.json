@@ -206,7 +206,7 @@
  "pref.alerts": "Alerts",
  "pref.battLow": "Low battery alert",
  "pref.battNote": "20% recommended: often riding below 20% wears the cells faster.",
- "pref.gps": "Keep the GPS trace of trips (stays on the phone)",
+ "pref.gps": "Keep the GPS trace of trips and the last position (stays on the phone)",
  "pref.imperial": "mph · miles · psi",
  "pref.lang": "Language",
  "pref.metric": "km/h · km · bar",
@@ -432,5 +432,10 @@
  "bak.notKept": "The browser may delete this data when space runs low: install the app or make a backup.",
  "bak.due": "{n} trips are not in any backup. If something happens to the phone, they are lost.",
  "bak.made": "Backup file created. Keep it somewhere other than this phone.",
- "bak.err.read": "Trips can't be read right now: backup cancelled"
+ "bak.err.read": "Trips can't be read right now: backup cancelled",
+ "spot.title": "Where is my scooter?",
+ "spot.txt": "Last position: {d}, within {m} m.",
+ "spot.go": "Directions",
+ "spot.del": "Forget",
+ "spot.late": "It may have moved since: it was still connected to the phone on {d}, without GPS."
 }
