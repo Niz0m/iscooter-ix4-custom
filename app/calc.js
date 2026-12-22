@@ -51,7 +51,11 @@ export function tempFactor(t) {
 }
 // Températures moyennes mensuelles (France métropolitaine, normales ~1991-2020) : repli sans météo.
 const MONTH_T = [5, 6, 9, 12, 15, 19, 21, 21, 17, 13, 8, 5];
-export const seasonalTemp = (month, lat = 45) => MONTH_T[lat < 0 ? (month + 6) % 12 : month];
+const TROPIC_T = 26; // entre les tropiques : presque la même température toute l'année
+export const seasonalTemp = (month, lat = 45) => (Math.abs(lat) < 23.5 ? TROPIC_T : MONTH_T[lat < 0 ? (month + 6) % 12 : month]);
+// Sans météo, la latitude vient du fuseau horaire du téléphone : outre-mer tropical, sinon France métropolitaine.
+const TROPIC_TZ = /^(America\/(Guadeloupe|Martinique|Cayenne|Marigot|St_Barthelemy|Port_of_Spain|Puerto_Rico)|Indian\/(Reunion|Mayotte)|Pacific\/(Noumea|Tahiti|Marquesas|Gambier|Wallis))$/;
+export const guessLat = (tz) => (TROPIC_TZ.test(tz) ? 16 : 45);
 export const season = (t) => (t < 5 ? 'winter' : t < 15 ? 'mid' : 'summer');
 // Pneus sous-gonflés : la résistance au roulement monte. Repli prudent : +1,5 % de conso par 0,1 bar sous la cible, max +15 %.
 function pressureFactor(bar, targetBar) {
