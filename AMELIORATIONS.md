@@ -22,7 +22,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 ## À faire, par valeur pour l'utilisateur
 
-3. **Trajets protégés** : demander au navigateur de ne pas effacer les données, et rappeler de faire une sauvegarde.
 4. **Où est garée ma trottinette** : dernière position gardée sur le téléphone, avec un bouton itinéraire.
 5. **Vais-je pouvoir rentrer ?** : distance de retour comparée à l'autonomie, avec une alerte « demi-tour ».
 6. **Autonomie apprise** : capacité réelle de la batterie et consommation par mode, mesurées sur les vrais trajets.
@@ -42,6 +41,7 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 |---|---|---|
 | 2026-12-22 | Trottinette muette : la vitesse figée est effacée (« -- », compteur grisé), puis la liaison est refaite. Vitesse inconnue : seuls les réglages qui ralentissent passent. Chrono annulé s'il y a un trou. | En roulant, éloigne le téléphone ou couvre-le : après 2,5 s sans données, le compteur doit afficher « -- » et « Pas de données… », puis revenir seul. |
 | 2026-12-22 | Distance, temps et énergie comptés à chaque trame, écran allumé ou éteint. Après une coupure, les kilomètres manqués sont repris sur le compteur de la trottinette (à 50 m près). Le détail du trajet dit combien. | Roule en gardant l'appli ouverte, coupe le Bluetooth du téléphone 2 min, rallume-le. Le message « Coupure rattrapée : +… km » doit apparaître. |
+| 2026-12-22 | Trajets protégés : demande au navigateur de ne pas les effacer, rappel dans Trajets quand 10 trajets ne sont dans aucune sauvegarde. | Plus → Sauvegarde : la date de la dernière sauvegarde et le nombre de trajets qui ne sont dans aucun fichier. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué

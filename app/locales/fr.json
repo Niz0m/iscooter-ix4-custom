@@ -423,5 +423,14 @@
  "warm.onToast": "Préchauffage activé (jusqu'à {w} °C)",
  "link.stall": "Pas de données…",
  "trip.filled": "Coupure rattrapée : +{d} {u}",
- "trips.filled": "Dont {d} {u} rattrapés grâce au compteur de la trottinette, pendant une coupure (temps et énergie estimés)."
+ "trips.filled": "Dont {d} {u} rattrapés grâce au compteur de la trottinette, pendant une coupure (temps et énergie estimés).",
+ "bak.last": "Dernière sauvegarde : {d}.",
+ "bak.never": "Jamais sauvegardé.",
+ "bak.todo": "{n} trajets ne sont dans aucune sauvegarde.",
+ "bak.todo1": "1 trajet n'est dans aucune sauvegarde.",
+ "bak.kept": "Le navigateur s'est engagé à ne pas effacer les données de l'appli.",
+ "bak.notKept": "Le navigateur peut effacer ces données s'il manque de place : installe l'appli ou fais une sauvegarde.",
+ "bak.due": "{n} trajets ne sont dans aucune sauvegarde. S'il arrive quelque chose au téléphone, ils sont perdus.",
+ "bak.made": "Fichier de sauvegarde créé. Garde-le ailleurs que sur ce téléphone.",
+ "bak.err.read": "Trajets illisibles pour l'instant : sauvegarde annulée"
 }
