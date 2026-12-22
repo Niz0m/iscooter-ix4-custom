@@ -30,7 +30,7 @@ test('chaque fichier mis en cache existe', () => {
 
 test('chaque module est préchargé (modulepreload) dans index.html', () => {
   const html = read('index.html');
-  for (const f of graph().keys()) assert.ok(html.includes(`<link rel="modulepreload" href="${f}">`), `modulepreload manquant : ${f}`);
+  for (const f of graph().keys()) assert.ok(html.includes(`<link rel="modulepreload" href="${f}" fetchpriority="low">`), `modulepreload manquant : ${f}`);
 });
 
 test('aucun module JS de app/ n\'est orphelin', () => {

@@ -34,36 +34,38 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="modulepreload" href="app.js">
-<link rel="modulepreload" href="util.js">
-<link rel="modulepreload" href="state.js">
-<link rel="modulepreload" href="i18n.js">
-<link rel="modulepreload" href="calc.js">
-<link rel="modulepreload" href="geo.js">
-<link rel="modulepreload" href="park.js">
-<link rel="modulepreload" href="range.js">
-<link rel="modulepreload" href="care.js">
-<link rel="modulepreload" href="protocol.js">
-<link rel="modulepreload" href="control.js">
-<link rel="modulepreload" href="store.js">
-<link rel="modulepreload" href="gmeter.js">
-<link rel="modulepreload" href="ui.js">
-<link rel="modulepreload" href="sim.js">
-<link rel="modulepreload" href="alerts.js">
-<link rel="modulepreload" href="backup.js">
-<link rel="modulepreload" href="battery.js">
-<link rel="modulepreload" href="sensors.js">
-<link rel="modulepreload" href="ble.js">
-<link rel="modulepreload" href="link.js">
-<link rel="modulepreload" href="telemetry.js">
-<link rel="modulepreload" href="trip.js">
-<link rel="modulepreload" href="tripview.js">
-<link rel="modulepreload" href="ride.js">
-<link rel="modulepreload" href="tripstats.js">
-<link rel="modulepreload" href="settings.js">
-<link rel="modulepreload" href="dash.js">
-<link rel="modulepreload" href="more.js">
-<link rel="modulepreload" href="shell.js">
+<!-- D'abord ce qui s'affiche (page, style, icône), puis le code : première image plus tôt sur un réseau lent -->
+<link rel="preload" href="icon.svg" as="image" type="image/svg+xml" fetchpriority="high">
+<link rel="modulepreload" href="app.js" fetchpriority="low">
+<link rel="modulepreload" href="util.js" fetchpriority="low">
+<link rel="modulepreload" href="state.js" fetchpriority="low">
+<link rel="modulepreload" href="i18n.js" fetchpriority="low">
+<link rel="modulepreload" href="calc.js" fetchpriority="low">
+<link rel="modulepreload" href="geo.js" fetchpriority="low">
+<link rel="modulepreload" href="park.js" fetchpriority="low">
+<link rel="modulepreload" href="range.js" fetchpriority="low">
+<link rel="modulepreload" href="care.js" fetchpriority="low">
+<link rel="modulepreload" href="protocol.js" fetchpriority="low">
+<link rel="modulepreload" href="control.js" fetchpriority="low">
+<link rel="modulepreload" href="store.js" fetchpriority="low">
+<link rel="modulepreload" href="gmeter.js" fetchpriority="low">
+<link rel="modulepreload" href="ui.js" fetchpriority="low">
+<link rel="modulepreload" href="sim.js" fetchpriority="low">
+<link rel="modulepreload" href="alerts.js" fetchpriority="low">
+<link rel="modulepreload" href="backup.js" fetchpriority="low">
+<link rel="modulepreload" href="battery.js" fetchpriority="low">
+<link rel="modulepreload" href="sensors.js" fetchpriority="low">
+<link rel="modulepreload" href="ble.js" fetchpriority="low">
+<link rel="modulepreload" href="link.js" fetchpriority="low">
+<link rel="modulepreload" href="telemetry.js" fetchpriority="low">
+<link rel="modulepreload" href="trip.js" fetchpriority="low">
+<link rel="modulepreload" href="tripview.js" fetchpriority="low">
+<link rel="modulepreload" href="ride.js" fetchpriority="low">
+<link rel="modulepreload" href="tripstats.js" fetchpriority="low">
+<link rel="modulepreload" href="settings.js" fetchpriority="low">
+<link rel="modulepreload" href="dash.js" fetchpriority="low">
+<link rel="modulepreload" href="more.js" fetchpriority="low">
+<link rel="modulepreload" href="shell.js" fetchpriority="low">
 <link rel="stylesheet" href="style.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"iX4 Custom","alternateName":"iScooter iX4 companion app",
@@ -511,6 +513,6 @@
   <div class="actions"><button id="tourSkip" class="btn ghost" type="button" data-i18n="tour.skip">Passer</button><button id="tourNext" class="btn primary" type="button" data-i18n="tour.next">Suivant</button></div>
 </dialog>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js" fetchpriority="low"></script>
 </body>
 </html>
