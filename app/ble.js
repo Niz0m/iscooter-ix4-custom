@@ -3,7 +3,7 @@
 // - une seule boucle de reconnexion, avec attente croissante 1 → 2 → 4 → 8 → 10 s, en pause si l'appli est cachée ;
 // - après chaque reconnexion, service, caractéristiques et notifications sont refaits ;
 // - le même écouteur est réutilisé : jamais de trame reçue en double.
-import { SERVICE, NOTIFY, WRITE } from './protocol.js';
+import { SERVICE, NOTIFY, WRITE, makeFramer } from './protocol.js';
 
 export const BACKOFF = [1000, 2000, 4000, 8000, 10000];
 
@@ -39,14 +39,15 @@ export function makeWatch() {
 
 // onValue(u8) : trame reçue. onState(état, n) : 'wait' | 'on' | 'retry' (n = essai) | 'lost' | 'off'.
 export function makeLink({ onValue, onState, sleep, visible = () => null }) {
-  let device = null, writeChar = null, want = false, attaching = null, looping = null, tries = 0;
+  let device = null, writeChar = null, want = false, attaching = null, looping = null, tries = 0, framer = makeFramer();
   // Prête = liaison GATT ouverte ET caractéristique d'écriture trouvée (une attache à moitié faite est refaite).
   const connected = () => !!device?.gatt.connected && !!writeChar;
-  const onChar = (e) => { const v = e.target.value; onValue(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); };
+  const onChar = (e) => { const v = e.target.value; for (const f of framer(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))) onValue(f); };
 
   // « Déconnecter » appuyé pendant la connexion : on raccroche au lieu de passer « connecté » malgré tout.
   const stillWanted = (d) => { if (want) return; d.gatt.disconnect(); throw Object.assign(new Error('annulé'), { name: 'NotFoundError' }); };
   async function doAttach() {
+    framer = makeFramer(); // nouvelle liaison : le bout d'avant ne compte plus
     const d = device, srv = await d.gatt.connect(); stillWanted(d);
     const svc = await srv.getPrimaryService(SERVICE);
     const ch = await svc.getCharacteristic(NOTIFY);

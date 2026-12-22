@@ -125,3 +125,26 @@ export const CONFIRM = {
 
 export const hex =(u8) => Array.from(u8, (b) => b.toString(16).padStart(2, '0')).join(' ');
 export const fromHex = (s) => Uint8Array.from(s.trim().split(/\s+/), (h) => parseInt(h, 16));
+
+/**
+ * Recolle les trames. Le Bluetooth peut couper une trame de 27 octets en deux (20 + 7) quand le téléphone n'obtient pas de gros paquets.
+ * feed(morceau) → trames entières, dans l'ordre. Un bout perdu ne bloque rien : on repart du prochain début (1A A1), et le bout sort tel quel (journal).
+ */
+const MAX_DATA = 64;
+export function makeFramer() {
+  let buf = [];
+  return function feed(u8) {
+    if (!buf.length && !(u8[0] === 0x1a && u8[1] === 0xa1)) return [u8]; // rien en attente et pas un début : laissé tel quel (journal), sans effet sur l'affichage
+    const out = [], raw = (n) => { if (n) out.push(Uint8Array.from(buf.slice(0, n))); buf = buf.slice(n); };
+    if (buf.length && parseFrame(u8)) { raw(buf.length); return [...out, u8]; } // trame entière : ce qui attendait ne sera jamais complété
+    buf.push(...u8);
+    for (let from = 0; ;) {
+      const i = buf.findIndex((x, k) => k >= from && x === 0x1a && (k + 1 === buf.length || buf[k + 1] === 0xa1));
+      raw(i < 0 ? buf.length : i);
+      if (buf.length < 5) return out;
+      const n = buf[4] + 9;
+      if (buf[4] <= MAX_DATA && buf.length < n) return out; // la suite arrive
+      if (buf[4] <= MAX_DATA && buf[n - 2] === 0x1f && buf[n - 1] === 0xf1) { raw(n); from = 0; } else from = 1; // faux début, ou fin perdue
+    }
+  };
+}
