@@ -17,7 +17,8 @@
 
 <img src="docs/demo.gif" width="260" alt="iX4 Custom: the speed ring sweeping from 0 to 45 km/h in demo mode">
 <img src="docs/settings-fr.jpg" width="260" alt="Réglages de la trottinette iScooter iX4 : profils Pluie, Éco, Sport, Extrême">
-<img src="docs/more-en.jpg" width="260" alt="iX4 Custom More tab: display, alerts, tyres, records, simulation, style, system">
+<img src="docs/trips-en.jpg" width="260" alt="iX4 Custom Trips tab: distance per week, cost, trips by month (example trips of the demo)">
+<img src="docs/more-en.jpg" width="260" alt="iX4 Custom More tab: display, alerts, battery, tyres, maintenance, records, simulation, style, system">
 
 <img src="docs/landscape-en.jpg" width="700" alt="iX4 Custom landscape dashboard on a handlebar mount">
 

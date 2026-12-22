@@ -24,7 +24,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexaminant tout le projet.
 
-22. **Images du README** à refaire avec les nouveaux écrans.
 
 ## Fait
 
@@ -52,7 +51,14 @@ Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexam
 | 2026-12-22 | Boost : l'arrêter juste après l'avoir lancé marche. Avant, l'appui était refusé et le Boost continuait. | en démo : deux appuis rapides sur BOOST. |
 | 2026-12-22 | Démo : l'onglet Trajets montre 8 trajets d'exemple avec courbes et tracé. Rien n'est enregistré. | Essayer la démo → Trajets (sur un téléphone sans trajet enregistré). |
 | 2026-12-22 | Pression des pneus : une valeur impossible est refusée, une valeur trop basse ou trop haute est notée avec un conseil. | Plus → Pneus : taper 25, puis 2,1. |
+| 2026-12-22 | Images du README, du manifeste et de partage refaites avec les nouveaux écrans, plus une image de l'onglet Trajets. | ouvrir le README de la branche. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
+
+## Vérifications de l'ensemble (2026-12-22)
+
+- **Passage de la 1.3.2 à la 1.4.0** répété sur une copie du site : bannière, mise à jour, puis réglages, records, profils et trajets retrouvés, et marche hors ligne. Aucune erreur.
+- **Version publiée** (fichiers réduits comme dans `pages.yml`) : 106 essais dans le navigateur bons, 28 sautés (voulu).
+- **Lighthouse** en local : 94 / 100 / 100 / 100. La 1.3.2 donne 97 dans les mêmes conditions : la première ouverture est plus lente d'environ 0,3 s en 4G lente, car l'appli est plus grosse. Ensuite tout vient du téléphone.
 
 ## Bloqué
 
