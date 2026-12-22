@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFrame } from '../app/protocol.js';
-import { makeControl, PROFILES } from '../app/control.js';
+import { makeControl, PROFILES, WARM_MAX_MS, WARM_GAP_MS } from '../app/control.js';
 
 function fake({ ignore = [] } = {}) {
   const state = { speed: 0, mode: 0, vmax: 25, cruise: false, kickStart: false, light: false, locked: false };
@@ -119,6 +119,7 @@ test('préchauffage : rien sans liaison ni sans réglage', async () => {
   assert.equal(await c.tick(), null); // pas activé
   c.setWarmup({ on: true, profile: 'sport' });
   assert.equal(await c.tick({ live: false }), null);
+  assert.equal(await c.tick({ fresh: false }), null); // vitesse inconnue (trottinette muette) : le préchauffage ne change rien
 });
 
 test('sous 20 km/h : tous les réglages permis', async () => {
@@ -201,8 +202,8 @@ test('Boost interrompu puis vitesse baissée à la main : la reprise ne la remon
   const { state, c, mem } = fake();
   await c.apply(PROFILES.sport); await c.startBoost(60);
   state.mode = 1; // Éco choisi sur la trottinette, appli fermée
-  assert.equal(await again(mem, state).tick(), null);
-  assert.equal(state.mode, 1); assert.equal(mem['ix4.boost'], 'null');
+  assert.equal(await again(mem, state).tick(), 'Fin du Boost');
+  assert.deepEqual([state.mode, state.vmax], [1, 40]); assert.equal(mem['ix4.boost'], 'null'); // mode gardé ; vitesse max défaite, le bouton Sport ne donnera pas 45
 });
 
 test('réglage choisi pendant le Boost : gardé à la fin, vitesse max d\'avant remise', async () => {
@@ -239,4 +240,132 @@ test('verrou : refusé en roulant, même doucement ; déverrouiller reste permis
   await assert.rejects(c.setOne('lock', true), /Arrête-toi/);
   state.locked = true; await c.setOne('lock', false); assert.equal(state.locked, false);
   state.speed = 0; await c.setOne('lock', true); assert.equal(state.locked, true);
+});
+
+test('vitesse inconnue (trottinette muette) : baisser reste permis, monter non, et rien d\'autre n\'est touché', async () => {
+  const { state, c, sent } = fake();
+  Object.assign(state, { mode: 3, vmax: 45 }); delete state.speed;
+  await assert.rejects(c.startBoost(30), /Attends/);
+  await assert.rejects(c.setOne('cruise', true), /Attends/);
+  await c.apply(PROFILES.sport); // 45 → 40 : permis, sans régulateur ni démarrage (on roule peut-être)
+  assert.deepEqual([state.vmax, state.cruise], [40, false]); assert.deepEqual(sent, [0x36]);
+  await assert.rejects(c.apply(PROFILES.extreme), /Attends/); assert.equal(state.vmax, 40);
+  await c.setOne('mode', 1); assert.equal(state.mode, 1);
+  delete state.mode; delete state.vmax; // liaison à peine ouverte
+  await assert.rejects(c.apply(PROFILES.pluie), /Attends/); await assert.rejects(c.setOne('mode', 0), /Attends/);
+});
+test('Boost : l\'arrêter reste possible quand la trottinette devient muette', async () => {
+  const { state, c } = fake(); Object.assign(state, { mode: 1, vmax: 30 });
+  await c.startBoost(60); assert.equal(state.vmax, 45); delete state.speed;
+  await c.stopBoost(); assert.deepEqual([state.mode, state.vmax, c.boost.end], [1, 30, 0]);
+});
+
+test('Boost arrêté pendant son lancement : attendu puis fait, jamais « réglage en cours »', async () => {
+  const { state, c } = fake(); Object.assign(state, { mode: 1, vmax: 30, kickStart: true });
+  const start = c.startBoost(30), stop = c.cancelBoost();
+  await assert.rejects(c.stopBoost(), /déjà en cours/); // sans attendre : refusé
+  await Promise.all([start, stop]);
+  assert.deepEqual([state.mode, state.vmax, state.kickStart, c.boost.end], [1, 30, true, 0]);
+});
+
+test('Boost : liaison perdue pendant le départ → rien n\'est cru « remis », les réglages sont renvoyés au retour', async () => {
+  let up = true; const state = { speed: 0, mode: 1, vmax: 30, kickStart: true }, scoot = { ...state }, mem = {};
+  const write = async (u8) => {
+    if (!up) throw new Error('liaison perdue');
+    const f = parseFrame(u8); ({ 0x36: () => (scoot.vmax = f.data[0]), 0x35: () => (scoot.mode = f.data[0]), 0x39: () => (scoot.kickStart = f.data[0] === 1) })[f.cmd]();
+    if (c.boost.end > 1) up = false; // reçu, mais la liaison tombe avant la relecture
+  };
+  const c = makeControl({ state, write, storage: { getItem: (k) => mem[k] ?? null, setItem: (k, v) => (mem[k] = v) }, delay: () => new Promise((r) => setTimeout(r, 1)), timeout: 20 });
+  const start = c.startBoost(30), stop = c.cancelBoost();
+  await Promise.all([assert.rejects(start, /non confirmé/), assert.rejects(stop, /liaison perdue/)]);
+  assert.equal(scoot.vmax, 45); assert.equal(c.boost.end, 1); assert.notEqual(mem['ix4.boost'], 'null'); // toujours à défaire
+  up = true; assert.equal(await c.tick({}), 'Fin du Boost'); // état lu encore en retard (30) : renvoyé quand même
+  assert.deepEqual([scoot.mode, scoot.vmax, scoot.kickStart, c.boost.end], [1, 30, true, 0]);
+});
+test('démo quittée pendant le départ du Boost : plus rien à défaire, pas d\'erreur ensuite', async () => {
+  let demo = true; const c = makeControl({ state: { speed: 0, mode: 1, vmax: 30, kickStart: true }, write: async () => {}, sim: () => demo, storage: { getItem: () => null, setItem() {} }, delay: () => new Promise((r) => setTimeout(r, 1)), timeout: 20 });
+  const start = c.startBoost(30); c.forget(); demo = false; await assert.rejects(start);
+  assert.equal(c.boost.end, 0); assert.equal(await c.tick({}), null);
+});
+
+test('préchauffage : une allure lente choisie entre-temps reste une fois le moteur chaud', async () => {
+  const cold = () => { const f = fake(); Object.assign(f.state, { mode: 1, vmax: 30, motorTemp: 18 }); f.c.setWarmup({ on: true, profile: 'sport' }); return f; };
+  const hot = async ({ state, c }) => { state.motorTemp = 31; assert.equal(await c.tick(), null); assert.equal(c.warm.phase, 'done'); };
+  let f = cold(); await f.c.tick(); await f.c.apply({ ...PROFILES.pluie, key: 'pluie' }); // profil lent dans l'appli
+  await hot(f); assert.deepEqual([f.state.mode, f.state.vmax], [0, 15]);
+  f = cold(); await f.c.tick(); f.state.mode = 0; // bouton de la trottinette
+  await hot(f); assert.equal(f.state.mode, 0);
+  f = cold(); await f.c.tick(); await f.c.setOne('vmax', 20); // vitesse max baissée : le profil prévu, mais à 20
+  f.state.motorTemp = 31; assert.match(await f.c.tick(), /Moteur chaud/); assert.deepEqual([f.state.mode, f.state.vmax], [3, 20]);
+  f = cold(); await f.c.tick(); await f.c.apply({ mode: 3, vmax: 28 }); assert.match(await f.c.tick(), /ré-appliqué/); // profil perso à 28 : ÉCO d'abord, 28 ensuite, pas 40
+  f.state.motorTemp = 31; assert.match(await f.c.tick(), /Moteur chaud/); assert.deepEqual([f.state.mode, f.state.vmax], [3, 28]);
+  f = cold(); await f.c.tick(); await f.c.setOne('mode', 1); await hot(f); assert.equal(f.state.mode, 1); // ÉCO choisi exprès
+  f = cold(); await f.c.tick(); await f.c.apply(PROFILES.pluie); f.state.mode = 1; await f.c.tick(); // Pluie, puis bouton vers ÉCO
+  await hot(f); assert.equal(f.state.mode, 1);
+  f = cold(); await f.c.tick(); await f.c.apply(PROFILES.pluie); await f.c.apply(PROFILES.sport); // puis un choix rapide : le profil prévu suivra
+  assert.match(await f.c.tick(), /ré-appliqué/);
+  f.state.motorTemp = 31; assert.match(await f.c.tick(), /Moteur chaud/); assert.deepEqual([f.state.mode, f.state.vmax], [3, 40]);
+});
+
+test('préchauffage : au départ, un mode plus lent qu\'ÉCO n\'est pas remonté', async () => {
+  for (const [mode, vmax] of [[0, 45], [3, 15]]) {
+    const { state, sent, c } = fake();
+    Object.assign(state, { mode, vmax, motorTemp: 18 }); c.setWarmup({ on: true, profile: 'sport' });
+    assert.equal(await c.tick(), null); assert.deepEqual([c.warm.phase, sent.length], ['warming', 0]);
+    state.motorTemp = 31; assert.equal(await c.tick(), null); assert.deepEqual([state.mode, state.vmax, sent.length], [mode, vmax, 0]);
+  }
+  const { state, sent, c } = fake();
+  Object.assign(state, { mode: null, motorTemp: 18 }); c.setWarmup({ on: true, profile: 'sport' });
+  assert.equal(await c.tick(), null); assert.deepEqual([c.warm.phase, sent.length], ['off', 0]); // mode pas encore lu : on attend
+});
+
+test('préchauffage : recommence après une longue coupure, pas après une petite', async () => {
+  const { state, c } = fake();
+  Object.assign(state, { mode: 1, motorTemp: 18 }); c.setWarmup({ on: true, profile: 'sport' });
+  await c.tick(); c.warm.since -= WARM_MAX_MS + 1; assert.match(await c.tick(), /Moteur chaud/); // hiver : 10 min sans chauffer
+  c.warm.seen -= 5 * 60e3; assert.equal(await c.tick(), null); assert.equal(state.mode, 3);
+  c.warm.seen -= WARM_GAP_MS + 1; assert.equal(await c.tick(), 'Préchauffage'); assert.equal(state.mode, 1);
+});
+
+test('Extrême et alerte : trottinette sur un mode plus lent, rien n\'est envoyé ; retour en Sport, coupure', async () => {
+  const { state, sent, c } = fake();
+  await c.apply({ ...PROFILES.extreme, key: 'extreme' });
+  state.mode = 0; state.speed = 14; const n = sent.length;
+  assert.equal(await c.tick({ danger: true }), null); assert.equal(state.mode, 0);
+  state.speed = 30; assert.equal(await c.tick({ danger: true }), null); assert.equal(sent.length, n);
+  state.mode = 3; assert.match(await c.tick({ danger: true }), /Extrême coupé/); assert.equal(state.vmax, 40);
+});
+
+test('préchauffage : le temps sans liaison ne compte pas ; ÉCO pas reçu, réessayé', async () => {
+  const { state, c } = fake();
+  Object.assign(state, { mode: 1, motorTemp: 10 }); c.setWarmup({ on: true, profile: 'sport' }); await c.tick();
+  c.warm.seen -= 15 * 60e3; c.warm.since -= 16 * 60e3; assert.equal(await c.tick(), null); assert.equal(c.warm.phase, 'warming'); // 1 min de chauffe, 15 min coupée
+  const mute = [0x35], f = fake({ ignore: mute }); Object.assign(f.state, { mode: 3, vmax: 25, motorTemp: 10 }); f.c.setWarmup({ on: true, profile: 'sport' });
+  await assert.rejects(f.c.tick(), /non confirmé/); mute.length = 0; assert.equal(await f.c.tick(), 'Préchauffage'); assert.equal(f.state.mode, 1);
+});
+
+test('fin du Boost : mode plus lent choisi au bouton pendant le Boost, gardé', async () => {
+  const { state, c } = fake(); Object.assign(state, { mode: 3, vmax: 40, kickStart: true });
+  await c.startBoost(30); state.mode = 0; c.boost.end = 1;
+  assert.equal(await c.tick(), 'Fin du Boost'); assert.deepEqual([state.mode, state.vmax, state.kickStart], [0, 40, true]);
+  await c.startBoost(30); state.mode = null; c.boost.end = 1; assert.equal(await c.tick(), null); // reconnexion : mode pas encore relu
+  state.mode = 3; assert.equal(await c.tick(), 'Fin du Boost'); assert.deepEqual([state.mode, state.vmax], [0, 40]);
+});
+
+test('démo quittée en plein réglage : la suite ne part jamais vers la vraie trottinette', async () => {
+  const demoS = { speed: 0, mode: 1, vmax: 30, kickStart: true, cruise: false }, sent = []; let demo = true;
+  const c = makeControl({ state: demoS, write: async (u) => { if (!demo) sent.push(u); else { const f = parseFrame(u); if (f.cmd === 0x36) demoS.vmax = f.data[0]; } }, sim: () => demo,
+    storage: { getItem: () => null, setItem() {} }, delay: () => new Promise((r) => setTimeout(r, 1)), timeout: 50 });
+  c.forget(true); const start = c.startBoost(30); await new Promise((r) => setTimeout(r, 0));
+  demo = false; Object.assign(demoS, { mode: 1, vmax: 45 }); c.forget(); // la vraie revient, vitesse max déjà à 45
+  await assert.rejects(start, /Démo terminée/); await new Promise((r) => setTimeout(r, 80));
+  assert.deepEqual(sent, []); assert.equal(c.boost.end, 0);
+});
+
+test('préchauffage : le choix du pilote survit à une démo et à un rechargement', async () => {
+  const { state, c, mem } = fake(); Object.assign(state, { mode: 1, vmax: 30, motorTemp: 18 }); c.setWarmup({ on: true, profile: 'sport' });
+  await c.tick(); await c.setOne('vmax', 20); c.forget(true); c.forget(); assert.equal(c.warm.phase, 'warming');
+  const c2 = again(mem, state); await c2.tick(); state.motorTemp = 31; state.cruise = true;
+  assert.match(await c2.tick(), /Moteur chaud/); assert.equal(state.vmax, 20);
+  const c3 = again(mem, state); state.motorTemp = 18; await c3.tick(); assert.equal(c3.warm.choice, null); // chauffe suivante : ancien choix oublié
 });

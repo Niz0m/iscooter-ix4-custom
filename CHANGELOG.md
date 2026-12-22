@@ -5,6 +5,63 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-22
+
+### Added
+- Démo : des trajets d'exemple dans l'onglet Trajets, pour voir les semaines, les courbes et le tracé. Rien n'est enregistré.
+- Liste des trajets par mois avec le total, 30 à la fois : l'onglet s'ouvre vite même après des centaines de trajets.
+- Dernière batterie connue sur l'accueil quand la trottinette est déconnectée, avec l'autonomie et le temps de charge (chargeur 54,6 V 2 A, 6 à 8 h).
+- Couleurs de nuit au coucher du soleil (Plus → Style), calculées sur le téléphone avec la dernière position. Coupé au départ.
+- Détail d'un trajet : toucher une courbe, ou glisser le curseur, donne l'heure, la vitesse, la puissance et la batterie à cet instant.
+  Le point se déplace sur le tracé GPS, dont le ton est plus fort quand ça roule plus vite.
+- Compteur contre GPS : l'écart moyen entre la vitesse de la trottinette et celle du GPS, en %, dans Plus → Records.
+- Kilomètres par semaine : 12 barres, une par semaine. Toucher une barre montre ses trajets, sa durée et son coût.
+- Coût de l'électricité de chaque trajet, du mois et depuis le début. Prix réglable, 0,20 € le kWh au départ (Tarif Bleu, août 2026).
+- Point de route à voix haute, tous les 1, 2, 5 ou 10 km : distance, batterie, autonomie. Une alerte passe toujours avant.
+- Force G : le zéro se refait tout seul à chaque arrêt, téléphone immobile. Plus besoin de recalibrer après avoir bougé le support.
+- Entretien : visserie tous les 300 km, freins et usure des pneus tous les 500 km, avec la date du dernier contrôle.
+- Autonomie apprise : l'appli mesure la capacité réelle de la batterie (énergie sortie par %) et la consommation dans chaque mode.
+  L'aide de la tuile Autonomie donne la fourchette pour les 4 modes, et Plus → Batterie affiche la capacité mesurée.
+- Vais-je pouvoir rentrer ? La tuile Autonomie montre la distance de retour (1,3 fois la ligne droite) et l'appli prévient,
+  à l'écran et à la voix, quand l'autonomie devient juste. Point de départ : là où la dernière charge a été faite, ou un endroit choisi.
+- Où est ma trottinette : la dernière position reste sur le téléphone. Une minute après la coupure, le compteur propose l'itinéraire.
+  Rien n'est gardé si le tracé GPS est désactivé.
+- Données protégées : l'appli demande au navigateur de ne jamais les effacer, et propose une sauvegarde dans l'onglet Trajets
+  dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
+
+### Fixed
+- Première ouverture sur un réseau lent : la page, le style et l'icône passent avant le code.
+- Tuiles et boutons : les valeurs restent dans leur case, même avec une police plus large.
+- Réglage ou Boost lancé en démo : abandonné si la vraie trottinette revient au même moment, il ne part jamais vers elle.
+- Boost interrompu par la fermeture de l'appli, puis mode plus lent choisi au bouton : la vitesse max d'avant revient quand même, au lieu de rester à 45.
+- Vitesses en mph dans l'onglet Trottinette et la consommation de l'aide Autonomie, quand l'appli est en miles.
+- Petit écran ou grand texte : les pages ne débordent plus de côté. Un seul rappel (pneus ou entretien) à la fois.
+- Limitation 25 km/h : les profils affichent le plafond vraiment appliqué, 25 et plus 40.
+- Alertes vocales : deux alertes en même temps sont lues toutes les deux, la plus grave d'abord.
+- Démo ou saisie manuelle pendant une reconnexion : la vraie trottinette reprend la main, rien d'inventé n'entre dans le trajet ni les records.
+- Chrono : un gel de la liaison de plus de 0,8 s annule l'essai, au lieu de donner un temps trop beau.
+- Préchauffage et coupure d'Extrême : la vitesse ne remonte plus si un mode plus lent a été choisi entre-temps.
+  Une petite coupure Bluetooth ne relance plus le préchauffage en roulant.
+- Téléphone qui se réveille en roulant : les trames arrivées d'un coup pouvaient ressembler à un double appui et lancer un Boost, ou créer un record de chrono à 0,0 s.
+- Pression des pneus : 25 tapé au lieu de 2,5 était accepté et faussait l'autonomie. Trop bas ou trop haut : l'appli le dit.
+- Boost : un appui sur « Arrêter » pendant l'envoi des réglages du départ était refusé, et le Boost continuait.
+- Exports CSV : dans Excel en français, « 7.6 » était lu comme du texte ou une date. Colonnes nommées, virgule décimale, heure locale, consommation et coût ajoutés.
+- Vitesse max en Sport : le curseur affichait toujours 25, quelle que soit la vraie valeur de la trottinette.
+- « Vitesse illisible » restait affichée jusqu'au rechargement après une seule trame abîmée. L'alerte part maintenant toute seule.
+- Trames reçues en deux paquets Bluetooth : elles sont recollées. Avant, elles étaient ignorées.
+- Force G : tourner le téléphone en roulant affichait plus de 1 G et faussait le G max du trajet.
+- G max : bouger le téléphone à la main, à l'arrêt, ne compte plus.
+- Contrôle d'usure des pneus : chaque vérification de pression le remettait à zéro, il ne venait presque jamais.
+- Rappels : jamais en roulant, et « Plus tard » veut dire demain, pas dans 10 minutes. Sans valeur tapée, aucune pression n'est inventée.
+- Détail d'un trajet : la batterie utilisée ne compte plus le creux passager d'une grosse accélération.
+- Trottinette muette alors que le Bluetooth reste ouvert : la dernière vitesse ne reste plus à l'écran. Après 2,5 s le compteur affiche
+  « -- » et se grise ; après 8 s la liaison est refaite (3 essais au plus).
+- Vitesse inconnue : « -- » au lieu d'un faux « 0 », et seuls les réglages qui ralentissent sont acceptés (on roule peut-être).
+- Distance, temps et énergie comptés à chaque trame reçue, plus par un minuteur que le téléphone ralentit écran éteint.
+- Coupure Bluetooth ou appli fermée en route : la distance manquée est reprise sur le compteur de la trottinette (à 50 m près).
+- Boost, limitation et battement de cœur : gardés à l'heure par les trames quand le téléphone ralentit les minuteurs.
+- Chrono : un trou dans les données annule l'essai au lieu de donner un faux temps.
+
 ## [1.3.2] — 2026-12-22
 
 ### Fixed

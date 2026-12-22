@@ -2,12 +2,14 @@
 // Les valeurs remplacées en cours de route (trajet, appareil, démo…) sont dans `st` : un import ne peut pas être réassigné.
 import { ls } from './util.js';
 import { toSpeed, toDist, toPress, makeConsumption } from './calc.js';
+import { makeCapacity } from './battery.js';
 import { t, lang } from './i18n.js';
 
-export const APP_VERSION = '1.3.2'; // = package.json = version.json = sw.js (vérifié par les tests)
+export const APP_VERSION = '1.4.0'; // = package.json = version.json = sw.js (vérifié par les tests)
 export const ALERT = { tempWarn: 80, tempHot: 100, voltLow: 42 }; // 42 V = 3,23 V/cellule en 13S : fin de décharge sous charge
 
-export const prefs = { units: 'metric', battLow: 20, over: 0, wake: true, tireProf: 'std', tireDays: 14, weather: false, tapBoost: true, sound: 'beep', gpsTrace: true, ...ls.get('prefs', {}) };
+// kwh : prix du kWh. 0,20 € = Tarif Bleu, option Base, depuis le 1er août 2026 (edf.fr).
+export const prefs = { units: 'metric', battLow: 20, over: 0, wake: true, tireProf: 'std', tireDays: 14, weather: false, tapBoost: true, sound: 'beep', gpsTrace: true, sayEvery: 0, kwh: 0.2, ...ls.get('prefs', {}) };
 export const savePrefs = () => ls.put('prefs', prefs);
 export const U = () => prefs.units;
 
@@ -15,16 +17,18 @@ export const S = {}; // dernière télémétrie (trames 0x20 + 0x21)
 export function newTrip() { return { start: Date.now(), dist: 0, moveSec: 0, vmax: 0, gmax: 0, tmax: null, bmin: null, wmax: 0, wh: 0, bstart: null }; }
 export const st = {
   trip: ls.get('trip', null) || newTrip(),
-  link: null, simTimer: null, manualOn: false, // link : connexion Bluetooth (ble.js), branchée par link.js
+  link: null, stalled: false, simTimer: null, manualOn: false, // link : connexion Bluetooth (ble.js), branchée par link.js
   chronoLast: ls.get('chronoLast', null),
   chronoZero: false, // dernier essai raté : le chrono reste à 0 jusqu'au prochain essai réussi
   recDirty: false, dv: 0, lastPos: null, lastPosAt: 0,
   samples: [], // échantillons du trajet en cours (courbes + tracé) : voir trip.js
 };
 export const records = { vmax: 0, gps: 0, chrono: {}, ...ls.get('records', {}) };
+export const capacity = makeCapacity(ls.get('capa', {}));
 export const cons = makeConsumption(ls.get('cons', {}));
 export const ble = () => !!st.link?.connected();
 export const reconnecting = () => !ble() && !!st.link?.wanted && !st.simTimer && !st.manualOn; // liaison voulue, pas encore revenue
+export const stale = () => reconnecting() || (ble() && !!st.stalled); // valeurs à l'écran anciennes : grisées
 export const linked = () => ble() || !!st.simTimer || st.manualOn;
 export const real = () => ble(); // records et historique : seulement avec la vraie trottinette
 export const danger = () => S.motorTemp >= ALERT.tempWarn || (S.battery != null && S.battery <= prefs.battLow) || (S.voltage > 0 && S.voltage < ALERT.voltLow);

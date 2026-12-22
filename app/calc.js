@@ -64,30 +64,40 @@ function pressureFactor(bar, targetBar) {
 }
 
 /**
- * Autonomie restante (km) = batterie % × 720 Wh × 90 % × f(température) × f(pression) / Wh/km.
- * Fourchette : ±7 % si la conso a été mesurée sur ≥ 3 km, ±12 % sinon (conso par défaut du mode).
+ * Autonomie restante (km) = batterie % × énergie utilisable × f(température) × f(pression) / Wh/km.
+ * Énergie utilisable : 90 % des 720 Wh annoncés, ou 95 % de la capacité mesurée (fullWh, battery.js) quand on la connaît.
+ * Fourchette : ±7 % si la conso a été mesurée sur ≥ 3 km dans ce mode, ±12 % sinon (`rough` : conso déduite d'un autre mode).
  */
-export function estimateRange({ soc, temp, whKm, measuredKm = 0, mode = 1, bar, targetBar }) {
+export function estimateRange({ soc, temp, whKm, measuredKm = 0, rough = false, mode = 1, bar, targetBar, fullWh }) {
   if (soc == null) return null;
-  const wh = (soc / 100) * BATT_WH * USABLE * tempFactor(temp) * pressureFactor(bar, targetBar);
+  const wh = (soc / 100) * (fullWh ? fullWh * 0.95 : BATT_WH * USABLE) * tempFactor(temp) * pressureFactor(bar, targetBar);
   const known = measuredKm >= 3 && whKm > 3;
   const mid = wh / (known ? whKm : DEFAULT_WHKM[mode] ?? 16);
-  const spread = known ? 0.07 : 0.12;
+  const spread = known && !rough ? 0.07 : 0.12;
   return { lo: mid * (1 - spread), mid, hi: mid * (1 + spread), known };
 }
 
-/** Moyenne glissante de la conso : énergie et distance avec oubli exponentiel (~ les 10 derniers km). */
+/** Moyenne glissante de la conso : énergie et distance avec oubli exponentiel (~ les 10 derniers km), en tout et par mode (m). */
 export function makeConsumption(saved) {
-  const s = { wh: 0, km: 0, ...saved };
+  const s = { wh: 0, km: 0, ...saved, m: { ...saved?.m } };
+  const roll = (x, wh, km) => { const keep = Math.exp(-km / 10); return { wh: x.wh * keep + wh, km: x.km * keep + km }; };
   return {
     s,
-    add(watts, kmh, dtSec) {
+    add(watts, kmh, dtSec, mode) {
       if (kmh < 3 || dtSec <= 0 || dtSec > 2) return; // à l'arrêt : rien à apprendre
-      const km = (kmh * dtSec) / 3600, keep = Math.exp(-km / 10);
-      s.wh = s.wh * keep + (Math.max(0, watts) * dtSec) / 3600;
-      s.km = s.km * keep + km;
+      const km = (kmh * dtSec) / 3600, wh = (Math.max(0, watts) * dtSec) / 3600;
+      Object.assign(s, roll(s, wh, km));
+      if (DEFAULT_WHKM[mode]) s.m = { ...s.m, [mode]: roll(s.m[mode] ?? { wh: 0, km: 0 }, wh, km) };
     },
     whKm: () => (s.km > 0.05 ? s.wh / s.km : null),
+    /** Conso à attendre dans un mode, pour estimateRange : mesurée dans ce mode, sinon déduite des autres (même pilote, mêmes routes). */
+    forMode(mode) {
+      const own = s.m[mode]; if (own?.km >= 3) return { whKm: own.wh / own.km, measuredKm: own.km };
+      let km = 0, ref = 0, wh = 0;
+      for (const [k, x] of Object.entries(s.m)) { km += x.km; wh += x.wh; ref += x.km * DEFAULT_WHKM[k]; }
+      if (km >= 3 && DEFAULT_WHKM[mode]) return { whKm: (DEFAULT_WHKM[mode] * wh) / ref, measuredKm: km, rough: true };
+      return { whKm: s.km > 0.05 ? s.wh / s.km : null, measuredKm: s.km }; // conso d'avant la 1.4, sans le mode
+    },
   };
 }
 
@@ -101,14 +111,32 @@ export const TIRE_PROFILES = {
 /** Loi des gaz parfaits à volume constant : P_abs ∝ T (K). Pressions relatives en bar. */
 export const pressureAt = (bar, fromC, toC) => (bar + 1.01325) * ((toC + 273.15) / (fromC + 273.15)) - 1.01325;
 export const REMIND_DAYS = [7, 14, 21, 30];
-const TREAD_KM = 500; // contrôle visuel usure / coupures tous les 500 km (pneu tout-terrain ≈ 2 000-3 000 km)
-/** Rappel dû ? Intervalle divisé par 2 (min 7 j) sous 5 °C : -20 °C d'écart = -0,27 bar à 3 bar. */
-export function tireDue({ last = 0, days = 14, temp, odo, odoAt, now = Date.now() }) {
-  const effDays = temp != null && temp < 5 ? Math.max(7, Math.round(days / 2)) : days;
-  const pressure = now - last >= effDays * 86400e3;
-  const tread = odo != null && odoAt != null && odo - odoAt >= TREAD_KM;
-  return { pressure, tread, effDays };
+/** « 2,5 », « 2.5 bar » ou « 36 psi » → bar. Sans unité écrite : celle des réglages. NaN si ce n'est pas un nombre. */
+export function parsePress(txt, u) {
+  const m = /^(\d+(?:[.,]\d*)?)\s*(bar|psi)?$/i.exec(txt.trim());
+  return m ? fromPress(Number(m[1].replace(',', '.')), m[2] ? (m[2].toLowerCase() === 'psi' ? 'imperial' : 'metric') : u) : NaN;
 }
+/** Pression tapée, en bar : 'bad' (impossible : faute de frappe ou mauvaise unité), 'low', 'high' ou 'ok' par rapport au conseil { min, max }. */
+export const pressCheck = (bar, p) => (!(bar >= 0.5 && bar <= 6) ? 'bad' : bar < p.min - 0.05 ? 'low' : bar > p.max + 0.05 ? 'high' : 'ok');
+/** Rappel dû ? Intervalle divisé par 2 (min 7 j) sous 5 °C : -20 °C d'écart = -0,27 bar à 3 bar. */
+export function tireDue({ last = 0, days = 14, temp, now = Date.now() }) {
+  const effDays = temp != null && temp < 5 ? Math.max(7, Math.round(days / 2)) : days;
+  return { pressure: now - last >= effDays * 86400e3, effDays };
+}
+// Contrôles au kilomètre : repères prudents choisis pour cette appli (iScooter ne publie pas de calendrier). Pneu tout-terrain ≈ 2 000-3 000 km.
+const CARE_KM = { bolts: 300, brakes: 500, tread: 500 };
+/** care = { odo, items: { k: { odo, at } } }. Compteur total lu : un contrôle jamais fait part de là ; compteur plus petit (remplacé) : on repart de zéro. */
+export function careOdo(care, km) {
+  const items = {};
+  for (const k of Object.keys(CARE_KM)) { const x = care.items?.[k]; items[k] = { ...x, odo: x?.odo == null || x.odo > km ? km : x.odo }; }
+  return { odo: km, items };
+}
+/** Reste à rouler avant chaque contrôle (km, ≤ 0 : à faire ; null : compteur pas encore lu). */
+export const careList = (care) => Object.entries(CARE_KM).map(([k, every]) => {
+  const x = care.items?.[k];
+  const left = care.odo == null || x?.odo == null ? null : every - (care.odo - x.odo);
+  return { k, every, at: x?.at ?? null, left, due: left != null && left <= 0 };
+});
 
 /* ---------------- chrono 0 → cible (+ temps intermédiaires 0→25, 0→35, 0→45) ---------------- */
 // Départ : vitesse > 1 km/h confirmée 200 ms. Instant de départ et d'arrivée interpolés linéairement entre deux trames
@@ -117,12 +145,15 @@ export function tireDue({ last = 0, days = 14, temp, odo, odoAt, now = Date.now(
 // (plafond atteint sous la cible, croisière). Les temps intermédiaires déjà passés restent valables.
 const CHRONO_START_KMH = 1, CHRONO_CONFIRM_MS = 200;
 export const CHRONO_SPLITS = [25, 35, 45], CHRONO_MAX_MS = 30000, CHRONO_STALL_MS = 3000, CHRONO_DROP_KMH = 3;
+const CHRONO_GAP_MS = 800; // plus d'une trame perdue de suite (~330 ms entre deux d'habitude) : l'instant de passage ne se devine plus
 const cross = (t0, v0, t1, v1, v) => (v1 === v0 ? t1 : t0 + ((v - v0) * (t1 - t0)) / (v1 - v0));
 export function makeChrono() {
   const c = { state: 'idle', t0: 0, elapsed: 0, result: null, target: 45, prev: null, armedAt: 0, splits: {}, peak: 0, peakAt: 0 };
   // `t` = horodatage de réception de la trame (ms), `v` = km/h. États : idle → arming → run → done | fail.
+  c.reset = () => Object.assign(c, { state: 'idle', elapsed: 0, result: null, prev: null, splits: {} });
   c.feed = (t, v, target = 45) => {
-    const p = c.prev; c.prev = [t, v];
+    let p = c.prev; c.prev = [t, v];
+    if (p && t - p[0] > CHRONO_GAP_MS) { p = null; if (c.state === 'arming' || c.state === 'run') { c.state = 'fail'; c.elapsed = 0; return c; } }
     if (c.state === 'done' || c.state === 'fail') { if (v < 0.5) c.state = 'idle'; return c; } // nouvel essai : repasser à l'arrêt
     if (c.state === 'idle') {
       if (v <= CHRONO_START_KMH || !p || p[1] > CHRONO_START_KMH) return c; // à l'arrêt, ou départ lancé
@@ -160,6 +191,8 @@ export function makeDoubleTap() {
       if (t - firstAt <= TAP_WINDOW_MS) { firstAt = -Infinity; return true; }
       firstAt = t; return false;
     },
+    /** Trames pas fiables (réveil du téléphone) : il faudra lâcher, puis deux vrais appuis. Le plus fort courant vu reste. */
+    reset() { released = false; firstAt = -Infinity; },
   };
 }
 
@@ -175,8 +208,12 @@ export function tripStale(tr, now) {
 }
 // Fiche d'historique : fin = dernier moment en mouvement, moyenne sur le temps en mouvement.
 export function finishTrip(tr, end = lastMove(tr)) {
-  return { ...tr, end, avg: tr.moveSec ? tr.dist / (tr.moveSec / 3600) : 0 };
+  const x = { ...tr, end, avg: tr.moveSec ? tr.dist / (tr.moveSec / 3600) : 0 };
+  delete x.ctr; return x; // repère du compteur : inutile une fois le trajet fini
 }
+
+/** Jours de calendrier entre deux instants : 0 = aujourd'hui, 1 = hier (même à 5 min d'écart, autour de minuit). */
+export const dayAgo = (ms, now) => Math.max(0, Math.round((new Date(now).setHours(12, 0, 0, 0) - new Date(ms).setHours(12, 0, 0, 0)) / 864e5));
 
 // Jour « AAAA-MM-JJ » à l'heure du téléphone (toISOString donne le jour UTC : déjà demain le soir en Guadeloupe).
 export function localDay(ms) {

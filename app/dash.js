@@ -1,14 +1,16 @@
 // Compteur : jauge, aiguille à chaque image, tuiles toutes les 200 ms, autonomie, chrono, alertes.
 import { $, ls, reduceMotion } from './util.js';
-import { S, st, prefs, records, cons, linked, reconnecting, real, ALERT, U, nf, spd, dst, hm, modeName } from './state.js';
+import { S, st, prefs, records, cons, ble, linked, reconnecting, stale, real, ALERT, U, nf, spd, dst, hm, modeName } from './state.js';
 import { cache, set } from './ui.js';
 import { t } from './i18n.js';
 import { capOf } from './protocol.js';
 import { WARM_C } from './control.js';
-import { UNITS, estimateRange, season, TIRE_PROFILES, CHRONO_SPLITS } from './calc.js';
+import { UNITS, season, CHRONO_SPLITS } from './calc.js';
 import { ctl } from './link.js';
-import { chrono, chronoTarget, tele } from './telemetry.js';
-import { currentTemp, renderG } from './sensors.js';
+import { chrono, chronoTarget, badSpeed } from './telemetry.js';
+import { renderG, gpsCheck } from './sensors.js';
+import { rangeNow, rangeTxt, renderLast } from './range.js';
+import { renderSpot } from './park.js';
 import { renderSettings } from './settings.js';
 
 /* ---------------- jauge ---------------- */
@@ -60,7 +62,7 @@ export function frame(now) {
   $('arc').style.opacity = shown < 0.3 ? 0 : 1;
   const [tx, ty] = pt(shown, 80), tip = $('tip'); // pastille au bout de l'anneau (façon anneaux Activité)
   tip.setAttribute('cx', tx.toFixed(2)); tip.setAttribute('cy', ty.toFixed(2)); tip.style.opacity = shown < 0.3 ? 0 : 1;
-  set('speed', String(Math.round(shown)));
+  set('speed', target == null && unknown() ? '--' : String(Math.round(shown)));
   const lv = shown < gaugeMax * 0.45 ? 'lo' : shown < gaugeMax * 0.75 ? 'mid' : 'hi'; // couleur du chiffre selon la vitesse
   if ($('speed').dataset.lv !== lv) $('speed').dataset.lv = lv;
   renderG();
@@ -68,9 +70,10 @@ export function frame(now) {
   requestAnimationFrame(frame);
 }
 
+const unknown = () => S.speed == null && (ble() || reconnecting()); // liaison voulue mais vitesse inconnue : « -- », pas un faux 0
 export function render() {
   const sp = S.speed ?? 0, trip = st.trip;
-  $('speed').setAttribute('aria-label', `${Math.round(spd(sp))} ${UNITS[U()].speed}`);
+  $('speed').setAttribute('aria-label', unknown() ? '--' : `${Math.round(spd(sp))} ${UNITS[U()].speed}`);
   const cap = S.mode != null && S.vmax != null ? capOf(S.mode, S.vmax, S.speedMax) : null;
   $('vmaxMark').style.opacity = cap == null ? 0 : 1;
   if (cap != null) {
@@ -106,19 +109,19 @@ export function render() {
   document.body.classList.toggle('overspeed', !!prefs.over && linked() && sp > prefs.over);
   // Reconnexion en cours : le compteur reste affiché, grisé (pas d'écran vide en roulant), vitesse effacée par link.js.
   const live = linked() || reconnecting();
-  document.body.classList.toggle('stale', reconnecting());
+  document.body.classList.toggle('stale', stale());
   document.body.classList.toggle('riding', live && sp > 5); // en roulant : barre d'onglets masquée en paysage
-  $('empty').hidden = live; $('live').hidden = !live; $('tripMax').hidden = !live;
-  renderSettings(); renderAlerts();
+  $('empty').hidden = live; $('live').hidden = !live; $('tripMax').hidden = !live; if (!live) renderLast();
+  renderSettings(); renderAlerts(); renderSpot();
 }
 
-/* ---------------- autonomie (formule complète : calc.js estimateRange + README) ---------------- */
+/* ---------------- autonomie et retour (range.js) ---------------- */
 function renderRange() {
-  const T = currentTemp(), tp = TIRE_PROFILES[prefs.tireProf], tires = ls.get('tires', {});
-  const r = estimateRange({ soc: S.battery, temp: T.t, whKm: cons.whKm(), measuredKm: cons.s.km, mode: S.mode ?? 1, bar: tires.bar, targetBar: tp.min });
-  set('range', r ? `≈ ${nf(dst(r.lo))}–${nf(dst(r.hi))} ${UNITS[U()].dist}` : `≈ -- ${UNITS[U()].dist}`);
+  const { r, T, back } = rangeNow();
+  set('range', rangeTxt(r));
   const s = season(T.t); if ($('seasonIco').dataset.s !== s) { $('seasonIco').dataset.s = s; $('seasonIco').innerHTML = `<use href="#i-${s}"/>`; }
-  set('rangeSrc', T.src === 'season' ? t('range.season', { t: nf(T.t) }) : T.src === 'cache' ? t('range.cache', { t: nf(T.t), h: T.age }) : t('range.live', { t: nf(T.t) }));
+  const src = T.src === 'season' ? t('range.season', { t: nf(T.t) }) : T.src === 'cache' ? t('range.cache', { t: nf(T.t), h: T.age }) : t('range.live', { t: nf(T.t) });
+  set('rangeSrc', back >= 1 ? t('back.sub', { d: nf(dst(back)), u: UNITS[U()].dist }) : src);
 }
 
 /* ---------------- chrono et records ---------------- */
@@ -135,6 +138,8 @@ function renderChrono() {
   set('recC25', rc(25)); set('recC35', rc(35)); set('recChrono', rc(45));
   set('recVmax2', records.vmax ? `${nf(spd(records.vmax))} ${UNITS[U()].speed}` : '--');
   set('recGps2', records.gps ? `${nf(spd(records.gps))} ${UNITS[U()].speed}` : '--');
+  const gp = gpsCheck.pct();
+  set('gpsPct', gp == null ? t('gps.wait') : Math.abs(gp) < 1 ? t('gps.same') : t(gp > 0 ? 'gps.more' : 'gps.less', { p: nf(Math.abs(gp)) }));
   set('recChrono2', CHRONO_SPLITS.map((k) => `${rc(k)} s`).join(' / '));
 }
 
@@ -144,8 +149,10 @@ function renderAlerts() {
   if (S.motorTemp >= ALERT.tempHot) a.push(t('alert.hot', { t: S.motorTemp }));
   else if (S.motorTemp >= ALERT.tempWarn) a.push(t('alert.warm', { t: S.motorTemp }));
   if (S.voltage > 0 && S.voltage < ALERT.voltLow) a.push(t('alert.volt', { v: nf(S.voltage, 1) }));
+  const { r, back, far } = rangeNow();
+  if (far && back != null) a.push(t('back.alert', { d: nf(dst(back)), u: UNITS[U()].dist, r: rangeTxt(r) }));
   if (S.locked) a.push(t('alert.locked'));
-  if (tele.badSpeed) a.push(t('alert.badSpeed', { n: tele.badSpeed }));
+  if (badSpeed.on(performance.now())) a.push(t('alert.badSpeed'));
   let html = a.map((x) => `<div class="alert" role="alert"><svg><use href="#i-warn"/></svg>${x}</div>`).join('');
   if (ctl.warm.phase === 'warming') html += `<div class="alert info" role="status"><svg><use href="#i-timer"/></svg>${t('warm.alert', { t: nf(S.motorTemp), w: WARM_C })}</div>`;
   if (cache.get('alerts') !== html) { cache.set('alerts', html); $('alerts').innerHTML = html; }

@@ -9,18 +9,19 @@ import { onFrame } from './telemetry.js';
 import { renderTrips } from './trip.js';
 import { buildSettings, renderOrigin } from './settings.js';
 import { drawGauge, frame, render, animOn } from './dash.js';
-import { buildPrefs, applyStyle, tireBanners } from './more.js';
+import { buildPrefs, applyStyle } from './more.js';
+import { careBanners, redoCareBanners } from './care.js';
 import { go, route, showTour, compat, netBadge, checkUpdate, maybeApplyUpdate } from './shell.js';
 
 function afterLang() {
   document.title = t('meta.title'); document.querySelector('meta[name=description]').content = t('meta.desc');
-  drawGauge(); buildSettings(); buildPrefs(); compat(); route(); onLinkChange(); renderTrips();
+  drawGauge(); buildSettings(); buildPrefs(); compat(); route(); onLinkChange(); renderTrips(); redoCareBanners(true);
   const canon = document.querySelector('link[rel=canonical]'); // ?lang=en est une page à part pour les moteurs de recherche
   if (canon && new URLSearchParams(location.search).get('lang') === 'en') canon.href = new URL('./?lang=en', canon.href).href; // pas selon la langue du navigateur : le robot de Google est en anglais
   set('appVer', APP_VERSION); $('aboutLink').href = lang === 'fr' ? 'a-propos.html' : 'about.html';
   const u = new URL(location.href); if (u.searchParams.has('v')) { u.searchParams.delete('v'); history.replaceState(null, '', u); }
 }
-Object.assign(hooks, { render, go, onFrame, renderOrigin, applyStyle, maybeApplyUpdate, afterLang });
+Object.assign(hooks, { render, go, onFrame, renderOrigin, applyStyle, maybeApplyUpdate, afterLang, redoCareBanners });
 
 drawGauge();
 setTimeout(() => $('splash').classList.add('gone'), animOn ? 900 : 0);
@@ -31,7 +32,7 @@ await setLang(pickLang(prefs.lang)).catch(() => {}); // réseau instable : le HT
 afterLang();
 const demoLink = new URLSearchParams(location.search).has('demo'); // lien partageable « essayer la démo »
 if (demoLink) startSim(); else if (!ls.get('toured', false)) showTour(0);
-setTimeout(tireBanners, 2500); setInterval(tireBanners, 10 * 60e3);
+setTimeout(() => careBanners(), 2500); setInterval(() => careBanners(), 10 * 60e3);
 // Appli installée déjà ouverte : un raccourci (Démo, Trajets) ou un lien la ramène au premier plan au lieu d'en ouvrir une 2e.
 window.launchQueue?.setConsumer((p) => {
   if (!p.targetURL) return;

@@ -45,7 +45,7 @@ async function phone({ lang = 'fr', profile = 'ecran', scheme = 'dark', w = 390,
   if (tab !== 'dash') await page.locator(`.tabs a[href="#${tab}"]`).click();
   if (gate) { await page.locator('#gateOk').click(); await page.clock.runFor(6000); } // le message de confirmation s'efface
   if (tab !== 'dash') await page.evaluate(() => scrollTo(0, 0));
-  await page.clock.runFor(400); // fin des fondus
+  await page.clock.runFor(400); await new Promise((r) => setTimeout(r, 700)); // fin des fondus (les animations CSS suivent la vraie horloge)
   const png = await page.screenshot({ type: 'png' });
   await ctx.close();
   return png;
@@ -81,6 +81,7 @@ const shots = {
   dashEn: await phone({ lang: 'en' }),
   setFr: await phone({ lang: 'fr', tab: 'scooter', gate: true }),
   moreEn: await phone({ lang: 'en', tab: 'more' }),
+  tripsEn: await phone({ lang: 'en', tab: 'trips' }),
   tourFr: await phone({ lang: 'fr', tour: true }),
   landEn: await phone({ lang: 'en', w: 844, h: 390 }),
   sport: await phone({ lang: 'fr', profile: 'sport' }),
@@ -92,6 +93,7 @@ await writeFile(out('docs/dashboard-fr.jpg'), await jpg(shots.dashFr));
 await writeFile(out('docs/dashboard-en.jpg'), await jpg(shots.dashEn));
 await writeFile(out('docs/settings-fr.jpg'), await jpg(shots.setFr));
 await writeFile(out('docs/more-en.jpg'), await jpg(shots.moreEn));
+await writeFile(out('docs/trips-en.jpg'), await jpg(shots.tripsEn));
 await writeFile(out('docs/first-launch-fr.jpg'), await jpg(shots.tourFr));
 await writeFile(out('docs/landscape-en.jpg'), await jpg(shots.landEn));
 await writeFile(out('app/screenshots/compteur.webp'), await webp(shots.dashFr));

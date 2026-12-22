@@ -1,17 +1,22 @@
 // Trames reçues : décodage, contrôles de cohérence, chrono 0 → 45 et records, double appui Boost, enregistreur.
 import { $, ls, haptic, download } from './util.js';
-import { S, st, records, prefs, ble, real, linked, danger, nf, spd, U, ALERT } from './state.js';
-import { makeAlerter } from './alerts.js';
+import { S, st, records, prefs, ble, real, linked, danger, nf, spd, dst, U, ALERT, hooks } from './state.js';
+import { makeAlerter, makeMilestones, makeBurst } from './alerts.js';
 import { makeResistance, addDay } from './battery.js';
-import { set, toast, say } from './ui.js';
+import { set, toast, say, speak } from './ui.js';
 import { t } from './i18n.js';
 import { capOf, parseFrame, decodeReport, decodeLimits, hex } from './protocol.js';
 import { makeChrono, makeDoubleTap, UNITS, localDay } from './calc.js';
-import { ctl, writeOk, act, readLimits } from './link.js';
+import { ctl, writeOk, act, readLimits, alive } from './link.js';
+import { noteOdo } from './care.js';
+import { makeFlow } from './ride.js';
+import { rangeNow } from './range.js';
+import { onSpeed, onPower } from './trip.js';
 
 export const chrono = makeChrono();
 const tap = makeDoubleTap();
-const alerter = makeAlerter();
+hooks.forgetRun = () => { chrono.reset(); tap.reset(); };
+const alerter = makeAlerter(), milestones = makeMilestones();
 // Santé batterie (estimation, lecture seule) : résistance interne mesurée pendant les accélérations, vraie trottinette seulement.
 export const battR = { live: makeResistance(), day: null, today: [] };
 function feedBattery(now, r) {
@@ -21,7 +26,7 @@ function feedBattery(now, r) {
   battR.today.push(x);
   if (battR.today.length % 10 === 0) ls.put('battR', addDay(ls.get('battR', []), d, battR.today));
 } // batterie faible, survitesse, moteur chaud : une annonce au franchissement
-export const tele = { badSpeed: 0 }; // trames à vitesse absurde ignorées (affichées en alerte)
+export const badSpeed = makeBurst(); // vitesses absurdes ignorées : alerte seulement si ça se répète
 
 /* ---------------- chrono 0 → 45 et records ---------------- */
 export function chronoTarget() {
@@ -45,8 +50,14 @@ export function feedChrono(tMs, kmh) {
   toast(t('chrono.newRec', { s: beaten.map(([k, v]) => `0 → ${k} : ${nf(v, 1)} s`).join(' · ') }));
 }
 
+/** Point de route lu à voix haute : « 5 km. Batterie 64 %. Autonomie 22 à 26 km. » */
+export function trackTxt(d, r) {
+  const unit = t(U() === 'imperial' ? 'track.mi' : 'track.km');
+  return [`${nf(d)} ${d === 1 && U() === 'imperial' ? t('track.mi1') : unit}.`, S.battery == null ? '' : t('track.batt', { b: nf(S.battery) }), r ? t('track.range', { a: nf(dst(r.lo)), b: nf(dst(r.hi)), u: unit }) : ''].filter(Boolean).join(' ');
+}
+
 /* ---------------- trames ---------------- */
-const rawLog = [];
+const rawLog = [], flow = makeFlow();
 const rec = { on: false, t0: 0, lines: [] };
 export function onFrame(u8) {
   const now = performance.now(); // horodatage à la réception : base du chrono
@@ -60,21 +71,28 @@ export function onFrame(u8) {
   // Vitesse max changée sans nous (bridage / débridage sur la trottinette) : relire les bornes.
   if (r.vmax != null && S.vmax != null && r.vmax !== S.vmax && ble() && writeOk()) readLimits().catch(() => {});
   // Vitesse brute = dixièmes de km/h (0x01C2 = 450 → 45,0 km/h, capture à 45 km/h). Valeur absurde ignorée.
-  if (r.speed > 80) { delete r.speed; tele.badSpeed++; }
+  if (r.speed > 80) { delete r.speed; badSpeed.add(now); }
   // Puissance = tension × courant (PROTOCOL.md) : > 1 000 W en pleine accélération est normal (800 W nominal, pointe ≈ 48 V × 25 A).
   // Valeur incohérente avec V × I (trame abîmée) : on recalcule.
   if (r.power != null && r.voltage > 0 && r.current != null && Math.abs(r.power - r.voltage * r.current) > 50 + 0.2 * r.voltage * r.current) r.power = Math.round(r.voltage * r.current * 10) / 10;
   Object.assign(S, r);
-  if (r.current != null && tap.feed(now, r.current) && prefs.tapBoost && writeOk() && !ctl.boost.end && (ble() || st.simTimer)) { haptic([40, 40, 40]); act(() => ctl.startBoost(30, { danger: danger() })); }
-  if (r.speed != null) feedChrono(now, r.speed);
+  const steady = flow(now, Date.now());
+  if (!steady) tap.reset();
+  if (r.speed != null) { alive(now); onSpeed(now, r.speed); }
+  if (r.power != null) onPower(now, r);
+  if (steady && r.current != null && tap.feed(now, r.current) && prefs.tapBoost && writeOk() && !ctl.boost.end && (ble() || st.simTimer)) { haptic([40, 40, 40]); act(() => ctl.startBoost(30, { danger: danger() })); }
+  if (steady && r.speed != null) feedChrono(now, r.speed);
   feedBattery(now, r);
-  if (linked()) for (const k of alerter({ ...S, battLow: prefs.battLow, over: prefs.over, warn: ALERT.tempWarn, hot: ALERT.tempHot }, Date.now()))
-    say(t('say.' + k, { b: nf(S.battery), v: `${nf(spd(prefs.over))} ${UNITS[U()].speed}`, t: nf(S.motorTemp) }), { strong: k === 'hot' });
-  const trip = st.trip;
+  const { back, far } = rangeNow(now);
+  const news = !linked() ? [] : alerter({ ...S, back: back == null ? null : far, battLow: prefs.battLow, over: prefs.over, warn: ALERT.tempWarn, hot: ALERT.tempHot }, Date.now());
+  // Plusieurs alertes dans la même trame : un seul message, la plus grave d'abord.
+  if (news.length) say(['hot', 'warm', 'over', 'batt', 'back'].filter((k) => news.includes(k)).map((k) => t('say.' + k, { b: nf(S.battery), v: `${nf(spd(prefs.over))} ${UNITS[U()].speed}`, t: nf(S.motorTemp), d: `${nf(dst(back))} ${UNITS[U()].dist}` })).join('. '), { strong: news.includes('hot') });
+  const trip = st.trip, round = linked() && r.speed != null ? milestones(dst(trip.dist), prefs.sayEvery, trip, U()) : null;
+  if (round) speak(trackTxt(round, rangeNow(now).r), { polite: true });
   if (r.motorTemp != null) trip.tmax = Math.max(trip.tmax ?? -99, r.motorTemp);
-  if (r.battery != null) trip.bmin = Math.min(trip.bmin ?? 999, r.battery);
+  if (r.battery != null) { trip.bmin = Math.min(trip.bmin ?? 999, r.battery); if (trip.bend == null || ((S.power ?? 0) < 100 && Date.now() - (trip.last ?? Date.now()) < 60e3)) trip.bend = r.battery; } // niveau réel : lu sans effort du moteur (en pleine accélération, il plonge), et pas après une recharge
   if (r.power != null) trip.wmax = Math.max(trip.wmax, r.power);
-  if (r.odo != null) { const tr = ls.get('tires', {}); if (real() && tr.last && tr.odoAt == null) ls.put('tires', { ...tr, odoAt: r.odo }); }
+  if (r.odo != null && real()) noteOdo(r.odo);
 }
 
 /* ---------------- enregistreur de trames (pour l'analyse) ---------------- */
@@ -87,5 +105,5 @@ $('recBtn').onclick = () => {
 setInterval(() => { if (!$('v-more').hidden) set('raw', rawLog.join('\n')); }, 1000);
 
 /* ---------------- saisie manuelle ---------------- */
-$('manSpeed').oninput = (e) => { S.speed = +e.target.value; set('manSpeedV', e.target.value); feedChrono(performance.now(), S.speed); };
+$('manSpeed').oninput = (e) => { feedChrono(performance.now() - 1, S.speed ?? 0); S.speed = +e.target.value; set('manSpeedV', nf(spd(S.speed))); feedChrono(performance.now(), S.speed); };
 $('manBatt').oninput = (e) => { S.battery = +e.target.value; set('manBattV', e.target.value); };

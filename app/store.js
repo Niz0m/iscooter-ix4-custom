@@ -31,9 +31,9 @@ const txS = (d, mode, fn) => new Promise((ok, ko) => {
 });
 const lsAll = () => { try { return JSON.parse(localStorage.getItem(LS)) || []; } catch { return []; } };
 
-export async function allTrips() {
+export async function allTrips(strict = false) { // strict : une lecture ratée lève une erreur au lieu de passer pour « aucun trajet »
   let all;
-  try { all = (await tx(await db(), 'readonly', (s) => s.getAll())) || []; } catch { return lsAll().sort((a, b) => b.start - a.start); }
+  try { all = (await tx(await db(), 'readonly', (s) => s.getAll())) || []; } catch (e) { if (strict && !lsAll().length) throw e; return lsAll().sort((a, b) => b.start - a.start); }
   const have = new Set(all.map((x) => x.start)); // trajets rangés en repli (écriture IndexedDB ratée) : visibles aussi
   return [...all, ...lsAll().filter((x) => !have.has(x.start))].sort((a, b) => b.start - a.start);
 }

@@ -34,30 +34,38 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="modulepreload" href="app.js">
-<link rel="modulepreload" href="util.js">
-<link rel="modulepreload" href="state.js">
-<link rel="modulepreload" href="i18n.js">
-<link rel="modulepreload" href="calc.js">
-<link rel="modulepreload" href="protocol.js">
-<link rel="modulepreload" href="control.js">
-<link rel="modulepreload" href="store.js">
-<link rel="modulepreload" href="gmeter.js">
-<link rel="modulepreload" href="ui.js">
-<link rel="modulepreload" href="sim.js">
-<link rel="modulepreload" href="alerts.js">
-<link rel="modulepreload" href="backup.js">
-<link rel="modulepreload" href="battery.js">
-<link rel="modulepreload" href="sensors.js">
-<link rel="modulepreload" href="ble.js">
-<link rel="modulepreload" href="link.js">
-<link rel="modulepreload" href="telemetry.js">
-<link rel="modulepreload" href="trip.js">
-<link rel="modulepreload" href="tripstats.js">
-<link rel="modulepreload" href="settings.js">
-<link rel="modulepreload" href="dash.js">
-<link rel="modulepreload" href="more.js">
-<link rel="modulepreload" href="shell.js">
+<!-- D'abord ce qui s'affiche (page, style, icône), puis le code : première image plus tôt sur un réseau lent -->
+<link rel="preload" href="icon.svg" as="image" type="image/svg+xml" fetchpriority="high">
+<link rel="modulepreload" href="app.js" fetchpriority="low">
+<link rel="modulepreload" href="util.js" fetchpriority="low">
+<link rel="modulepreload" href="state.js" fetchpriority="low">
+<link rel="modulepreload" href="i18n.js" fetchpriority="low">
+<link rel="modulepreload" href="calc.js" fetchpriority="low">
+<link rel="modulepreload" href="geo.js" fetchpriority="low">
+<link rel="modulepreload" href="park.js" fetchpriority="low">
+<link rel="modulepreload" href="range.js" fetchpriority="low">
+<link rel="modulepreload" href="care.js" fetchpriority="low">
+<link rel="modulepreload" href="protocol.js" fetchpriority="low">
+<link rel="modulepreload" href="control.js" fetchpriority="low">
+<link rel="modulepreload" href="store.js" fetchpriority="low">
+<link rel="modulepreload" href="gmeter.js" fetchpriority="low">
+<link rel="modulepreload" href="ui.js" fetchpriority="low">
+<link rel="modulepreload" href="sim.js" fetchpriority="low">
+<link rel="modulepreload" href="alerts.js" fetchpriority="low">
+<link rel="modulepreload" href="backup.js" fetchpriority="low">
+<link rel="modulepreload" href="battery.js" fetchpriority="low">
+<link rel="modulepreload" href="sensors.js" fetchpriority="low">
+<link rel="modulepreload" href="ble.js" fetchpriority="low">
+<link rel="modulepreload" href="link.js" fetchpriority="low">
+<link rel="modulepreload" href="telemetry.js" fetchpriority="low">
+<link rel="modulepreload" href="trip.js" fetchpriority="low">
+<link rel="modulepreload" href="tripview.js" fetchpriority="low">
+<link rel="modulepreload" href="ride.js" fetchpriority="low">
+<link rel="modulepreload" href="tripstats.js" fetchpriority="low">
+<link rel="modulepreload" href="settings.js" fetchpriority="low">
+<link rel="modulepreload" href="dash.js" fetchpriority="low">
+<link rel="modulepreload" href="more.js" fetchpriority="low">
+<link rel="modulepreload" href="shell.js" fetchpriority="low">
 <link rel="stylesheet" href="style.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"iX4 Custom","alternateName":"iScooter iX4 companion app",
@@ -67,7 +75,7 @@
 "offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},
 "author":{"@type":"Person","name":"Niz0m","url":"https://github.com/Niz0m"},
 "codeRepository":"https://github.com/Niz0m/iscooter-ix4-custom","image":"https://niz0m.github.io/iscooter-ix4-custom/og.png",
-"screenshot":"https://niz0m.github.io/iscooter-ix4-custom/og.png","softwareVersion":"1.3.2"}
+"screenshot":"https://niz0m.github.io/iscooter-ix4-custom/og.png","softwareVersion":"1.4.0"}
 </script>
 </head>
 <body>
@@ -116,6 +124,10 @@
 <!-- ===== COMPTEUR ===== -->
 <section id="v-dash" class="view on" aria-labelledby="pageTitle">
   <div id="alerts"></div>
+  <div id="spot" class="card spot" hidden>
+    <div><b><svg><use href="#i-pin"/></svg><span data-i18n="spot.title">Où est ma trottinette ?</span></b><p class="note" id="spotTxt"></p></div>
+    <div class="actions"><a id="spotGo" class="btn primary" target="_blank" rel="noopener noreferrer" data-i18n="spot.go">Itinéraire</a><button id="spotDel" class="btn ghost" type="button" data-i18n="spot.del">Oublier</button></div>
+  </div>
   <div class="dash">
     <div class="gauge-wrap" id="gauge">
       <svg class="gauge" viewBox="0 0 200 178" aria-hidden="true">
@@ -147,6 +159,7 @@
       <h2 data-i18n="empty.title">Aucune trottinette connectée</h2>
       <p id="emptyTxt" class="note" data-i18n="empty.txt">Allume ta iScooter iX4, active le Bluetooth du téléphone, puis appuie sur Connecter.</p>
       <p id="noBle" class="note warnTxt" hidden></p>
+      <div id="last" class="last" hidden><svg><use href="#i-batt"/></svg><div><b><span id="lastSoc"></span> · <span id="lastRange"></span></b><small id="lastTxt"></small></div></div>
       <div class="actions">
         <button id="connect" class="btn primary" type="button"><svg><use href="#i-bt"/></svg><span data-i18n="btn.connect">Connecter</span></button>
         <button id="demoBtn" class="btn" type="button" data-i18n="btn.demo">Essayer la démo</button>
@@ -231,13 +244,13 @@
 
   <div class="card">
     <div class="k"><span data-i18n="set.brid">Bridage 25 km/h (route)</span><button class="help" type="button" data-help="help.brid" data-i18n-aria="help.title" aria-label="Aide"><svg><use href="#i-help"/></svg></button></div>
-    <p class="note" data-i18n="set.bridTxt">Mode ÉCO + 25 km/h max, Boost et Extrême cachés, ré-appliqué si quelqu'un le change. Raccourci : appui long sur le compteur.</p>
+    <p class="note" data-i18n="set.bridTxt">Mode ÉCO + 25 km/h max. Boost, Race et Extrême retirés, remis tout seul si quelqu'un le change. Raccourci : appui long sur le compteur.</p>
     <p class="note warn" id="bridScoot" hidden data-i18n="set.bridScoot">La trottinette est déjà bridée sur elle-même.</p>
     <button id="bridBtn" class="btn" type="button" aria-pressed="false" data-i18n="set.bridOn">Activer le bridage</button>
   </div>
 
   <div class="card" id="boostCard">
-    <div class="k"><span>Boost</span><em data-i18n="set.boostSub">SPORT · 45 km/h · départ arrêté, puis retour auto</em></div>
+    <div class="k"><span>Boost</span><em data-i18n="set.boostSub">SPORT · vitesse la plus haute · départ arrêté, puis retour auto</em></div>
     <div class="row">
       <label class="sr" for="boostSec" data-i18n="set.boostDur">Durée du Boost</label>
       <select id="boostSec"><option value="15">15 s</option><option value="30" selected>30 s</option><option value="60">60 s</option></select>
@@ -248,7 +261,7 @@
 
   <div class="card" id="warmCard">
     <div class="k"><span data-i18n="set.warm">Préchauffage du moteur</span><em data-i18n="set.warmSub">ÉCO doux jusqu'à 30 °C, puis le profil choisi</em></div>
-    <p class="note" data-i18n="set.warmTxt">À chaque connexion, tant que le moteur est froid : mode ÉCO (25 km/h, accélération douce), Boost bloqué. À 30 °C (ou après 10 min) le profil choisi est appliqué et on peut dépasser 25 km/h.</p>
+    <p class="note" data-i18n="set.warmTxt">À chaque connexion, tant que le moteur est froid : mode ÉCO (accélération douce), Boost bloqué. À 30 °C (ou après 10 min) le profil choisi est appliqué et on peut rouler plus vite.</p>
     <div class="row">
       <label class="sr" for="warmProf" data-i18n="set.warmAfter">Profil une fois chaud</label>
       <select id="warmProf"></select>
@@ -257,7 +270,7 @@
   </div>
 
   <div class="card">
-    <div class="k"><label for="vmaxIn" data-i18n="set.vmax">Vitesse max en Sport</label><span><b id="vmaxOut">25</b> km/h</span></div>
+    <div class="k"><label for="vmaxIn" data-i18n="set.vmax">Vitesse max en Sport</label><b id="vmaxOut">25 km/h</b></div>
     <p class="note" id="vmaxTxt">Ne joue qu'en mode SPORT. Marche (15), Éco (25) et Race (35) ont un plafond fixe.</p>
     <input id="vmaxIn" type="range" min="1" max="45" value="25">
     <button id="vmaxApply" class="btn" type="button" data-i18n="btn.apply">Appliquer</button>
@@ -296,9 +309,17 @@
 <!-- ===== TRAJETS ===== -->
 <section id="v-trips" class="view" hidden>
   <h2 class="ltitle" data-i18n="nav.trips">Trajets</h2>
+  <p id="tripEx" class="card note" hidden data-i18n="trips.example">Trajets d'exemple, inventés pour la démo. Les tiens apparaîtront ici tout seuls.</p>
   <div id="tripSum" class="card tripsum" hidden>
-    <div id="tripWeek"></div>
+    <h3 class="k" data-i18n="weeks.title">Distance par semaine</h3>
+    <div id="weeks" class="weeks" role="group"></div>
+    <div id="weekTxt" aria-live="polite"></div>
     <div id="tripMonth"></div>
+    <div id="tripAll"></div>
+  </div>
+  <div id="bakDue" class="card" hidden>
+    <p class="note" id="bakDueTxt"></p>
+    <div class="actions"><button id="bakNow" class="btn" type="button" data-i18n="bak.save">Sauvegarder</button><button id="bakLater" class="btn ghost" type="button" data-i18n="btn.later">Plus tard</button></div>
   </div>
   <div class="card recs">
     <div><span class="k" data-i18n="rec.vmax">Vitesse max (tous trajets)</span><b><span id="recVmax">--</span> <small data-u="speed">km/h</small></b></div>
@@ -309,17 +330,19 @@
   </div>
   <div class="actions"><button id="expCsv" class="btn" type="button" data-i18n="trips.csv">Exporter CSV</button><button id="expJson" class="btn ghost" type="button" data-i18n="trips.json">Exporter JSON</button></div>
   <ul id="tripList" class="trips"></ul>
+  <button id="tripMore" class="btn" type="button" hidden></button>
   <button id="clearTrips" class="btn danger" type="button" data-i18n="trips.clear">Effacer l'historique</button>
 </section>
 
 <!-- ===== PLUS ===== -->
 <section id="v-more" class="view" hidden>
   <h2 class="ltitle" data-i18n="nav.more">Plus</h2>
-  <nav class="menu" aria-label="Plus">
+  <nav class="menu" data-i18n-aria="nav.more" aria-label="Plus">
     <button type="button" data-goto="prefCard"><svg><use href="#i-sun"/></svg><b data-i18n="pref.title">Affichage</b><small data-i18n="menu.pref">langue · unités · écran</small></button>
     <button type="button" data-goto="alertCard"><svg><use href="#i-warn"/></svg><b data-i18n="pref.alerts">Alertes</b><small data-i18n="menu.alerts">batterie · survitesse</small></button>
     <button type="button" data-goto="bhCard"><svg><use href="#i-batt"/></svg><b data-i18n="menu.bh">Batterie</b><small data-i18n="menu.bhSub">santé · estimation</small></button>
     <button type="button" data-goto="tireCard"><svg><use href="#i-target"/></svg><b data-i18n="menu.tires">Pneus</b><small data-i18n="menu.tiresSub">pression · rappels</small></button>
+    <button type="button" data-goto="careCard"><svg><use href="#i-flag"/></svg><b data-i18n="care.title">Entretien</b><small data-i18n="menu.careSub">freins · visserie · usure</small></button>
     <button type="button" data-goto="recCard"><svg><use href="#i-star"/></svg><b data-i18n="rec.title">Records</b><small data-i18n="menu.recs">vitesse · 0 → 45</small></button>
     <button type="button" data-goto="demoCard"><svg><use href="#i-scooter"/></svg><b data-i18n="menu.demo">Simulation</b><small data-i18n="menu.demoSub">démo · saisie manuelle</small></button>
     <button type="button" data-goto="styleCard"><svg><use href="#i-bulb"/></svg><b data-i18n="sty.title">Style</b><small data-i18n="menu.styleSub">thèmes · couleurs · tuiles</small></button>
@@ -336,7 +359,8 @@
     <div class="field"><label for="langSel" data-i18n="pref.lang">Langue</label><select id="langSel"><option value="fr">Français</option><option value="en">English</option></select></div>
     <div class="field"><label for="unitSel" data-i18n="pref.units">Unités</label><select id="unitSel"><option value="metric" data-i18n="pref.metric">km/h · km · bar</option><option value="imperial" data-i18n="pref.imperial">mph · miles · psi</option></select></div>
     <div class="field"><label for="wakeChk" data-i18n="pref.wake">Garder l'écran allumé pendant la conduite</label><input id="wakeChk" type="checkbox" class="switch"></div>
-    <div class="field"><label for="gpsChk" data-i18n="pref.gps">Garder le tracé GPS des trajets (reste sur le téléphone)</label><input id="gpsChk" type="checkbox" class="switch"></div>
+    <div class="field"><label for="gpsChk" data-i18n="pref.gps">Garder le tracé GPS des trajets et les derniers lieux : trottinette, départ (reste sur le téléphone)</label><input id="gpsChk" type="checkbox" class="switch"></div>
+    <div class="field"><label for="kwhIn" data-i18n="pref.kwh">Prix du kWh (€), pour le coût des trajets</label><input id="kwhIn" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></div>
     <p id="wakeNote" class="note" hidden></p>
   </div>
 
@@ -347,13 +371,16 @@
     <div class="field"><label for="overSel" data-i18n="pref.over">Alerte survitesse</label><select id="overSel"></select></div>
     <div class="field"><label for="soundSel" data-i18n="pref.sound">Son des alertes</label><select id="soundSel"><option value="off" data-i18n="pref.soundOff">Aucun</option><option value="beep" data-i18n="pref.soundBeep">Bip</option><option value="voice" data-i18n="pref.soundVoice">Voix</option></select></div>
     <p class="note" data-i18n="pref.soundNote">Batterie faible, survitesse, moteur chaud, liaison perdue : une annonce quand le seuil est franchi, jamais en boucle. La vibration reste toujours active.</p>
+    <div class="field"><label for="saySel" data-i18n="pref.say">Point de route à voix haute</label><select id="saySel"></select></div>
+    <p class="note" data-i18n="pref.sayNote">Distance, batterie et autonomie, lues pendant le trajet : pas besoin de regarder l'écran. Garde tes oreilles libres : utilise le haut-parleur du téléphone.</p>
   </div>
 
   <div class="card" id="bhCard">
     <h2 data-i18n="bh.title">Santé de la batterie (estimation)</h2>
-    <div class="tgrid"><div><b id="bhCell">--</b><small data-i18n="bh.cell">tension par élément</small></div><div><b id="bhR">--</b><small data-i18n="bh.r">résistance interne</small></div><div><b id="bhDays">--</b><small data-i18n="bh.hist">historique</small></div></div>
+    <div class="tgrid"><div><b id="bhCap">--</b><small data-i18n="bh.cap">capacité mesurée</small></div><div><b id="bhCell">--</b><small data-i18n="bh.cell">tension par élément</small></div><div><b id="bhR">--</b><small data-i18n="bh.r">résistance interne</small></div><div><b id="bhDays">--</b><small data-i18n="bh.hist">historique</small></div></div>
+    <p class="note" id="bhCapTxt"></p>
     <p class="note" id="bhTrend"></p>
-    <p class="note" data-i18n="bh.note">Mesurée pendant les accélérations, sans rien envoyer à la trottinette. Une batterie qui vieillit voit sa résistance monter. Ce n'est qu'une indication : la température et la charge la font varier.</p>
+    <p class="note" data-i18n="bh.note">La résistance est mesurée pendant les accélérations, sans rien envoyer à la trottinette. Une batterie qui vieillit voit sa résistance monter. Ce n'est qu'une indication : la température et la charge la font varier.</p>
   </div>
 
   <div class="card" id="tireCard">
@@ -361,14 +388,21 @@
     <p class="note" id="tireTarget"></p>
     <div class="field"><label for="tireProf" data-i18n="tire.use">Utilisation</label><select id="tireProf"><option value="std" data-i18n="tire.std">Standard (moins de 90 kg)</option><option value="heavy" data-i18n="tire.heavy">Pilote lourd (90 kg et plus)</option><option value="offroad" data-i18n="tire.off">Tout-terrain</option></select></div>
     <div class="field"><label for="tireDays" data-i18n="tire.every">Me rappeler tous les</label><select id="tireDays"></select></div>
-    <div class="field"><label for="tireIn" data-i18n="tire.measured">Pression mesurée</label><input id="tireIn" type="number" inputmode="decimal" step="0.1" min="0" max="80"></div>
+    <div class="field"><label for="tireIn" data-i18n="tire.measured">Pression mesurée</label><input id="tireIn" type="text" inputmode="decimal" autocomplete="off" maxlength="10"></div>
     <button id="tireOk" class="btn" type="button" data-i18n="tire.ok">J'ai vérifié</button>
     <p class="note" id="tireLast"></p>
+  </div>
+
+  <div class="card" id="careCard">
+    <h2 data-i18n="care.title">Entretien</h2>
+    <p class="note" data-i18n="care.note">Repères prudents, à adapter : iScooter ne publie pas de calendrier d'entretien. Les kilomètres viennent du compteur de la trottinette.</p>
+    <div id="careList"></div>
   </div>
 
   <div class="card" id="recCard">
     <h2 data-i18n="rec.title">Records</h2>
     <p class="note"><span data-i18n="rec.vmax">Vitesse max (tous trajets)</span> : <b id="recVmax2">--</b> · <span data-i18n="rec.gps">Vitesse max GPS</span> : <b id="recGps2">--</b> · <span data-i18n="rec.chronos">Meilleurs 0 → 25 / 35 / 45</span> : <b id="recChrono2">--</b></p>
+    <p class="note"><b data-i18n="gps.title">Compteur contre GPS</b> : <span id="gpsPct"></span></p>
     <button id="resetRec" class="btn danger" type="button" data-i18n="rec.reset">Réinitialiser les records</button>
   </div>
 
@@ -376,6 +410,7 @@
     <h2 data-i18n="bak.title">Sauvegarde</h2>
     <p class="note" data-i18n="bak.txt">Un seul fichier avec tes réglages d'affichage, profils perso, records, pneus et trajets (courbes comprises). Pratique pour changer de téléphone. Il reste chez toi : rien n'est envoyé.</p>
     <div class="actions"><button id="bakSave" class="btn" type="button" data-i18n="bak.save">Sauvegarder</button><button id="bakLoad" class="btn ghost" type="button" data-i18n="bak.load">Restaurer</button></div>
+    <p class="note" id="bakState"></p>
     <input id="bakFile" type="file" accept="application/json,.json" hidden>
     <p class="note" data-i18n="bak.note">La restauration ajoute les trajets manquants et remplace les réglages de l'appli. Elle ne touche jamais aux réglages de la trottinette.</p>
   </div>
@@ -397,6 +432,8 @@
     <div id="layouts" class="layouts"></div>
     <div class="field"><label for="sideSel" data-i18n="sty.side">Boutons Mode et Boost (profil Sport, téléphone couché)</label><select id="sideSel"><option value="left" data-i18n="sty.left">À gauche (pouce libre)</option><option value="right" data-i18n="sty.right">À droite</option></select></div>
     <div class="field"><label for="accentIn" data-i18n="sty.accent">Couleur principale</label><input id="accentIn" type="color"></div>
+    <div class="field"><label for="nightChk" data-i18n="sty.night">Couleurs de nuit au coucher du soleil</label><input id="nightChk" type="checkbox" class="switch"></div>
+    <p class="note" data-i18n="sty.night.x">Même écran, en ambre faible, jusqu'au lever. Sans position connue : de 19 h à 7 h.</p>
     <div class="field"><label for="animChk" data-i18n="sty.anim">Animation de démarrage</label><input id="animChk" type="checkbox" class="switch"></div>
     <div class="field"><label for="sizeSel" data-i18n="sty.size">Taille de la jauge</label><select id="sizeSel"><option value="s" data-i18n="sty.s">Petite</option><option value="m" data-i18n="sty.m">Normale</option><option value="l" data-i18n="sty.l">Grande</option></select></div>
     <div class="k" data-i18n="sty.tiles">Tuiles affichées</div>
@@ -450,11 +487,14 @@
 <dialog id="tripDlg" class="sheet" aria-labelledby="tdTitle">
   <h2 id="tdTitle"></h2>
   <div id="tdGrid" class="tgrid"></div>
+  <div id="tdScrub" class="scrub"><output id="tdNow" for="tdAt" aria-live="off"></output><input id="tdAt" type="range" min="0" step="1" data-i18n-aria="trips.scrub" aria-label="Choisir un instant du trajet"></div>
   <div id="tdCharts" class="tcharts"></div>
   <p id="tdNote" class="note" hidden data-i18n="trips.noCurves">Courbes disponibles pour les trajets enregistrés à partir de la version 1.3</p>
+  <p id="tdFilled" class="note" hidden></p>
   <div id="tdPathBox" class="tpath" hidden>
     <div class="k" data-i18n="trips.route">Tracé GPS</div>
-    <svg viewBox="0 0 300 200" aria-hidden="true"><polyline id="tdLine" points=""/><circle id="tdA" r="5" class="a"/><circle id="tdZ" r="5" class="z"/></svg>
+    <svg viewBox="0 0 300 200" aria-hidden="true"><g id="tdTrack"></g><circle id="tdA" r="5" class="a"/><circle id="tdZ" r="5" class="z"/><circle id="tdDot" r="6" class="dot"/></svg>
+    <div class="ramp" aria-hidden="true"><span>0</span><i class="q0"></i><i class="q1"></i><i class="q2"></i><i class="q3"></i><i class="q4"></i><span id="tdFast"></span></div>
   </div>
   <div class="actions">
     <button id="tdGpx" class="btn" type="button" data-i18n="trips.gpx">Exporter GPX</button>
@@ -473,6 +513,6 @@
   <div class="actions"><button id="tourSkip" class="btn ghost" type="button" data-i18n="tour.skip">Passer</button><button id="tourNext" class="btn primary" type="button" data-i18n="tour.next">Suivant</button></div>
 </dialog>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js" fetchpriority="low"></script>
 </body>
 </html>
