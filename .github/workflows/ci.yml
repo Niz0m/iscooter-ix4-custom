@@ -42,7 +42,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e # démo, onglets, réglage relu, limitation 25 km/h, langue, hors ligne, accessibilité
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: { name: playwright, path: playwright-report/, retention-days: 14 }
 
   lighthouse:
@@ -55,8 +55,8 @@ jobs:
       # Seuils dans lighthouserc.json ; rapports gardés en artefact (rien n'est envoyé sur un serveur public).
       - run: npx --yes @lhci/cli@0.15.x autorun
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: lighthouse, path: .lighthouseci/, retention-days: 14 }
+        uses: actions/upload-artifact@v7
+        with: { name: lighthouse, path: .lighthouseci/, include-hidden-files: true, retention-days: 14 }
 
   links:
     runs-on: ubuntu-latest
@@ -78,5 +78,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 } # tout l'historique : un secret effacé reste dans git
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
