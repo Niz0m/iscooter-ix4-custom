@@ -24,7 +24,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexaminant tout le projet.
 
-17. **Vitesse max en Sport** : le curseur affiche toujours 25 au départ, pas la vraie valeur de la trottinette.
 18. **Export CSV** : ouvert dans Excel en français, « 7.6 » n'est pas un nombre et les colonnes n'ont pas de nom clair.
 19. **Longue liste de trajets** : tout est dessiné d'un coup. Afficher par mois, 30 à la fois.
 20. **Démo** : l'onglet Trajets est vide. Montrer un trajet d'exemple.
@@ -51,6 +50,7 @@ Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexam
 | 2026-12-22 | Couleurs de nuit au coucher du soleil, sur l'écran déjà choisi. La barre du haut du téléphone prend aussi la couleur du fond. | Plus → Style → « Couleurs de nuit au coucher du soleil » (coupé au départ), puis ouvrir l'appli le soir. |
 | 2026-12-22 | Alerte « Vitesse illisible » : seulement si ça se répète (3 fois en 10 s), et elle part toute seule. Boutons à bascule moins blancs avec les couleurs de nuit. | rien à faire. |
 | 2026-12-22 | Dernière batterie connue sur l'accueil, trottinette déconnectée : %, autonomie, et temps pour une charge complète. | se connecter, se déconnecter : la batterie reste affichée sous « Aucune trottinette connectée ». |
+| 2026-12-22 | Vitesse max en Sport : le curseur part de la vraie valeur de la trottinette et montre le changement (« 45 → 30 »). | Trottinette → Vitesse max en Sport : bouger le curseur sans appuyer sur Appliquer. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué

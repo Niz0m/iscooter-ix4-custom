@@ -188,3 +188,17 @@ test('dernière batterie connue : montrée sur l\'accueil après la déconnexion
   await page.goto('./?demo=1'); await expect(page.locator('#batt')).toHaveText('87'); await page.locator('#disconnect').click(); // la démo n'y touche pas
   await expect(page.locator('#last')).toHaveClass(/low/); await expect(page.locator('#last')).toContainText('12 %'); await expect(page.locator('#last')).toContainText('hier à');
 });
+
+test('vitesse max : le curseur part de la vraie valeur, et dit ce qui va changer', async ({ page }) => {
+  await page.goto('./'); await connect(page); await page.evaluate(() => { location.hash = 'scooter'; });
+  await expect(page.locator('#vmaxIn')).toHaveValue('30'); await expect(page.locator('#vmaxOut')).toHaveText('30');
+  await page.locator('#vmaxIn').fill('22'); await expect(page.locator('#vmaxOut')).toHaveText('30 → 22');
+  await page.waitForTimeout(600); await expect(page.locator('#vmaxIn')).toHaveValue('22'); // les trames suivantes n'y touchent pas
+  await page.locator('#vmaxApply').click();
+  await expect.poll(() => scooter(page), { timeout: 8000 }).toBe('mode 1, 22 km/h'); await expect(page.locator('#vmaxOut')).toHaveText('22');
+  await boost(page); await expect(page.locator('#vmaxOut')).toHaveText('22'); // 45 n'est que provisoire
+  await page.locator('#boostBtn').click(); await expect.poll(() => scooter(page), { timeout: 8000 }).toBe('mode 1, 22 km/h');
+  await page.locator('#vmaxIn').fill('40'); await page.evaluate(() => { location.hash = 'dash'; }); await page.locator('#disconnect').click();
+  await expect(page.locator('#empty')).toBeVisible(); await page.waitForTimeout(400); await connect(page); await page.evaluate(() => { location.hash = 'scooter'; });
+  await expect(page.locator('#vmaxOut')).toHaveText('22'); // choix jamais appliqué : oublié
+});
