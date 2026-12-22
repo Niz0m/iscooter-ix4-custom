@@ -3,7 +3,7 @@ import { $, ls, haptic, reduceMotion, download } from './util.js';
 import { APP_VERSION, S, st, prefs, savePrefs, U, nf, spd, dst, pressTxt, hooks } from './state.js';
 import { cache, toast, banner, closeBanner, confirm2, say } from './ui.js';
 import { t, lang, setLang } from './i18n.js';
-import { UNITS, toPress, fromPress, TIRE_PROFILES, REMIND_DAYS, tireDue, hexRgb, rgbHex, lum, contrast, readable } from './calc.js';
+import { UNITS, toPress, fromPress, TIRE_PROFILES, REMIND_DAYS, tireDue, hexRgb, rgbHex, lum, contrast, readable, localDay } from './calc.js';
 import { ctl } from './link.js';
 import { currentTemp, renderWake } from './sensors.js';
 import { drawGauge, startSweep } from './dash.js';
@@ -137,7 +137,7 @@ $('bakSave').onclick = async () => {
   const data = Object.fromEntries(BAK_KEYS.map((k) => [k, ls.get(k, null)]).filter(([, v]) => v != null));
   const trips = await allTrips(), samples = {};
   for (const x of trips) { const s = await getSamples(x.start); if (s.length) samples[x.start] = s; }
-  download(`ix4-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, makeBackup({ version: APP_VERSION, data, trips, samples }), 'application/json');
+  download(`ix4-sauvegarde-${localDay(Date.now())}.json`, makeBackup({ version: APP_VERSION, data, trips, samples }), 'application/json');
 };
 $('bakLoad').onclick = () => { $('bakFile').value = ''; $('bakFile').click(); };
 $('bakFile').onchange = async (e) => {
@@ -159,7 +159,7 @@ export function renderBattHealth() {
   $('bhCell').textContent = cv == null ? '--' : `${nf(cv, 2)} V`;
   $('bhR').textContent = r == null ? '--' : `${nf(r * 1000)} mΩ`;
   $('bhDays').textContent = t('bh.days', { n: hist.length });
-  $('bhTrend').textContent = tr ? t('bh.trend', { p: (tr.pct > 0 ? '+' : '') + tr.pct, d: new Date(tr.since).toLocaleDateString(lang) }) : t('bh.wait', { n: Math.max(0, 10 - hist.length) });
+  $('bhTrend').textContent = tr ? t('bh.trend', { p: (tr.pct > 0 ? '+' : '') + tr.pct, d: new Date(`${tr.since}T00:00`).toLocaleDateString(lang) }) : t('bh.wait', { n: Math.max(0, 10 - hist.length) });
 }
 setInterval(() => { if (!$('v-more').hidden) renderBattHealth(); }, 2000);
 

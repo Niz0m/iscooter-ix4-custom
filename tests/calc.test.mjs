@@ -123,3 +123,14 @@ test('couleur choisie : toujours lisible sur le fond (blanc sur blanc → gris f
   assert.deepEqual(hexRgb('#000'), [0, 0, 0]); assert.deepEqual(hexRgb('#fff'), [255, 255, 255]); // forme courte (fond #000)
   assert.deepEqual(readable(hexRgb('#ff453a'), hexRgb('#000'), 3), hexRgb('#ff453a')); // rouge vif sur noir : gardé
 });
+
+test('jour local : le soir en Guadeloupe reste le même jour', () => {
+  const tz = process.env.TZ; process.env.TZ = 'America/Guadeloupe';
+  try { assert.equal(C.localDay(Date.UTC(2026, 11, 22, 2, 30)), '2026-12-21'); } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+});
+
+test('température de saison : 26 °C sous les tropiques, normales de métropole ailleurs', () => {
+  assert.equal(C.seasonalTemp(11, C.guessLat('America/Guadeloupe')), 26);
+  assert.equal(C.seasonalTemp(11, C.guessLat('Europe/Paris')), 5);
+  assert.equal(C.seasonalTemp(11, -34), 19); // hémisphère sud : saisons inversées
+});

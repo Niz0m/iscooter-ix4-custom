@@ -5,6 +5,8 @@ import { CMD, CONFIRM, VMAX_MAX, capOf } from './protocol.js';
 export const BRIDAGE_KMH = 25;
 // En roulant doucement (≤ 20 km/h), tous les réglages restent permis ; au-dessus, seulement réduire la vitesse.
 export const SLOW_KMH = 20;
+// Verrou : seulement à l'arrêt (la roue se bloque). Déverrouiller reste toujours permis.
+export const LOCK_KMH = 3;
 // Préchauffage : ÉCO (25 km/h, accélération douce) tant que le moteur est sous WARM_C ; ensuite le profil choisi.
 // Sécurité : si la sonde ne monte pas (hiver), le profil est appliqué au bout de 10 min quand même.
 export const WARM_C = 30, WARM_MAX_MS = 10 * 60e3;
@@ -34,6 +36,11 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
   const send = (frame) => (queue = queue.catch(() => {}).then(() => write(frame)));
   const get = (k, d) => { try { return JSON.parse(storage.getItem('ix4.' + k)) ?? d; } catch { return d; } };
   const put = (k, v) => storage.setItem('ix4.' + k, JSON.stringify(v));
+  // Démo : rien de ce qui décrit la VRAIE trottinette (origine, profil actif, Boost à défaire) n'est lu ni écrit.
+  const keep = (k, v) => { if (!sim()) put(k, v); };
+  let simActive = null;
+  const active = () => (sim() ? simActive : get('active', null));
+  const setActive = (k) => { if (sim()) simActive = k; else put('active', k); };
   const moving = () => !sim() && (state.speed ?? 0) > SLOW_KMH; // démo : rien de réel, tout est permis
   const boost = { end: 0, saved: null };
   const warm = { phase: 'off', since: 0 }; // off → warming → done (remis à off à la déconnexion)
@@ -66,15 +73,32 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
     busy = true;
     try { return await fn(); } finally { busy = false; }
   }
+  // Réglage choisi pendant un Boost : il compte. Le Boost finit au prochain `tick`, qui remet le reste d'avant sans écraser ce choix.
+  function duringBoost(p) {
+    if (!boost.end) return;
+    for (const k of ['mode', 'vmax', 'kickStart']) if (p[k] != null) boost.saved = { ...boost.saved, [k]: p[k] };
+    keep('boost', boost.saved);
+    if (p.mode != null || p.vmax != null) boost.end = 1;
+  }
+  // Appli fermée ou rechargée en plein Boost : la trottinette est restée en Sport 45. On reprend le retour aux réglages,
+  // seulement s'il ne fait pas monter le plafond (sinon les réglages ont été changés entre-temps : on oublie).
+  function resumeBoost() {
+    if (boost.end || sim()) return;
+    const saved = get('boost', null);
+    if (!saved || state.mode == null || state.vmax == null) return;
+    if (capFor(saved) <= capNow()) { boost.saved = saved; boost.end = 1; } else put('boost', null);
+  }
   async function applyRaw(p) { for (const k of (p.mode === 3 ? KEYS_SPORT : KEYS)) if (p[k] != null) await set(k, p[k]); }
 
   return {
     send, set, moving, bridage, boost, warm, warmCfg,
     setWarmup(cfg) { put('warmup', cfg); if (!cfg.on) warm.phase = 'off'; },
     warmReset() { warm.phase = 'off'; },
+    /** Début ou fin de démo : l'état en mémoire ne passe jamais de la démo à la vraie trottinette (ni l'inverse). */
+    forget() { boost.end = 0; boost.saved = null; warm.phase = 'off'; simActive = null; },
     snapshot: () => ({ mode: state.mode, vmax: state.vmax, cruise: state.cruise, kickStart: state.kickStart }),
     /** Sauvegarde les réglages d'origine (une seule fois). */
-    saveOrigin() { if (!get('origin', null) && state.vmax != null) put('origin', this.snapshot()); return get('origin', null); },
+    saveOrigin() { if (!sim() && !get('origin', null) && state.vmax != null && state.mode != null) put('origin', this.snapshot()); return get('origin', null); },
     origin: () => get('origin', null),
 
     /** Applique un profil. `danger` = alerte en cours (température, batterie…). */
@@ -87,7 +111,8 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
           p = { mode: p.mode, vmax: p.vmax }; // démarrage/régulateur : seulement à l'arrêt
         }
         await applyRaw(p);
-        put('active', p.key ?? null);
+        duringBoost(p);
+        setActive(p.key ?? null);
       });
     },
 
@@ -99,8 +124,10 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
         if (key === 'mode' && bridage() && value === 2 && raceOver()) throw fail('bridRace', 'Bridé : Race (35 km/h) interdit');
         const lowering = (key === 'vmax' || key === 'mode') && capFor({ [key]: value }) <= capNow();
         if (moving() && key !== 'light' && !lowering) throw fail('stopFirst', 'Ralentis sous 20 km/h pour changer ce réglage');
+        if (key === 'lock' && value && !sim() && (state.speed ?? 0) > LOCK_KMH) throw fail('lockStop', 'Arrête-toi avant de verrouiller');
         await set(key, value);
-        put('active', null);
+        duringBoost({ [key]: value });
+        setActive(null);
       });
     },
 
@@ -110,7 +137,10 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
         if (danger) throw fail('alertBoost', 'Alerte en cours : Boost interdit');
         if (warm.phase === 'warming') throw fail('warmBoost', 'Préchauffage en cours : Boost interdit');
         if (boost.end) return;
+        // Sans les réglages actuels, impossible de les remettre à la fin : pas de Boost.
+        if (state.mode == null || state.vmax == null) throw fail('waitData', 'Attends que la trottinette envoie ses données');
         boost.saved = { mode: state.mode, vmax: state.vmax, kickStart: state.kickStart };
+        keep('boost', boost.saved); // sur le téléphone aussi : survit à une appli fermée en plein Boost
         // Plein potentiel BLE : SPORT + 45 km/h + démarrage à zéro (l'élan n'agit qu'au départ, sans risque en roulant).
         boost.end = Date.now() + sec * 1000;
         // Échec à mi-chemin (trottinette déjà en Sport ?) : Boost marqué fini → `tick` remet les réglages d'avant.
@@ -121,7 +151,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
     async stopBoost() {
       if (!boost.end) return;
       await run(() => applyRaw(clamp(boost.saved))); // échec : Boost gardé, `tick` réessaie
-      boost.end = 0;
+      boost.end = 0; keep('boost', null);
     },
 
     /** Mode police : ÉCO (25 fixe) + vitesse max ≤ 25 (le bouton Sport reste à 25). Vérifié par relecture.
@@ -129,18 +159,19 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
     async setBridage(on) {
       put('bridage', on);
       if (!on) return;
-      boost.end = 0;
+      boost.end = 0; keep('boost', null);
       // Déjà bridée sur la trottinette (tous les modes ≤ 25) : on garde le mode, sinon ÉCO serait bloqué à 10 km/h.
       const mode = top() <= BRIDAGE_KMH ? undefined : 1;
       await run(() => applyRaw({ mode, vmax: Math.min(state.vmax ?? BRIDAGE_KMH, BRIDAGE_KMH) }));
-      put('active', null);
+      setActive(null);
     },
 
     /** À appeler régulièrement : fin du Boost, coupure si alerte, bridage maintenu. */
     async tick({ danger = false, live = true } = {}) {
       if (busy || !live) return null; // sans liaison : rien à écrire (repris à la reconnexion)
+      resumeBoost();
       if (boost.end && (Date.now() > boost.end || danger)) { await this.stopBoost(); return danger ? 'Boost coupé (alerte)' : 'Fin du Boost'; }
-      if (danger && get('active', null) === 'extreme') { await this.apply({ ...PROFILES.sport, key: 'sport' }); return 'Extrême coupé (alerte) → Sport'; }
+      if (danger && active() === 'extreme') { await this.apply({ ...PROFILES.sport, key: 'sport' }); return 'Extrême coupé (alerte) → Sport'; }
       if (bridage() && bridageBroken() && !boost.end) { await this.setBridage(true); return 'Bridage ré-appliqué'; }
       return this.warmTick({ danger });
     },
@@ -160,7 +191,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
         let p = clamp({ ...(PROFILES[key] ?? PROFILES.sport) });
         if (moving()) p = { mode: p.mode, vmax: p.vmax }; // démarrage/régulateur : seulement à l'arrêt
         await run(() => applyRaw(p));
-        warm.phase = 'done'; put('active', key);
+        warm.phase = 'done'; setActive(key);
         return 'Moteur chaud';
       }
       if (capNow() > BRIDAGE_KMH) { await run(() => applyRaw({ mode: 1 })); return 'Préchauffage ré-appliqué'; }

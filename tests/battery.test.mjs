@@ -46,3 +46,8 @@ test('évolution : +20 % entre les premiers et les derniers jours', () => {
   assert.deepEqual(trend(h), { pct: 20, since: '2026-01-01' });
   assert.equal(trend(h.slice(0, 9)), null);
 });
+
+test('historique : appli relancée le même jour, la valeur la mieux mesurée reste', () => {
+  const h = addDay(addDay([], '2026-12-01', Array(80).fill(0.1)), '2026-12-01', Array(10).fill(0.3));
+  assert.deepEqual([h.length, h[0].r, h[0].n], [1, 0.1, 80]);
+});

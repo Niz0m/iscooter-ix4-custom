@@ -1,6 +1,6 @@
 // Service Worker : tout marche sans réseau (zones blanches, parkings, sous-sols).
 // Le nom du cache porte la version : changer la version = nouveau Service Worker = mise à jour + purge des anciens caches.
-const V = 'ix4custom-1.3.1';
+const V = 'ix4custom-1.3.2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'util.js', 'state.js', 'ui.js', 'sim.js', 'alerts.js', 'backup.js', 'battery.js', 'sensors.js', 'ble.js', 'link.js', 'telemetry.js', 'trip.js', 'tripstats.js',
   'settings.js', 'dash.js', 'more.js', 'shell.js', 'protocol.js', 'control.js', 'calc.js', 'gmeter.js', 'i18n.js', 'store.js',
   'locales/fr.json', 'locales/en.json', 'manifest.webmanifest', 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
@@ -18,14 +18,11 @@ self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return; // Open-Meteo & co : réseau seul
   if (url.pathname.endsWith('/version.json')) return; // toujours le réseau (détection de mise à jour)
-  if (req.mode === 'navigate') { // HTML : cache immédiat, rafraîchi en arrière-plan (stale-while-revalidate)
+  // HTML : cache d'abord, comme le reste. Une page neuve avec les anciens scripts pourrait casser l'appli :
+  // tout change ensemble, avec le numéro de version.
+  if (req.mode === 'navigate') {
     const key = new Request(url.pathname.endsWith('/') ? './' : url.pathname.split('/').pop());
-    e.respondWith(caches.open(V).then(async (c) => {
-      const hit = await c.match(key, { ignoreSearch: true });
-      const net = fetch(req).then((r) => { if (r.ok) c.put(key, r.clone()); return r; });
-      if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
-      return net.catch(() => c.match('./'));
-    }));
+    e.respondWith(caches.open(V).then(async (c) => (await c.match(key, { ignoreSearch: true })) ?? fetch(req).catch(() => c.match('./'))));
     return;
   }
   // Fichiers statiques : cache d'abord (versionné), réseau en secours.

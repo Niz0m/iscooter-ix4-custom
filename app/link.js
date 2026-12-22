@@ -1,13 +1,13 @@
 // Liaison avec la trottinette : Bluetooth (BLE), démo, saisie manuelle. Écritures : uniquement via control.js (liste blanche + relecture).
 import { $, sleep, haptic, unlockAudio } from './util.js';
-import { S, st, newTrip, ble, linked, danger, hooks } from './state.js';
+import { S, st, newTrip, cons, ble, linked, danger, hooks } from './state.js';
 import { set, toast, help, say } from './ui.js';
 import { t } from './i18n.js';
 import { SERVICE, CMD } from './protocol.js';
 import { makeLink, bleError } from './ble.js';
 import { makeControl } from './control.js';
 import { simWrite, simFrames } from './sim.js';
-import { startGps, wakeSync } from './sensors.js';
+import { startGps, stopGps, wakeSync } from './sensors.js';
 
 export function setLink(state, key, vars) {
   $('link').className = `pill link ${state}`;
@@ -16,6 +16,7 @@ export function setLink(state, key, vars) {
 }
 let helloSent = false, lostAt = 0;
 let realTrip = null; // trajet réel mis de côté pendant la démo ou la saisie manuelle
+let realStats = null; // consommation et dernier chrono réels : la démo ne doit pas fausser l'autonomie
 const visible = () => (document.hidden ? new Promise((r) => document.addEventListener('visibilitychange', r, { once: true })) : null);
 
 // Connexion Bluetooth (ble.js) : une seule connexion à la fois, reconnexion 1 → 2 → 4 → 8 → 10 s, en pause si l'appli est cachée.
@@ -24,13 +25,15 @@ export const link = makeLink({
   sleep, visible,
   onState(s, n) {
     if (s === 'on') {
+      // Réglages d'avant la coupure oubliés : ils ont pu changer sur la trottinette, et la relecture doit être fraîche.
+      for (const k of ['mode', 'vmax', 'cruise', 'kickStart', 'light', 'locked', 'speedMax', 'speedMin']) delete S[k];
       helloSent = false; setLink('on', 'link.on'); onLinkChange(); startGps();
       if (writeOk()) hello().catch(() => {}); // même début de session que l'app officielle
       if (lostAt) { toast(t('link.back')); lostAt = 0; }
     } else if (s === 'wait') setLink('wait', 'link.wait');
     else if (s === 'retry') { if (n > 1) setLink('wait', 'link.retryN', { n }); else setLink('wait', 'link.retry'); }
     else if (s === 'lost') onLost();
-    else setLink('off', 'link.off');
+    else { setLink('off', 'link.off'); stopGps(); }
   },
 });
 st.link = link;
@@ -56,9 +59,11 @@ export async function hello() { // même début de session que l'app officielle 
 }
 // Bornes de vitesse (lecture 62) : 6-25 si bridée sur la trottinette (plafonds des modes réduits).
 // La trottinette ne répond pas toujours (l'app officielle l'envoie 3 fois) : jusqu'à 3 essais, 1 s d'écart.
+// Les bornes connues restent valables jusqu'à la réponse ; une nouvelle lecture remplace celle en cours.
+let limRun = 0;
 export async function readLimits() {
-  delete S.speedMax; delete S.speedMin;
-  for (let i = 0; i < 3 && S.speedMax == null && ble(); i++) { await ctl.send(CMD.limits()); await sleep(1000); }
+  const run = ++limRun, t0 = performance.now();
+  for (let i = 0; i < 3 && run === limRun && !(st.limitsAt >= t0) && ble(); i++) { await ctl.send(CMD.limits()); await sleep(1000); }
 }
 setInterval(() => { if (helloSent && ble()) ctl.send(CMD.heartbeat()).catch(() => {}); }, 1000);
 export const ctl = makeControl({ state: S, write, storage: localStorage, sim: () => !!st.simTimer });
@@ -99,11 +104,16 @@ async function connect() {
     else toast(t('err.ble.' + k, { m: e.message }));
     if (link.wanted && k !== 'cancel') link.reconnect(); else if (!ble()) setLink('off', 'link.off');
   } finally { b.classList.remove('busy'); }
-  startGps();
 }
-function disconnect() {
+async function disconnect() {
   if (st.simTimer) return stopSim();
   if (st.manualOn) return toggleManual(false);
+  if (ctl.boost.end && ble() && writeOk()) { // jamais laisser la trottinette en Sport 45 : on défait le Boost avant de couper (4 s au plus)
+    const b = $('disconnect'); b.classList.add('busy');
+    const undo = async () => { for (const t0 = Date.now(); ctl.boost.end && ble() && Date.now() - t0 < 4000;) await ctl.stopBoost().catch(() => sleep(200)); }; // réglage en cours : on réessaie
+    await Promise.race([undo(), sleep(4000)]); // raté : repris à la prochaine connexion
+    b.classList.remove('busy');
+  }
   link.close();
   for (const k of ['speed', 'power', 'current']) delete S[k]; // jamais une vitesse figée à la reconnexion
   onLinkChange();
@@ -129,13 +139,15 @@ export function onLinkChange() {
 export function startSim() {
   if (ble()) return toast(t('demo.busy'));
   if (st.manualOn) toggleManual(false);
-  realTrip = st.trip; st.trip = newTrip();
+  realTrip = st.trip; st.trip = newTrip(); ctl.forget();
+  realStats = { cons: { ...cons.s }, chronoLast: st.chronoLast, chronoZero: st.chronoZero };
   const t0 = performance.now();
   st.simTimer = setInterval(() => simFrames((performance.now() - t0) / 1000).forEach((f) => hooks.onFrame(f)), 300);
   $('sim').textContent = t('btn.stopDemo'); setLink('on', 'link.demo'); hooks.go('dash'); onLinkChange();
 }
 function stopSim() {
-  clearInterval(st.simTimer); st.simTimer = null; st.trip = realTrip ?? st.trip; realTrip = null;
+  clearInterval(st.simTimer); st.simTimer = null; st.trip = realTrip ?? st.trip; realTrip = null; ctl.forget();
+  if (realStats) { Object.assign(cons.s, realStats.cons); st.chronoLast = realStats.chronoLast; st.chronoZero = realStats.chronoZero; realStats = null; }
   for (const k of Object.keys(S)) delete S[k];
   $('sim').textContent = t('btn.demo'); setLink('off', 'link.off'); onLinkChange();
 }
