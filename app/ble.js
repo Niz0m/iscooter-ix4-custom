@@ -12,6 +12,30 @@ export function bleError(e) {
   return { NotFoundError: 'cancel', SecurityError: 'security', NetworkError: 'network', NotSupportedError: 'unsupported', InvalidStateError: 'state', NotAllowedError: 'security' }[e?.name] ?? 'other';
 }
 
+// Chien de garde : la liaison peut rester ouverte alors que plus aucune vitesse n'arrive (~3 par seconde d'habitude).
+// 'stall' après 2,5 s (valeurs figées à effacer), 'restart' après 8 s (couper et refaire la liaison), 3 fois au plus sans donnée.
+// Appli endormie par le téléphone : au réveil, on laisse aux trames en attente le temps d'arriver.
+export const STALL_MS = 2500, RESTART_MS = 8000, RESTART_MAX = 3, SLEPT_MS = 3000;
+export function makeWatch() {
+  let last = null, seen = null, stalled = false, asked = false, restarts = 0;
+  return {
+    get stalled() { return stalled; },
+    start(now) { last = seen = now; stalled = asked = false; },
+    stop() { last = null; stalled = asked = false; restarts = 0; },
+    /** Vitesse reçue. Renvoie true si elle met fin à un silence. */
+    frame(now) { if (last == null) return false; const was = stalled; last = now; stalled = asked = false; restarts = 0; return was; },
+    /** À appeler régulièrement : null, 'stall' ou 'restart' (une seule fois chacun par silence). */
+    check(now) {
+      if (last == null) return null;
+      if (now - seen > SLEPT_MS) last = Math.max(last, now - (stalled ? STALL_MS : 0));
+      seen = now;
+      if (!stalled && now - last > STALL_MS) { stalled = true; return 'stall'; }
+      if (stalled && !asked && now - last > RESTART_MS && restarts < RESTART_MAX) { asked = true; restarts++; return 'restart'; }
+      return null;
+    },
+  };
+}
+
 // onValue(u8) : trame reçue. onState(état, n) : 'wait' | 'on' | 'retry' (n = essai) | 'lost' | 'off'.
 export function makeLink({ onValue, onState, sleep, visible = () => null }) {
   let device = null, writeChar = null, want = false, attaching = null, looping = null, tries = 0;
@@ -57,6 +81,8 @@ export function makeLink({ onValue, onState, sleep, visible = () => null }) {
     // Connexion demandée par l'utilisateur : en cas d'échec, l'erreur remonte (la boucle prend le relais si besoin).
     async open(d) { this.use(d); if (connected()) return; onState('wait'); await attach(); },
     reconnect,
+    // Liaison ouverte mais muette : on raccroche, la boucle de reconnexion prend le relais.
+    restart() { if (!connected()) return; device.gatt.disconnect(); if (writeChar) lost(); },
     close() { want = false; writeChar = null; device?.gatt.disconnect(); onState('off'); },
     async write(u8) {
       if (!connected() || !writeChar) throw Object.assign(new Error('not linked'), { key: 'notLinked' });

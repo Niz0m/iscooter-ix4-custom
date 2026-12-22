@@ -78,6 +78,14 @@ test('chrono : bruit, départ lancé, abandon', () => {
   assert.equal(brid.state, 'done'); near(brid.result, 4.8, 0.01);
 });
 
+test('chrono : trou dans les trames → essai raté, jamais un faux temps', () => {
+  const c = C.makeChrono(), acc = (t) => Math.max(0, (t / 1000 - 2) * 4);
+  for (let t = 0; t <= 30000; t += 330) if (t < 5000 || t > 8000) c.feed(t, acc(t));
+  assert.equal(c.state, 'fail'); assert.equal(c.result, null); assert.deepEqual(c.splits, {});
+  const d = C.makeChrono(); d.feed(0, 0); d.feed(4000, 20); // trou pendant le départ : l'instant du départ est inconnu
+  assert.equal(d.state, 'idle');
+});
+
 test('chrono : temps 0→25 / 0→35 et essai raté remis à 0', () => {
   const ok = run((s) => Math.max(0, (s - 2) * 4)); // 25 à 8,25 s → 6,0 s ; 35 à 10,75 s → 8,5 s
   near(ok.splits[25], 6.0, 0.01); near(ok.splits[35], 8.5, 0.01); near(ok.splits[45], 11.0, 0.01);

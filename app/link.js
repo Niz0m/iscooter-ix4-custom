@@ -4,7 +4,7 @@ import { S, st, newTrip, cons, ble, linked, danger, hooks } from './state.js';
 import { set, toast, help, say } from './ui.js';
 import { t } from './i18n.js';
 import { SERVICE, CMD } from './protocol.js';
-import { makeLink, bleError } from './ble.js';
+import { makeLink, makeWatch, bleError } from './ble.js';
 import { makeControl } from './control.js';
 import { simWrite, simFrames } from './sim.js';
 import { startGps, stopGps, wakeSync } from './sensors.js';
@@ -19,6 +19,18 @@ let realTrip = null; // trajet réel mis de côté pendant la démo ou la saisie
 let realStats = null; // consommation et dernier chrono réels : la démo ne doit pas fausser l'autonomie
 const visible = () => (document.hidden ? new Promise((r) => document.addEventListener('visibilitychange', r, { once: true })) : null);
 
+// Liaison ouverte mais muette : vitesse effacée (jamais une vitesse fausse à l'écran), puis liaison refaite.
+const watch = makeWatch();
+let wasRiding = false; // on roulait quand la trottinette s'est tue
+/** Vitesse reçue (telemetry.js) : la trottinette parle. */
+export function alive(now) { if (watch.frame(now)) { st.stalled = false; wasRiding = false; setLink('on', 'link.on'); hooks.render(); } }
+const forgetLive = () => { for (const k of ['speed', 'power', 'current']) delete S[k]; };
+setInterval(() => {
+  const w = ble() ? watch.check(performance.now()) : null;
+  if (w === 'stall') { wasRiding = (S.speed ?? 0) > 3; st.stalled = true; forgetLive(); setLink('wait', 'link.stall'); hooks.render(); }
+  else if (w === 'restart') link.restart();
+}, 500);
+
 // Connexion Bluetooth (ble.js) : une seule connexion à la fois, reconnexion 1 → 2 → 4 → 8 → 10 s, en pause si l'appli est cachée.
 export const link = makeLink({
   onValue: (u8) => hooks.onFrame(u8),
@@ -27,21 +39,21 @@ export const link = makeLink({
     if (s === 'on') {
       // Réglages d'avant la coupure oubliés : ils ont pu changer sur la trottinette, et la relecture doit être fraîche.
       for (const k of ['mode', 'vmax', 'cruise', 'kickStart', 'light', 'locked', 'speedMax', 'speedMin']) delete S[k];
+      watch.start(performance.now()); st.stalled = false;
       helloSent = false; setLink('on', 'link.on'); onLinkChange(); startGps();
       if (writeOk()) hello().catch(() => {}); // même début de session que l'app officielle
       if (lostAt) { toast(t('link.back')); lostAt = 0; }
     } else if (s === 'wait') setLink('wait', 'link.wait');
     else if (s === 'retry') { if (n > 1) setLink('wait', 'link.retryN', { n }); else setLink('wait', 'link.retry'); }
     else if (s === 'lost') onLost();
-    else { setLink('off', 'link.off'); stopGps(); }
+    else { watch.stop(); st.stalled = false; wasRiding = false; setLink('off', 'link.off'); stopGps(); }
   },
 });
 st.link = link;
 // Liaison perdue : valeurs figées effacées (jamais une vitesse fausse à l'écran) ; en roulant, vibration + bip + message.
 function onLost() {
-  const riding = (S.speed ?? 0) > 3;
-  for (const k of ['speed', 'power', 'current']) delete S[k];
-  lostAt = Date.now();
+  const riding = wasRiding || (S.speed ?? 0) > 3; wasRiding = false; st.stalled = false;
+  forgetLive(); lostAt = Date.now();
   if (riding) say(t('link.lostRiding'), { strong: true });
   onLinkChange();
 }
@@ -73,6 +85,7 @@ const TICK = { 'Préchauffage': 'ctl.warmOn', 'Moteur chaud': 'ctl.warmDone', 'P
 export async function act(fn) {
   if (!writeOk()) { hooks.go('scooter'); return toast(t('set.gateFirst')); }
   if (!st.simTimer && !ble()) return toast(t('err.notLinked'));
+  if (!st.simTimer && S.speed == null) return toast(t('set.waitData')); // vitesse inconnue : impossible de savoir si on roule
   try {
     await hello();
     const o = ctl.saveOrigin(); if (o) hooks.renderOrigin(o);
@@ -83,7 +96,7 @@ export async function act(fn) {
 setInterval(async () => {
   try {
     if ((ctl.bridage() || ctl.warmCfg().on) && ble() && writeOk()) await hello();
-    const m = await ctl.tick({ danger: danger(), live: writeOk() && (ble() || !!st.simTimer) }); if (m) toast(t(TICK[m] ?? m)); } catch (e) { toast('✗ ' + errTxt(e)); }
+    const m = await ctl.tick({ danger: danger(), live: writeOk() && (ble() || !!st.simTimer), fresh: S.speed != null }); if (m) toast(t(TICK[m] ?? m)); } catch (e) { toast('✗ ' + errTxt(e)); }
 }, 1000);
 
 /* ---------------- connexion ---------------- */
@@ -115,7 +128,7 @@ async function disconnect() {
     b.classList.remove('busy');
   }
   link.close();
-  for (const k of ['speed', 'power', 'current']) delete S[k]; // jamais une vitesse figée à la reconnexion
+  forgetLive(); // jamais une vitesse figée à la reconnexion
   onLinkChange();
 }
 $('connect').onclick = connect;

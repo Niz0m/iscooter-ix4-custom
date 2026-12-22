@@ -167,13 +167,13 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
     },
 
     /** À appeler régulièrement : fin du Boost, coupure si alerte, bridage maintenu. */
-    async tick({ danger = false, live = true } = {}) {
+    async tick({ danger = false, live = true, fresh = true } = {}) {
       if (busy || !live) return null; // sans liaison : rien à écrire (repris à la reconnexion)
       resumeBoost();
       if (boost.end && (Date.now() > boost.end || danger)) { await this.stopBoost(); return danger ? 'Boost coupé (alerte)' : 'Fin du Boost'; }
       if (danger && active() === 'extreme') { await this.apply({ ...PROFILES.sport, key: 'sport' }); return 'Extrême coupé (alerte) → Sport'; }
       if (bridage() && bridageBroken() && !boost.end) { await this.setBridage(true); return 'Bridage ré-appliqué'; }
-      return this.warmTick({ danger });
+      return fresh ? this.warmTick({ danger }) : null; // vitesse inconnue : on ne fait que baisser, jamais monter
     },
 
     /** Préchauffage moteur (appelé par tick). */

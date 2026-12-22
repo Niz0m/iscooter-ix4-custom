@@ -420,5 +420,6 @@
  "wake.on": "Screen on ✓",
  "warm.alert": "Warm-up: motor {t} / {w} °C — gentle riding (ECO 25 km/h)",
  "warm.offToast": "Warm-up disabled",
- "warm.onToast": "Warm-up enabled (until {w} °C)"
+ "warm.onToast": "Warm-up enabled (until {w} °C)",
+ "link.stall": "No data…"
 }

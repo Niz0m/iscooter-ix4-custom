@@ -1,6 +1,6 @@
 // Compteur : jauge, aiguille à chaque image, tuiles toutes les 200 ms, autonomie, chrono, alertes.
 import { $, ls, reduceMotion } from './util.js';
-import { S, st, prefs, records, cons, linked, reconnecting, real, ALERT, U, nf, spd, dst, hm, modeName } from './state.js';
+import { S, st, prefs, records, cons, ble, linked, reconnecting, stale, real, ALERT, U, nf, spd, dst, hm, modeName } from './state.js';
 import { cache, set } from './ui.js';
 import { t } from './i18n.js';
 import { capOf } from './protocol.js';
@@ -60,7 +60,7 @@ export function frame(now) {
   $('arc').style.opacity = shown < 0.3 ? 0 : 1;
   const [tx, ty] = pt(shown, 80), tip = $('tip'); // pastille au bout de l'anneau (façon anneaux Activité)
   tip.setAttribute('cx', tx.toFixed(2)); tip.setAttribute('cy', ty.toFixed(2)); tip.style.opacity = shown < 0.3 ? 0 : 1;
-  set('speed', String(Math.round(shown)));
+  set('speed', target == null && unknown() ? '--' : String(Math.round(shown)));
   const lv = shown < gaugeMax * 0.45 ? 'lo' : shown < gaugeMax * 0.75 ? 'mid' : 'hi'; // couleur du chiffre selon la vitesse
   if ($('speed').dataset.lv !== lv) $('speed').dataset.lv = lv;
   renderG();
@@ -68,9 +68,10 @@ export function frame(now) {
   requestAnimationFrame(frame);
 }
 
+const unknown = () => S.speed == null && (ble() || reconnecting()); // liaison voulue mais vitesse inconnue : « -- », pas un faux 0
 export function render() {
   const sp = S.speed ?? 0, trip = st.trip;
-  $('speed').setAttribute('aria-label', `${Math.round(spd(sp))} ${UNITS[U()].speed}`);
+  $('speed').setAttribute('aria-label', unknown() ? '--' : `${Math.round(spd(sp))} ${UNITS[U()].speed}`);
   const cap = S.mode != null && S.vmax != null ? capOf(S.mode, S.vmax, S.speedMax) : null;
   $('vmaxMark').style.opacity = cap == null ? 0 : 1;
   if (cap != null) {
@@ -106,7 +107,7 @@ export function render() {
   document.body.classList.toggle('overspeed', !!prefs.over && linked() && sp > prefs.over);
   // Reconnexion en cours : le compteur reste affiché, grisé (pas d'écran vide en roulant), vitesse effacée par link.js.
   const live = linked() || reconnecting();
-  document.body.classList.toggle('stale', reconnecting());
+  document.body.classList.toggle('stale', stale());
   document.body.classList.toggle('riding', live && sp > 5); // en roulant : barre d'onglets masquée en paysage
   $('empty').hidden = live; $('live').hidden = !live; $('tripMax').hidden = !live;
   renderSettings(); renderAlerts();
