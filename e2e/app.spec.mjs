@@ -178,3 +178,17 @@ test('détail d\'un trajet : curseur, doigt sur une courbe, tracé coloré par l
   await expect(page.locator('#tdNow')).toContainText('20 km/h · 250 W');
   await expect(page.locator('#tdDot')).toHaveAttribute('visibility', 'visible');
 });
+
+test('vitesse absurde : une seule est ignorée sans rien dire, trois de suite préviennent, puis l\'alerte part', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ix4.toured', 'true'));
+  await page.goto('./?demo=1'); await expect(page.locator('#batt')).toHaveText('87');
+  const bad = (n) => page.evaluate(async (k) => {
+    const { onFrame } = await import('/telemetry.js'), { buildFrame } = await import('/protocol.js'), { simFrames } = await import('/sim.js');
+    const d = [...simFrames(0)[0].subarray(5, 23)]; d[4] = 0xff; d[8] = 0x0f; // 409,5 km/h
+    for (let i = 0; i < k; i++) onFrame(buildFrame(0x20, 0x03, d));
+  }, n);
+  const al = page.locator('#alerts', { hasText: 'Vitesse illisible' });
+  await bad(1); await page.waitForTimeout(400); await expect(al).toHaveCount(0);
+  await bad(3); await expect(al).toHaveCount(1); await expect(page.locator('#speed')).not.toContainText('409');
+  await expect(al).toHaveCount(0, { timeout: 13000 });
+});

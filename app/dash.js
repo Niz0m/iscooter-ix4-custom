@@ -7,7 +7,7 @@ import { capOf } from './protocol.js';
 import { WARM_C } from './control.js';
 import { UNITS, season, CHRONO_SPLITS } from './calc.js';
 import { ctl } from './link.js';
-import { chrono, chronoTarget, tele } from './telemetry.js';
+import { chrono, chronoTarget, badSpeed } from './telemetry.js';
 import { renderG, gpsCheck } from './sensors.js';
 import { rangeNow, rangeTxt } from './range.js';
 import { renderSpot } from './park.js';
@@ -152,7 +152,7 @@ function renderAlerts() {
   const { r, back, far } = rangeNow();
   if (far && back != null) a.push(t('back.alert', { d: nf(dst(back)), u: UNITS[U()].dist, r: rangeTxt(r) }));
   if (S.locked) a.push(t('alert.locked'));
-  if (tele.badSpeed) a.push(t('alert.badSpeed', { n: tele.badSpeed }));
+  if (badSpeed.on(performance.now())) a.push(t('alert.badSpeed'));
   let html = a.map((x) => `<div class="alert" role="alert"><svg><use href="#i-warn"/></svg>${x}</div>`).join('');
   if (ctl.warm.phase === 'warming') html += `<div class="alert info" role="status"><svg><use href="#i-timer"/></svg>${t('warm.alert', { t: nf(S.motorTemp), w: WARM_C })}</div>`;
   if (cache.get('alerts') !== html) { cache.set('alerts', html); $('alerts').innerHTML = html; }

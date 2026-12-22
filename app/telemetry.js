@@ -1,7 +1,7 @@
 // Trames reçues : décodage, contrôles de cohérence, chrono 0 → 45 et records, double appui Boost, enregistreur.
 import { $, ls, haptic, download } from './util.js';
 import { S, st, records, prefs, ble, real, linked, danger, nf, spd, dst, U, ALERT } from './state.js';
-import { makeAlerter, makeMilestones } from './alerts.js';
+import { makeAlerter, makeMilestones, makeBurst } from './alerts.js';
 import { makeResistance, addDay } from './battery.js';
 import { set, toast, say, speak } from './ui.js';
 import { t } from './i18n.js';
@@ -24,7 +24,7 @@ function feedBattery(now, r) {
   battR.today.push(x);
   if (battR.today.length % 10 === 0) ls.put('battR', addDay(ls.get('battR', []), d, battR.today));
 } // batterie faible, survitesse, moteur chaud : une annonce au franchissement
-export const tele = { badSpeed: 0 }; // trames à vitesse absurde ignorées (affichées en alerte)
+export const badSpeed = makeBurst(); // vitesses absurdes ignorées : alerte seulement si ça se répète
 
 /* ---------------- chrono 0 → 45 et records ---------------- */
 export function chronoTarget() {
@@ -69,7 +69,7 @@ export function onFrame(u8) {
   // Vitesse max changée sans nous (bridage / débridage sur la trottinette) : relire les bornes.
   if (r.vmax != null && S.vmax != null && r.vmax !== S.vmax && ble() && writeOk()) readLimits().catch(() => {});
   // Vitesse brute = dixièmes de km/h (0x01C2 = 450 → 45,0 km/h, capture à 45 km/h). Valeur absurde ignorée.
-  if (r.speed > 80) { delete r.speed; tele.badSpeed++; }
+  if (r.speed > 80) { delete r.speed; badSpeed.add(now); }
   // Puissance = tension × courant (PROTOCOL.md) : > 1 000 W en pleine accélération est normal (800 W nominal, pointe ≈ 48 V × 25 A).
   // Valeur incohérente avec V × I (trame abîmée) : on recalcule.
   if (r.power != null && r.voltage > 0 && r.current != null && Math.abs(r.power - r.voltage * r.current) > 50 + 0.2 * r.voltage * r.current) r.power = Math.round(r.voltage * r.current * 10) / 10;

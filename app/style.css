@@ -312,6 +312,7 @@ body[data-pal="night"] { --halo: .1; --hl: inset 0 .5px 0 rgba(255, 120, 60, .12
 body[data-pal="night"] .btn.boost.big { background: #2a0f05; color: var(--txt); text-shadow: none; box-shadow: inset 0 0 0 1.5px var(--neon); }
 body[data-pal="night"] .btn.boost.big.on { animation: breatheN 1.1s ease-in-out infinite; }
 @keyframes breatheN { 50% { box-shadow: inset 0 0 0 1.5px var(--neon), 0 0 0 5px rgba(255, 122, 61, .25); } }
+body[data-pal="night"] .switch::after { background: var(--txt); } body[data-pal="night"] .switch:checked::after { background: #2a1208; }
 body[data-pal="night"] .tip { fill: var(--txt); filter: none; }
 body[data-pal="sun"] #ticks text { fill: #000; }
 /* limitation 25 km/h discrète : rien de ce qui dépasse 25 km/h n'est visible */

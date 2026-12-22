@@ -10,7 +10,7 @@
  "adv.stop": "Arrêter l'enregistrement",
  "adv.title": "Outils avancés",
  "adv.white": "Seules 6 commandes vues dans l'app officielle peuvent être envoyées (liste blanche). Rien d'autre, jamais.",
- "alert.badSpeed": "Vitesse illisible ({n} trames ignorées)",
+ "alert.badSpeed": "Vitesse illisible par moments",
  "alert.hot": "Moteur très chaud ({t} °C) — ralentis et laisse refroidir",
  "alert.locked": "Trottinette verrouillée",
  "alert.lowBig": "BATTERIE FAIBLE",

@@ -10,7 +10,7 @@
  "adv.stop": "Stop recording",
  "adv.title": "Advanced tools",
  "adv.white": "Only the 6 commands seen in the official app can be sent (whitelist). Nothing else, ever.",
- "alert.badSpeed": "Unreadable speed ({n} frames ignored)",
+ "alert.badSpeed": "Speed unreadable at times",
  "alert.hot": "Motor very hot ({t} °C) — slow down and let it cool",
  "alert.locked": "Scooter locked",
  "alert.lowBig": "LOW BATTERY",
