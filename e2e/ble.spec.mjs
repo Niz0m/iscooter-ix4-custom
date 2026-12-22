@@ -202,3 +202,16 @@ test('vitesse max : le curseur part de la vraie valeur, et dit ce qui va changer
   await expect(page.locator('#empty')).toBeVisible(); await page.waitForTimeout(400); await connect(page); await page.evaluate(() => { location.hash = 'scooter'; });
   await expect(page.locator('#vmaxOut')).toHaveText('22'); // choix jamais appliqué : oublié
 });
+
+test('réveil du téléphone : trames livrées d\'un coup, ni Boost lancé tout seul ni faux chrono', async ({ page }) => {
+  await page.goto('./'); await connect(page);
+  await page.evaluate(() => { window.__muet = true; }); await page.waitForTimeout(1800);
+  await page.evaluate(async () => {
+    const { onFrame } = await import('/telemetry.js'), { buildFrame } = await import('/protocol.js'), { simFrames } = await import('/sim.js'), base = simFrames(0).map((f) => [...f.subarray(5, 23)]);
+    const push = (kmh, amps) => { const a = [...base[0]], b = [...base[1]]; a[4] = (kmh * 10) & 255; a[8] = (kmh * 10) >> 8; a[7] = 30; a[10] = 1; b[4] = (amps * 100) & 255; b[5] = (amps * 100) >> 8; b[0] = (amps * 520) & 255; b[1] = (amps * 520) >> 8; onFrame(buildFrame(0x20, 0x03, a)); onFrame(buildFrame(0x21, 0x03, b)); };
+    for (let k = 0; k < 2; k++) { for (let i = 0; i < 6; i++) push(0, 0); for (let i = 1; i < 12; i++) push(i * 3, 15); } // deux départs, en 1 ms
+  });
+  await page.waitForTimeout(1500);
+  expect(await scooter(page)).toBe('mode 1, 30 km/h');
+  expect(await page.evaluate(() => localStorage.getItem('ix4.records') ?? '{"chrono":{}}')).toContain('"chrono":{}');
+});

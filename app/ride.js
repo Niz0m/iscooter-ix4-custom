@@ -53,3 +53,12 @@ export function fillGap(trip, km, gapSec) {
   trip.moveSec += Math.min(gapSec, (km / kmh) * 3600);
   trip.dist += km; trip.filled = (trip.filled || 0) + km;
 }
+
+/**
+ * Les trames arrivent-elles à leur rythme (~3 par seconde) ? false juste après un trou : au réveil du téléphone, celles qui attendaient
+ * arrivent d'un coup, et leurs heures ne veulent plus rien dire (faux double appui, faux chrono).
+ */
+export function makeFlow(gapMs = 1500, settleMs = 1000) {
+  let at = -Infinity, hold = 0;
+  return (now) => { if (now - at > gapMs) hold = now + settleMs; at = now; return now >= hold; };
+}

@@ -1,7 +1,7 @@
 // Distance du trajet, comptée à chaque trame ; trous comblés avec le compteur de la trottinette (0,1 km).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeRide, fillGap } from '../app/ride.js';
+import { makeRide, fillGap, makeFlow } from '../app/ride.js';
 import { newTripLike as T, near } from './outils-trajet.mjs';
 
 /* Fausse trottinette : vitesse(t) en km/h, deux trames toutes les 330 ms. `on(t)` dit si l'appli les reçoit ; `late(t)` retarde leur arrivée. */
@@ -65,4 +65,11 @@ test('énergie : durée entre deux trames, rien après un trou ; oubli complet a
   const s = makeRide(); s.speed(0, 10); near(s.speed(500, 20).dv, 20, 1e-9);
   const t = { ...T(), dist: 2, moveSec: 360, wh: 30 }; fillGap(t, 1, 60); near(t.wh, 45, 1e-9); assert.equal(t.moveSec, 420); // jamais plus que la durée du trou
   const u = T(); fillGap(u, 1, 600); near(u.moveSec, 180, 1e-6); // trajet tout neuf : 20 km/h
+});
+
+test('rythme des trames : rien de fiable pendant 1 s après un trou ou un réveil', () => {
+  const f = makeFlow(); assert.equal(f(1000), false); // première trame
+  for (let t = 1330; t < 2000; t += 330) assert.equal(f(t), false);
+  assert.equal(f(2100), true); assert.equal(f(3500), true); // 1,4 s : petit retard, pas un trou
+  assert.deepEqual([60e3, 60e3 + 1, 60e3 + 2, 60e3 + 400, 61.1e3].map(f), [false, false, false, false, true]);
 });
