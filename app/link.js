@@ -23,10 +23,10 @@ const visible = () => (document.hidden ? new Promise((r) => document.addEventLis
 const watch = makeWatch();
 let wasRiding = false; // on roulait quand la trottinette s'est tue
 /** Vitesse reçue (telemetry.js) : la trottinette parle. */
-export function alive(now) { if (watch.frame(now)) { st.stalled = false; wasRiding = false; setLink('on', 'link.on'); hooks.render(); } }
+export function alive(now) { if (ble() && !st.simTimer && watch.frame(now)) { st.stalled = false; wasRiding = false; setLink('on', 'link.on'); hooks.render(); } }
 const forgetLive = () => { for (const k of ['speed', 'power', 'current']) delete S[k]; };
 setInterval(() => {
-  const w = ble() ? watch.check(performance.now()) : null;
+  const w = ble() ? watch.check(performance.now(), document.hidden) : null;
   if (w === 'stall') { wasRiding = (S.speed ?? 0) > 3; st.stalled = true; forgetLive(); setLink('wait', 'link.stall'); hooks.render(); }
   else if (w === 'restart') link.restart();
 }, 500);
@@ -85,7 +85,6 @@ const TICK = { 'Préchauffage': 'ctl.warmOn', 'Moteur chaud': 'ctl.warmDone', 'P
 export async function act(fn) {
   if (!writeOk()) { hooks.go('scooter'); return toast(t('set.gateFirst')); }
   if (!st.simTimer && !ble()) return toast(t('err.notLinked'));
-  if (!st.simTimer && S.speed == null) return toast(t('set.waitData')); // vitesse inconnue : impossible de savoir si on roule
   try {
     await hello();
     const o = ctl.saveOrigin(); if (o) hooks.renderOrigin(o);

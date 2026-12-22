@@ -241,3 +241,21 @@ test('verrou : refusé en roulant, même doucement ; déverrouiller reste permis
   state.locked = true; await c.setOne('lock', false); assert.equal(state.locked, false);
   state.speed = 0; await c.setOne('lock', true); assert.equal(state.locked, true);
 });
+
+test('vitesse inconnue (trottinette muette) : baisser reste permis, monter non, et rien d\'autre n\'est touché', async () => {
+  const { state, c, sent } = fake();
+  Object.assign(state, { mode: 3, vmax: 45 }); delete state.speed;
+  await assert.rejects(c.startBoost(30), /Attends/);
+  await assert.rejects(c.setOne('cruise', true), /Attends/);
+  await c.apply(PROFILES.sport); // 45 → 40 : permis, sans régulateur ni démarrage (on roule peut-être)
+  assert.deepEqual([state.vmax, state.cruise], [40, false]); assert.deepEqual(sent, [0x36]);
+  await assert.rejects(c.apply(PROFILES.extreme), /Attends/); assert.equal(state.vmax, 40);
+  await c.setOne('mode', 1); assert.equal(state.mode, 1);
+  delete state.mode; delete state.vmax; // liaison à peine ouverte
+  await assert.rejects(c.apply(PROFILES.pluie), /Attends/); await assert.rejects(c.setOne('mode', 0), /Attends/);
+});
+test('Boost : l\'arrêter reste possible quand la trottinette devient muette', async () => {
+  const { state, c } = fake(); Object.assign(state, { mode: 1, vmax: 30 });
+  await c.startBoost(60); assert.equal(state.vmax, 45); delete state.speed;
+  await c.stopBoost(); assert.deepEqual([state.mode, state.vmax, c.boost.end], [1, 30, 0]);
+});
