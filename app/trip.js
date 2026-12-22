@@ -6,6 +6,7 @@ import { t, lang } from './i18n.js';
 import { UNITS, tripStale, tripHasContent, finishTrip, localDay, tempFactor } from './calc.js';
 import { allTrips, addTrip, clearTrips, getSamples, putSamples, deleteTrip } from './store.js';
 import { currentTemp, flushG, gpsCheck } from './sensors.js';
+import { demoTrips } from './sim.js';
 import { makeRide, fillGap } from './ride.js';
 import { periodStats, weeks, costOf, tripsCSV } from './tripstats.js';
 import { noteSoc, saveSoc } from './range.js';
@@ -118,11 +119,12 @@ const hhmmDur = (s) => `${Math.floor(s / 3600)} h ${String(Math.floor(s / 60) % 
 const sumTxt = (r) => { const u = UNITS[U()]; return `${nf(dst(r.km), 1)} ${u.dist} · ${r.n === 1 ? t('trips.one') : t('trips.many', { n: r.n })} · ${hhmmDur(r.moveSec)}${r.wh >= 1 && prefs.kwh ? ` · ≈ ${euro(costOf(r.wh, prefs.kwh))}` : ''}`; };
 
 const PAGE = 30; // trajets dessinés d'un coup
-let shown = PAGE;
+let shown = PAGE, examples = null; // examples : trajets inventés de la démo, affichés en ce moment
 const monthOf = (ms) => { const s = new Date(ms).toLocaleDateString(lang, { month: 'long', year: 'numeric' }); return s[0].toUpperCase() + s.slice(1); };
 export async function renderTrips() {
   hooks.renderBackup?.();
-  const list = await allTrips(), u = UNITS[U()], now = Date.now();
+  const saved = await allTrips(), ex = !saved.length && st.simTimer ? demoTrips(Date.now()) : null; // démo sans trajet à soi : des exemples
+  const list = ex ? ex.map((x) => x.trip) : saved, u = UNITS[U()], now = Date.now();
   const months = new Map(), mk = (ms) => { const d = new Date(ms); return d.getFullYear() * 12 + d.getMonth(); };
   for (const x of list) { const k = mk(x.start); if (!months.has(k)) months.set(k, []); months.get(k).push(x); }
   const head = (x) => { const l = months.get(mk(x.start)); return l[0] === x ? `<li class="month"><h3>${monthOf(x.start)}</h3><small>${sumTxt(periodStats(l, now, 'all'))}</small></li>` : ''; }; // au-dessus du 1er trajet du mois
@@ -132,8 +134,9 @@ export async function renderTrips() {
     <div><b>${nf(x.gmax, 2)} G</b>${t('trips.gmax')}</div><div><b>${x.tmax ?? '--'} °C</b>${t('trips.tmax')}</div></div></button></li>`).join('')
     || `<li class="note">${t('trips.none')}</li>`;
   const rest = list.length - shown; $('tripMore').hidden = rest <= 0; if (rest > 0) $('tripMore').textContent = t('trips.more', { n: Math.min(rest, PAGE) });
-  if (list.length) keepStorage();
-  $('clearTrips').hidden = !list.length; $('expCsv').parentElement.hidden = !list.length; $('tripSum').hidden = !list.length;
+  if (saved.length) keepStorage();
+  examples = ex; $('tripEx').hidden = !ex;
+  $('clearTrips').hidden = !saved.length; $('expCsv').parentElement.hidden = !saved.length; $('tripSum').hidden = !list.length;
   $('tripAll').textContent = t('trips.all', { v: sumTxt(periodStats(list, now, 'all')) });
   renderWeeks(list, now);
   $('tripMonth').textContent = t('trips.month', { v: sumTxt(periodStats(list, now, 'month')) });
@@ -153,14 +156,15 @@ function renderWeeks(list, now) {
   };
   box.replaceChildren(...ws.map((w, i) => {
     const b = document.createElement('button'), v = document.createElement('small'), bar = document.createElement('i'), d = document.createElement('small');
-    b.type = 'button'; b.className = 'wk' + (top > 0 && i === best ? ' most' : ''); b.setAttribute('aria-label', txt(w));
+    b.type = 'button'; b.className = 'wk' + (top > 0 && i === best ? ' most' : '');
+    const name = document.createElement('span'); name.className = 'sr'; name.textContent = txt(w); // lu à la place des petits chiffres
     v.textContent = nf(dst(w.km)); bar.style.setProperty('--h', top ? w.km / top : 0); d.className = 'd'; d.textContent = i % 4 === 3 ? new Date(w.from).toLocaleDateString(lang, { day: 'numeric', month: 'numeric' }) : '';
-    const col = document.createElement('span'); col.append(v, bar); b.append(col, d); b.onclick = () => pick(i); return b;
+    const col = document.createElement('span'); col.append(v, bar); col.setAttribute('aria-hidden', 'true'); d.setAttribute('aria-hidden', 'true'); b.append(name, col, d); b.onclick = () => pick(i); return b;
   }));
   pick(kept < 0 ? ws.length - 1 : kept); if (focus) box.children[kept < 0 ? ws.length - 1 : kept].focus();
 }
 $('tripMore').onclick = async () => { const from = shown; shown += PAGE; await renderTrips(); $('tripList').querySelectorAll('.tripbtn')[from]?.focus(); };
-$('tripList').addEventListener('click', (e) => { const b = e.target.closest('[data-start]'); if (b) openTrip(+b.dataset.start, renderTrips); });
+$('tripList').addEventListener('click', (e) => { const b = e.target.closest('[data-start]'); if (b) openTrip(+b.dataset.start, renderTrips, examples?.find((x) => x.trip.start === +b.dataset.start)); });
 
 $('expCsv').onclick = async () => download('trajets-ix4.csv', tripsCSV(await allTrips(), { lang, head: t('csv.trips'), kwh: prefs.kwh }), 'text/csv');
 $('expJson').onclick = async () => download('trajets-ix4.json', JSON.stringify(await allTrips(), null, 2), 'application/json');

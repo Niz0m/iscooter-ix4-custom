@@ -30,11 +30,12 @@ function curve(cls, name, vals, unit, d = 0) { // courbe SVG (pics gardés) + li
 }
 
 let after = null; // à refaire après une suppression (liste)
-export async function openTrip(start, onDelete) {
+/** `ex` : trajet d'exemple { trip, samples }, sans export ni suppression. */
+export async function openTrip(start, onDelete, ex) {
   after = onDelete;
-  const trip = (await allTrips()).find((x) => x.start === start);
+  const trip = ex?.trip ?? (await allTrips()).find((x) => x.start === start);
   if (!trip) return;
-  const samples = await getSamples(start), u = UNITS[U()], dlg = $('tripDlg');
+  const samples = ex?.samples ?? (await getSamples(start)), u = UNITS[U()], dlg = $('tripDlg');
   const wh = trip.wh ?? (samples.length ? whFromSamples(samples) : null), gpx = toGPX(trip, samples);
   cur = { trip, samples, gpx, wh };
   $('tdTitle').textContent = `${new Date(trip.start).toLocaleDateString(lang)} · ${hhmm(trip.start)}–${hhmm(tripEnd(trip))}`;
@@ -62,7 +63,7 @@ export async function openTrip(start, onDelete) {
   }
   $('tdScrub').hidden = !charts.length;
   if (charts.length) { const r = $('tdAt'), v = samples.map((x) => x[1]); r.max = v.length - 1; r.value = v.indexOf(Math.max(...v)); showAt(+r.value); } // au départ : l'instant le plus rapide
-  $('tdGpx').hidden = !gpx; $('tdCsv').hidden = !samples.length;
+  $('tdGpx').hidden = !gpx || !!ex; $('tdCsv').hidden = !samples.length || !!ex; $('tdShare').hidden = $('tdDel').hidden = !!ex;
   const del = $('tdDel'); if (del.classList.contains('arm')) { clearTimeout(del._t); del.classList.remove('arm'); del.textContent = del._lbl; } // rouvert : plus armé
   dlg.showModal(); dlg.scrollTop = 0;
 }
