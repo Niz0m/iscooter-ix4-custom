@@ -1,7 +1,7 @@
 // Santé de la batterie (estimation) : résistance interne par −ΔU/ΔI, médiane, suivi par jour.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellV, makeResistance, median, addDay, trend, makeCapacity } from '../app/battery.js';
+import { cellV, makeResistance, median, addDay, trend, makeCapacity, chargeH } from '../app/battery.js';
 
 test('tension par élément (13S)', () => {
   assert.equal(cellV(54.6), 4.2);
@@ -68,4 +68,8 @@ test('capacité : froid, relevé impossible, vieux % après une coupure', () => 
   c.feed(100, 60, 0); c.feed(101, 55, 0); for (let i = 0; i < 9; i++) n += c.feed(102 + i, 55, 0); // trame de puissance avant le nouveau %
   assert.equal(n, 0); assert.equal(c.feed(200, null, 1), false);
   assert.equal(makeCapacity({ wh: 130, pct: 20 }).full(), 650);
+});
+
+test('temps de charge : 7 h pour tout le pack, à la demi-heure', () => {
+  assert.deepEqual([0, 20, 34, 50, 96, 100].map(chargeH), [7, 5.5, 4.5, 3.5, 0.5, 0.5]);
 });

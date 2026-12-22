@@ -177,3 +177,14 @@ test('force G : zéro tout seul à l\'arrêt, puis juste après avoir tourné l\
   await motion([6.934, 0, 6.934], 4);
   await expect(page.locator('#gVal')).toHaveText('0,0');
 });
+
+test('dernière batterie connue : montrée sur l\'accueil après la déconnexion, et à la prochaine ouverture', async ({ page }) => {
+  await page.goto('./'); await expect(page.locator('#empty')).toBeVisible(); await expect(page.locator('#last')).toBeHidden(); // rien d'inventé
+  await connect(page); await expect(page.locator('#batt')).toHaveText('87');
+  await page.locator('#disconnect').click();
+  await expect(page.locator('#last')).toContainText('87 %'); await expect(page.locator('#last')).toContainText('Dernier relevé aujourd’hui à'); await expect(page.locator('#last')).toContainText('Charge complète : environ 1 h');
+  await page.reload(); await expect(page.locator('#last')).toContainText('87 %');
+  await page.evaluate(() => localStorage.setItem('ix4.seen', JSON.stringify({ soc: 12, mode: 3, at: Date.now() - 86400e3 })));
+  await page.goto('./?demo=1'); await expect(page.locator('#batt')).toHaveText('87'); await page.locator('#disconnect').click(); // la démo n'y touche pas
+  await expect(page.locator('#last')).toHaveClass(/low/); await expect(page.locator('#last')).toContainText('12 %'); await expect(page.locator('#last')).toContainText('hier à');
+});

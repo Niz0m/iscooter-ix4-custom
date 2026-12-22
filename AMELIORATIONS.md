@@ -22,6 +22,14 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 ## À faire, par valeur pour l'utilisateur
 
+Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexaminant tout le projet.
+
+17. **Vitesse max en Sport** : le curseur affiche toujours 25 au départ, pas la vraie valeur de la trottinette.
+18. **Export CSV** : ouvert dans Excel en français, « 7.6 » n'est pas un nombre et les colonnes n'ont pas de nom clair.
+19. **Longue liste de trajets** : tout est dessiné d'un coup. Afficher par mois, 30 à la fois.
+20. **Démo** : l'onglet Trajets est vide. Montrer un trajet d'exemple.
+21. **Pression des pneus** : une valeur impossible (25 au lieu de 2,5) est acceptée.
+22. **Images du README** à refaire avec les nouveaux écrans.
 
 ## Fait
 
@@ -42,6 +50,7 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 | 2026-12-22 | Trames coupées recollées : l'affichage marche aussi si la trottinette envoie une trame en deux paquets Bluetooth. | rien à faire. |
 | 2026-12-22 | Couleurs de nuit au coucher du soleil, sur l'écran déjà choisi. La barre du haut du téléphone prend aussi la couleur du fond. | Plus → Style → « Couleurs de nuit au coucher du soleil » (coupé au départ), puis ouvrir l'appli le soir. |
 | 2026-12-22 | Alerte « Vitesse illisible » : seulement si ça se répète (3 fois en 10 s), et elle part toute seule. Boutons à bascule moins blancs avec les couleurs de nuit. | rien à faire. |
+| 2026-12-22 | Dernière batterie connue sur l'accueil, trottinette déconnectée : %, autonomie, et temps pour une charge complète. | se connecter, se déconnecter : la batterie reste affichée sous « Aucune trottinette connectée ». |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué
@@ -59,3 +68,4 @@ Rien.
 - Voix écran éteint : à essayer sur ton téléphone.
 - Écart avec le GPS : calcul essayé avec des vitesses inventées, pas avec un vrai GPS.
 - Trames en deux paquets : essayé avec des trames découpées au hasard. Je ne sais pas si l'iX4 le fait vraiment. Si elle tronque la trame au lieu d'envoyer la suite, rien ne change.
+- Temps de charge : calculé avec la fiche iScooter (6 à 8 h pour tout le pack), pas chronométré.

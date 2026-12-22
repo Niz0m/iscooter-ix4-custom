@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as C from '../app/calc.js';
+import { dayAgo } from '../app/calc.js';
 
 const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) <= e, `${a} ≠ ${b}`);
 
@@ -156,4 +157,10 @@ test('entretien : contrôles au kilomètre', () => {
   c.items.tread = { at: 5, odo: null }; assert.equal(C.careList(c)[2].left, null); // fait, compteur pas encore lu
   c = C.careOdo(c, 1143); assert.deepEqual(c.items.tread, { at: 5, odo: 1143 });
   assert.deepEqual(left(C.careOdo(c, 3)), { bolts: 300, brakes: 500, tread: 500 }); // compteur remis à zéro
+});
+
+test('jours de calendrier : hier à 23 h 59, changement d\'heure, horloge en avance', () => {
+  const d = (...a) => new Date(...a).getTime();
+  assert.equal(dayAgo(d(2026, 11, 21, 23, 59), d(2026, 11, 22, 0, 1)), 1); assert.equal(dayAgo(d(2026, 11, 22, 0, 1), d(2026, 11, 22, 23, 59)), 0);
+  assert.equal(dayAgo(d(2026, 2, 28, 1), d(2026, 2, 30, 23)), 2); assert.equal(dayAgo(d(2027, 0, 1), d(2026, 11, 22)), 0);
 });

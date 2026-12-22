@@ -180,6 +180,9 @@ body:not([data-arr="sport"]):not([data-profile="tech"]) [data-tile="g"] { grid-c
 .empty { text-align: center; max-width: 520px; margin: 0 auto; width: 100%; padding: 28px 20px 20px; }
 .empty h2 { font-size: 1.375rem; font-weight: 700; letter-spacing: .01em; }
 .empty .note { max-width: 32ch; margin: 8px auto 4px; }
+.last { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--fill2); text-align: left; }
+.last > svg { flex: none; width: 24px; height: 24px; color: var(--green); } .last.low > svg { color: var(--red); }
+.last b { display: block; font-size: 1.0625rem; } .last small { display: block; margin-top: 2px; color: var(--dim); }
 .empty .actions { margin-top: 20px; flex-direction: column; }
 .empty .actions .btn { flex: none; width: 100%; }
 

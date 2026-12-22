@@ -84,3 +84,6 @@ export function makeCapacity(saved) {
     full: () => (s.pct >= CAP_MIN_PCT ? (100 * s.wh) / s.pct : null),
   };
 }
+
+/** Heures pour une charge complète. Chargeur d'origine : 54,6 V 2 A, 6 à 8 h pour tout le pack (fiche iX4, iscooterglobal.eu). Demi-heure près. */
+export const chargeH = (soc) => Math.max(0.5, Math.round((100 - soc) / 100 * 7 * 2) / 2);
