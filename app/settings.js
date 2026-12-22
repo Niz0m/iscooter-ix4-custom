@@ -44,6 +44,9 @@ function renderCustoms() {
   $('customList').querySelectorAll('[data-a]').forEach((b) => b.onclick = () => act(() => ctl.apply(customs()[+b.dataset.a], { danger: danger() })));
   $('customList').querySelectorAll('[data-d]').forEach((b) => confirm2(b, () => { const c = customs(); c.splice(+b.dataset.d, 1); ls.put('custom', c); renderCustoms(); }));
 }
+let vmaxSeen = null; // vitesse max lue sur la trottinette, déjà montrée par le curseur
+const realVmax = () => (ctl.boost.end ? ctl.boost.saved?.vmax : null) ?? S.vmax; // pendant un Boost, 45 n'est que provisoire
+function showVmax() { const v = $('vmaxIn').value, now = realVmax(); set('vmaxOut', now == null || +v === now ? v : `${now} → ${v}`); }
 export const renderOrigin = (o) => { delete $('originTxt').dataset.i18n; $('originTxt').textContent = desc(o); };
 export function renderSettings() {
   if (S.speedMax !== capsFor) buildSettings(); // bridée / débridée sur la trottinette : plafonds affichés à jour
@@ -53,6 +56,7 @@ export function renderSettings() {
     $(id).classList.toggle('on', !!left); set(id, left ? t('set.boostLeft', { s: left }) : 'BOOST');
     $(id).disabled = !left && (ctl.bridage() || danger());
   }
+  if (!linked()) vmaxSeen = null; // un choix pas appliqué (ou fait en démo) ne passe pas à la connexion suivante
   if ($('v-set').hidden) return;
   $('setNeedLink').hidden = linked();
   for (const el of $('v-set').querySelectorAll('.card:not(#gate):not(#setNeedLink), .profiles')) el.classList.toggle('locked', !linked() && !el.querySelector('#originBtn'));
@@ -60,6 +64,8 @@ export function renderSettings() {
   $('modeBtns').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.m === S.mode));
   document.querySelectorAll('.tg').forEach((b) => b.classList.toggle('on', !!(b.dataset.k === 'lock' ? S.locked : S[b.dataset.k])));
   $('vmaxIn').max = Math.min(ctl.bridage() ? BRIDAGE_KMH : 45, S.speedMax ?? 45);
+  const vm = realVmax(); if (vm != null && vm !== vmaxSeen) $('vmaxIn').value = vmaxSeen = vm; // part de la vraie valeur, et suit un changement fait sur la trottinette
+  showVmax();
   const scootLim = S.speedMax <= 25; // bridée sur la trottinette (lecture 62)
   document.body.classList.toggle('scootlim', scootLim); $('bridScoot').hidden = !scootLim;
   set('vmaxTxt', t('set.vmaxTxt', { m: capOf(0, null, S.speedMax), e: capOf(1, null, S.speedMax), r: capOf(2, null, S.speedMax) }));
@@ -71,7 +77,7 @@ $('gateOk').onclick = () => { localStorage.setItem('ix4.writeOk', '1'); $('gate'
 $('warmBtn').onclick = () => { const w = ctl.warmCfg(); ctl.setWarmup({ ...w, on: !w.on }); toast(t(w.on ? 'warm.offToast' : 'warm.onToast', { w: WARM_C })); hooks.render(); };
 $('warmProf').onchange = (e) => ctl.setWarmup({ ...ctl.warmCfg(), profile: e.target.value });
 $('tapBoost').onchange = (e) => { prefs.tapBoost = e.target.checked; savePrefs(); };
-$('vmaxIn').oninput = () => { $('vmaxOut').textContent = $('vmaxIn').value; };
+$('vmaxIn').oninput = showVmax;
 $('vmaxApply').onclick = () => act(() => ctl.setOne('vmax', +$('vmaxIn').value));
 const boostClick = () => (ctl.boost.end ? act(() => ctl.stopBoost()) : act(() => ctl.startBoost(+$('boostSec').value, { danger: danger() })));
 $('boostBtn').onclick = boostClick; $('boostDash').onclick = boostClick;
