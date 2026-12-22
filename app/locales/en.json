@@ -65,6 +65,8 @@
  "ctl.busy": "A setting is already being applied",
  "ctl.extremeBlocked": "Alert active: Extreme blocked",
  "ctl.extremeCut": "Extreme stopped (alert) → Sport",
+ "ctl.lockStop": "Stop before locking",
+ "ctl.waitData": "Wait for the scooter to send its data",
  "ctl.notConfirmed": "{what}: not confirmed by the scooter",
  "ctl.onlyLower": "While riding you can only lower the speed (except Boost)",
  "ctl.stopFirst": "Slow down below 20 km/h to change this setting",

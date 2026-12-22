@@ -114,3 +114,10 @@ test('attache à moitié faite (caractéristique introuvable) : pas « connecté
   assert.ok(link.connected());
   await link.write(new Uint8Array([1]));
 });
+
+test('« Déconnecter » pendant la connexion : jamais « connecté » ensuite', async () => {
+  const d = fakeDevice(), { link, states } = setup();
+  const p = link.open(d); link.close();
+  await assert.rejects(p, (e) => bleError(e) === 'cancel');
+  assert.equal(link.connected(), false); assert.equal(d.gatt.connected, false); assert.ok(!states.includes('on'));
+});

@@ -1,0 +1,17 @@
+// Vérifie que app/ ne change pas sans nouveau numéro de version : l'appli installée ne se met à jour que si ce numéro change.
+// Usage : node outils/version.mjs <commit de départ>
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
+const ref = process.argv[2];
+if (!ref || /^0+$/.test(ref)) { console.log('Pas de commit de départ : rien à vérifier.'); process.exit(0); }
+const base = git('merge-base', ref, 'HEAD');
+const changed = git('diff', '--name-only', base, 'HEAD', '--', 'app/').split('\n').filter(Boolean);
+const before = JSON.parse(git('show', `${base}:app/version.json`)).currentVersion;
+const now = JSON.parse(readFileSync('app/version.json', 'utf8')).currentVersion;
+if (changed.length && before === now) {
+  console.error(`app/ a changé (${changed.length} fichier(s)) mais la version est toujours ${now}.\nSans nouveau numéro, les téléphones gardent l'ancienne appli. Voir README, « Release ».`);
+  process.exit(1);
+}
+console.log(changed.length ? `Version ${before} → ${now}.` : 'app/ inchangé.');

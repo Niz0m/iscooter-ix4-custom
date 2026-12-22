@@ -151,7 +151,7 @@ Graceful degradation: without Web Bluetooth the **Connect** button is replaced b
 Tested: Chrome desktop (unit tests, demo, offline, update simulation), Chrome mobile emulation 375×812 and 844×390, FR and EN. **Not tested on a physical iPhone or with Bluefy** (no device available) — please report issues.
 
 ## Offline (PWA)
-Everything is precached on first visit (HTML, CSS, JS, translations, icons, FAQ). Strategies: HTML **stale-while-revalidate**, static files **cache-first** in a versioned cache, `version.json` and Open-Meteo **network-only**. An “Offline” pill appears in the header; nothing is blocked. Storage: preferences, calibration, records, tyre log in `localStorage` (a few KB), trip history in **IndexedDB** (falls back to localStorage). Acceptance test done: load once → stop the server → reload → dashboard, demo, alerts, timer, records and FAQ all work from cache.
+Everything is precached on first visit (HTML, CSS, JS, translations, icons, FAQ). Strategies: HTML and static files **cache-first** in a versioned cache (a page never runs with another version's scripts), `version.json` and Open-Meteo **network-only**. An “Offline” pill appears in the header; nothing is blocked. Storage: preferences, calibration, records, tyre log in `localStorage` (a few KB), trip history in **IndexedDB** (falls back to localStorage). Acceptance test done: load once → stop the server → reload → dashboard, demo, alerts, timer, records and FAQ all work from cache.
 
 ## Update mechanism / Mise à jour automatique
 1. `app/version.json` = `{ "currentVersion", "minRequiredVersion" }`. The same version lives in `package.json`, `APP_VERSION` (app.js) and the cache name (sw.js) — a unit test fails if they differ, so Pages never publishes a mismatch.
@@ -163,7 +163,7 @@ Everything is precached on first visit (HTML, CSS, JS, translations, icons, FAQ)
 
 Tested on a local copy: a simulated patch release (applied silently, old cache purged, records + calibration kept), a simulated minor release (banner, update on tap) and a step back to a lower published version (followed silently, data kept).
 
-**Release**: bump the version in `package.json`, `app/version.json`, `APP_VERSION` in `app/app.js`, `V` in `app/sw.js` (tests enforce it), update `CHANGELOG.md`, push to `main`. **Rollback**: revert the bad commit and publish; phones follow the published version even if it is lower than theirs (silent update at a safe moment). To force everyone off a broken version immediately, raise `minRequiredVersion`.
+**Release**: bump the version in `package.json`, `app/version.json`, `APP_VERSION` in `app/state.js`, `V` in `app/sw.js` (tests enforce it; CI fails if `app/` changes without a new version), update `CHANGELOG.md`, push to `main`. **Rollback**: revert the bad commit and publish; phones follow the published version even if it is lower than theirs (silent update at a safe moment). To force everyone off a broken version immediately, raise `minRequiredVersion`.
 
 ## Optimizations / Optimisations
 

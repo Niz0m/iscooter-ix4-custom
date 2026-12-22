@@ -65,6 +65,8 @@
  "ctl.busy": "Un réglage est déjà en cours",
  "ctl.extremeBlocked": "Alerte en cours : Extrême bloqué",
  "ctl.extremeCut": "Extrême coupé (alerte) → Sport",
+ "ctl.lockStop": "Arrête-toi avant de verrouiller",
+ "ctl.waitData": "Attends que la trottinette envoie ses données",
  "ctl.notConfirmed": "{what} : non confirmé par la trottinette",
  "ctl.onlyLower": "En roulant, on ne peut que réduire la vitesse (sauf Boost)",
  "ctl.stopFirst": "Ralentis sous 20 km/h pour changer ce réglage",

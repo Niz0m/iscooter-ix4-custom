@@ -179,3 +179,64 @@ test('Boost : un départ raté est défait, un retour raté est réessayé', asy
   assert.match(await c.tick(), /Fin du Boost/);
   assert.deepEqual([state.mode, c.boost.end], [1, 0]);
 });
+
+/* ---- Boost : la trottinette ne doit jamais rester en Sport 45 ---- */
+const again = (mem, state, opts = {}) => { // appli rechargée : nouvelle mémoire, même stockage, même trottinette
+  const write = async (u8) => { const f = parseFrame(u8), d = f.data; ({ 0x36: () => (state.vmax = d[0]), 0x35: () => (state.mode = d[0]), 0x39: () => (state.kickStart = d[0] === 1) })[f.cmd]?.(); };
+  return makeControl({ state, write, storage: { getItem: (k) => mem[k] ?? null, setItem: (k, v) => (mem[k] = v) }, delay: () => new Promise((r) => setTimeout(r, 1)), timeout: 50, ...opts });
+};
+
+test('appli fermée en plein Boost : les réglages d\'avant reviennent à la connexion suivante', async () => {
+  const { state, c, mem } = fake();
+  await c.apply(PROFILES.pluie); await c.startBoost(60);
+  assert.equal(state.vmax, 45);
+  const c2 = again(mem, state);
+  assert.equal(await c2.tick({ live: false }), null); assert.equal(state.vmax, 45); // pas encore connectée
+  assert.match(await c2.tick(), /Fin du Boost/);
+  assert.deepEqual([state.mode, state.vmax, state.kickStart], [0, 15, true]);
+  assert.equal(await again(mem, state).tick(), null); // une seule fois
+});
+
+test('Boost interrompu puis vitesse baissée à la main : la reprise ne la remonte jamais', async () => {
+  const { state, c, mem } = fake();
+  await c.apply(PROFILES.sport); await c.startBoost(60);
+  state.mode = 1; // Éco choisi sur la trottinette, appli fermée
+  assert.equal(await again(mem, state).tick(), null);
+  assert.equal(state.mode, 1); assert.equal(mem['ix4.boost'], 'null');
+});
+
+test('réglage choisi pendant le Boost : gardé à la fin, vitesse max d\'avant remise', async () => {
+  const { state, c } = fake();
+  await c.apply(PROFILES.sport); await c.startBoost(60);
+  state.speed = 38; await c.setOne('mode', 1); // on ralentit en roulant
+  assert.match(await c.tick(), /Fin du Boost/);
+  assert.deepEqual([state.mode, state.vmax], [1, 40]);
+  state.speed = 0;
+  await c.apply(PROFILES.sport); await c.startBoost(60); await c.apply(PROFILES.pluie); await c.tick();
+  assert.deepEqual([state.mode, state.vmax, state.kickStart], [0, 15, true]);
+});
+
+test('Boost refusé tant que les réglages actuels sont inconnus', async () => {
+  const { state, sent, c } = fake();
+  delete state.mode; delete state.vmax;
+  await assert.rejects(c.startBoost(30), /Attends/); assert.equal(sent.length, 0);
+});
+
+test('démo : ni origine, ni profil actif, ni Boost ne passent à la vraie trottinette', async () => {
+  let sim = true;
+  const mem = {}, state = { speed: 0, mode: 3, vmax: 45, cruise: false, kickStart: false }, c = again(mem, state, { sim: () => sim });
+  c.saveOrigin(); await c.apply({ ...PROFILES.extreme, key: 'extreme' }); await c.startBoost(60);
+  assert.equal(c.origin(), null); assert.deepEqual(mem, {});
+  sim = false; c.forget(); Object.assign(state, { mode: 1, vmax: 20 }); // vraie trottinette, en Éco
+  assert.equal(await c.tick({ danger: true }), null);
+  assert.deepEqual([state.mode, state.vmax], [1, 20]);
+  c.saveOrigin(); assert.equal(c.origin().vmax, 20);
+});
+
+test('verrou : refusé en roulant, même doucement ; déverrouiller reste permis', async () => {
+  const { state, c } = fake();
+  state.speed = 12;
+  await assert.rejects(c.setOne('lock', true), /Arrête-toi/);
+  state.locked = true; await c.setOne('lock', false); assert.equal(state.locked, false);
+  state.speed = 0; await c.setOne('lock', true); assert.equal(state.locked, true);
+});

@@ -5,6 +5,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.3.2] — 2026-12-22
+
+### Fixed
+- Boost : appli fermée, rechargée ou déconnectée en plein Boost, la trottinette restait en Sport 45 km/h. Les réglages d'avant
+  sont gardés sur le téléphone et remis à la connexion suivante, jamais s'ils font monter la vitesse. « Déconnecter » les remet avant de couper.
+- Boost : un mode, une vitesse max ou un profil choisi pendant le Boost n'est plus écrasé à la fin (la vitesse pouvait remonter en roulant).
+- Boost refusé tant que la trottinette n'a pas envoyé ses réglages (ils ne pouvaient pas être remis ensuite).
+- Démo : ses réglages pouvaient être enregistrés comme « réglages d'origine », et un Boost lancé en démo pouvait envoyer Sport 45 à la
+  vraie trottinette. La démo ne fausse plus non plus la consommation (autonomie) ni le dernier chrono.
+- Verrou refusé au-dessus de 3 km/h (il était permis jusqu'à 20 km/h).
+- Après une coupure, les réglages sont relus avant toute décision ; les bornes de vitesse restent connues pendant leur relecture.
+- « Déconnecter » pendant une connexion : l'appli ne passe plus « connectée » ensuite.
+- GPS arrêté à la déconnexion (batterie du téléphone, vie privée).
+- Dates des fichiers et de la santé de la batterie à l'heure du téléphone (le soir en Guadeloupe, c'était déjà demain).
+- Santé de la batterie : relancer l'appli le même jour ne remplace plus une bonne mesure par une moins bonne.
+- Mise à jour : page et scripts viennent toujours de la même version (une page neuve pouvait tourner avec les anciens scripts).
+
+### Tests and tooling
+- Tests de bout en bout avec une fausse trottinette Bluetooth ; tests du Service Worker.
+- CI : échec si `app/` change sans nouveau numéro de version (sinon les téléphones ne reçoivent pas la mise à jour).
+
 ## [1.3.1] — 2026-12-21
 
 ### Changed
