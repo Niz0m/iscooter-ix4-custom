@@ -1,10 +1,53 @@
-# Améliorations automatiques
+# Améliorations
 
-Journal de la boucle d'amélioration (branche `ameliorations-auto`). Une ligne par tour.
+Journal de la boucle d'amélioration. Branche de travail : `claude/project-thread-vcazvq`. Rien n'est fusionné par la boucle.
+
+**But du projet** : remplacer l'appli officielle de la trottinette iScooter iX4 par une appli web libre. Elle affiche la vitesse, la
+batterie et l'autonomie en Bluetooth, enregistre les trajets, règle la trottinette (6 commandes connues, chacune relue) et marche sans réseau.
+
+**Règle de la boucle** : aucune commande ni firmware envoyé à une vraie trottinette. Le Bluetooth est essayé avec une fausse trottinette
+(`e2e/ble.spec.mjs`). Ce qui demande la vraie est noté **non testé**.
+
+## État de départ (version 1.3.2, commit `f71b756`, 2026-12-21)
+
+| Contrôle | Résultat |
+|---|---|
+| `npm run lint` | bon |
+| `npm run coverage` | 119 tests bons sur 119, 99,4 % des lignes des modules testés |
+| `npm run e2e` | 61 bons, 24 sautés (voulu), **1 raté** : « limitation 25 km/h » |
+
+Le test raté était instable (1 échec sur 10 en le relançant) : il lisait l'écran avant le changement d'onglet. Un second, « hors ligne »,
+ratait aussi par moments : il comptait comme erreur une demande de `version.json` faite juste quand le réseau tombe, ce que l'appli gère.
+Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premier commit de la branche.
+
+## À faire, par valeur pour l'utilisateur
+
+1. **Données figées** : si la trottinette n'envoie plus rien alors que le Bluetooth reste ouvert, la dernière vitesse reste affichée et le trajet continue de compter.
+2. **Aucun kilomètre perdu** : écran éteint ou coupure Bluetooth, la distance s'arrête. Compter à chaque trame et rattraper avec le compteur de la trottinette.
+3. **Trajets protégés** : demander au navigateur de ne pas effacer les données, et rappeler de faire une sauvegarde.
+4. **Où est garée ma trottinette** : dernière position gardée sur le téléphone, avec un bouton itinéraire.
+5. **Vais-je pouvoir rentrer ?** : distance de retour comparée à l'autonomie, avec une alerte « demi-tour ».
+6. **Autonomie apprise** : capacité réelle de la batterie et consommation par mode, mesurées sur les vrais trajets.
+7. **Contrôle d'usure des pneus** : le rappel des 500 km est remis à zéro à chaque contrôle de pression, donc il ne vient presque jamais. Ajouter un petit carnet d'entretien.
+8. **Force G sans calibrage** : zéro refait tout seul à l'arrêt, et juste après avoir tourné le téléphone.
+9. **Annonces vocales** : distance, batterie et autonomie lues tous les X km, sans regarder l'écran.
+10. **Bilan** : kilomètres par semaine, coût de l'électricité.
+11. **Compteur contre GPS** : écart réel en %.
+12. **Courbes d'un trajet** : toucher pour lire une valeur, tracé coloré selon la vitesse.
+13. **Trames coupées** : recoller une trame reçue en deux morceaux.
+14. **Nuit automatique** au coucher du soleil.
+15. **Alerte « Vitesse illisible »** : elle reste affichée jusqu'au rechargement après une seule trame abîmée.
 
 ## Fait
 
-- 2026-12-10 — Historique des trajets : un ancien JSON abîmé dans localStorage bloquait IndexedDB pour toute la session (repli permanent sur localStorage). La migration utilise maintenant la lecture tolérante. Idée suivante : vérifier l'accessibilité de index.html (libellés des boutons, contrastes).
+| Date | Quoi | Comment l'essayer |
+|---|---|---|
+| 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
-## À valider
+## Bloqué
 
+Rien.
+
+## Non testé (demande la vraie trottinette ou un vrai téléphone)
+
+Rien pour l'instant.
