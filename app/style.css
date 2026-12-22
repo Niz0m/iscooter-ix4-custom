@@ -403,6 +403,9 @@ input[type=range] { flex: 1; width: 100%; min-height: 44px; accent-color: var(--
 .trips .t b { display: block; font-family: var(--round); font-size: 1.375rem; font-weight: 700; letter-spacing: -.015em; color: var(--txt); font-feature-settings: "tnum"; }
 .trips .t > div { min-width: 0; }
 .trips .tripbtn { padding: 16px; }
+.trips .month { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin-top: 10px; }
+#tripMore { width: 100%; margin-bottom: 24px; } /* loin du bouton Effacer */
+.trips .month h3 { margin: 0; font-size: 1.125rem; } .trips .month small { color: var(--dim); }
 #v-trips > .actions { margin: 0 0 16px; }
 #tripList > .note { text-align: center; padding: 40px 24px; margin: 0; }
 #tripList > .note::before { content: ""; display: block; width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; background: var(--fill2)
