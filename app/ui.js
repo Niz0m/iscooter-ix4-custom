@@ -19,12 +19,17 @@ export function say(text, { strong = false } = {}) {
   if (prefs.sound === 'voice' && 'speechSynthesis' in window) speak(text);
   else if (prefs.sound !== 'off') beep(strong ? 660 : 880, 200, strong ? 3 : 2);
 }
-/** Lit un texte à voix haute. `polite` : attend son tour et ne coupe jamais une alerte. */
+let chatting = false, voiceAt = 0; // en train de lire un point de route ; dernier signe de vie de la voix
+/** Lit un texte à voix haute. Une alerte coupe un point de route (`polite`), jamais une autre alerte : elle attend son tour. Un point de route se tait si la voix est prise. */
 export function speak(text, { polite = false } = {}) {
-  if (!('speechSynthesis' in window) || (polite && speechSynthesis.pending)) return;
+  if (!('speechSynthesis' in window) || (polite && (speechSynthesis.speaking || speechSynthesis.pending))) return; // un point de route ne fait jamais attendre une alerte
   const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'fr' ? 'fr-FR' : 'en-GB'; u.rate = 1.05;
   u.voice = speechSynthesis.getVoices().find((x) => x.localService && x.lang.replace('_', '-') === u.lang) ?? null; // voix du téléphone d'abord : marche sans réseau
-  if (!polite) speechSynthesis.cancel();
+  const now = performance.now(), idle = !speechSynthesis.speaking && !speechSynthesis.pending;
+  if (!polite && (chatting || (!idle && now - voiceAt > 15e3))) speechSynthesis.cancel(); // plus rien lu depuis 15 s : voix bloquée, on repart de zéro
+  if (idle || chatting) voiceAt = now;
+  chatting = polite;
+  u.onstart = () => { voiceAt = performance.now(); }; u.onend = u.onerror = () => { voiceAt = performance.now(); if (polite) chatting = false; };
   speechSynthesis.speak(u);
 }
 
@@ -58,7 +63,7 @@ export function help(key) {
   if (key === 'help.ble' && isIOS) html += `<p><a class="btn primary" href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noopener">Bluefy</a></p>`;
   $('helpBody').innerHTML = html;
   extra?.wire?.();
-  $('helpDlg').showModal();
+  $('helpDlg').showModal(); $('helpDlg').scrollTop = 0; // le premier bouton prend le focus, plus bas : on montre quand même le début
 }
 document.addEventListener('click', (e) => { const h = e.target.closest('[data-help]'); if (h) help(h.dataset.help); });
 document.addEventListener('pointerdown', (e) => { if (e.target.closest('.btn, .tabs a, .prof, .tg, .seg4 button')) haptic(); });

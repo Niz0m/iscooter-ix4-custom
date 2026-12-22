@@ -150,6 +150,7 @@ const cross = (t0, v0, t1, v1, v) => (v1 === v0 ? t1 : t0 + ((v - v0) * (t1 - t0
 export function makeChrono() {
   const c = { state: 'idle', t0: 0, elapsed: 0, result: null, target: 45, prev: null, armedAt: 0, splits: {}, peak: 0, peakAt: 0 };
   // `t` = horodatage de réception de la trame (ms), `v` = km/h. États : idle → arming → run → done | fail.
+  c.reset = () => Object.assign(c, { state: 'idle', elapsed: 0, result: null, prev: null, splits: {} });
   c.feed = (t, v, target = 45) => {
     let p = c.prev; c.prev = [t, v];
     if (p && t - p[0] > CHRONO_GAP_MS) { p = null; if (c.state === 'arming' || c.state === 'run') { c.state = 'fail'; c.elapsed = 0; return c; } }

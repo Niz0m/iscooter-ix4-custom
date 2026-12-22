@@ -242,3 +242,62 @@ test('pression des pneus : 25 au lieu de 2,5 refusé, trop bas noté et signalé
   await put('2,9 bar'); await expect(page.locator('#tireLast')).toContainText('2,9 bar'); // unité écrite : comprise
   await put('2,1'); await expect(page.locator('.toast')).toContainText('gonfle à 2,8–3,1 bar'); await expect(page.locator('#tireLast')).toContainText('2,1 bar'); await expect(page.locator('#tireIn')).toHaveValue('');
 });
+
+test('petit écran et grand texte : aucune page ne déborde de côté', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'tailles fixées par le test');
+  for (const [width, height, zoom] of [[320, 640, 100], [390, 844, 200]]) {
+    await page.setViewportSize({ width, height }); await demo(page);
+    await page.evaluate((z) => { document.documentElement.style.fontSize = `${z}%`; }, zoom);
+    for (const tab of ['dash', 'scooter', 'trips', 'more']) {
+      await page.evaluate((x) => { location.hash = x; }, tab); await page.waitForFunction((x) => document.body.dataset.view === x, tab);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${tab}, ${width} px, texte ${zoom} %`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+test('miles : onglet Trottinette, consommation et rappel des pneus dans la même unité ; un seul rappel à la fois', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('ix4.toured', 'true'); localStorage.setItem('ix4.tires', JSON.stringify({ last: 1 }));
+    localStorage.setItem('ix4.cons', JSON.stringify({ wh: 200, km: 10 })); localStorage.setItem('ix4.care', JSON.stringify({ odo: 5000, items: { tread: { odo: 1 }, brakes: { odo: 1 }, bolts: { odo: 1 } } }));
+  });
+  await page.goto('./'); await expect(page.locator('.banner')).toContainText('(bar)', { timeout: 6000 });
+  await expect(page.locator('.banner')).toHaveCount(1);
+  await goTab(page, 'more'); await page.locator('#unitSel').selectOption('imperial');
+  await expect(page.locator('.banner')).toContainText('(psi)'); await expect(page.locator('.banner')).toHaveCount(1);
+  await page.locator('#langSel').selectOption('en'); await expect(page.locator('.banner')).toContainText('Check your tyre pressure');
+  await goTab(page, 'scooter');
+  await expect(page.locator('.prof[data-p="sport"]')).toContainText('25 mph'); await expect(page.locator('#modeBtns')).toContainText('22 mph'); await expect(page.locator('#vmaxOut')).toContainText('mph');
+  await goTab(page, 'dash'); await page.evaluate(async () => (await import('/ui.js')).help('help.range'));
+  await expect(page.locator('#helpBody')).toContainText('32.2 Wh/mi (over 6.2 mi)'); // 20 Wh/km sur 10 km
+  expect(await page.locator('#helpDlg').evaluate((d) => d.scrollTop)).toBe(0); // ouverte au début, pas sur le premier bouton
+});
+
+test('deux alertes dans la même trame : un seul message ; une alerte ne coupe pas l\'autre', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('ix4.toured', 'true'); window.__dit = []; window.__coupe = 0;
+    Object.defineProperty(window, 'speechSynthesis', { value: { speak: (u) => { window.__dit.push(u.text); u.onstart?.(); window.__fin = () => u.onend?.(); }, cancel() { window.__coupe++; }, getVoices: () => [] } });
+  });
+  await demo(page);
+  await page.evaluate(async () => {
+    const { S, prefs } = await import('/state.js'), { onFrame } = await import('/telemetry.js'), { simFrames } = await import('/sim.js');
+    prefs.sound = 'voice'; prefs.battLow = 90; prefs.over = 1; S.speed = 20; onFrame(simFrames(8)[0]);
+  });
+  await expect.poll(() => page.evaluate(() => window.__dit.find((x) => x.includes('Survitesse')))).toMatch(/^Survitesse : plus de 1 km\/h\. Batterie faible : \d+ %$/);
+  expect(await page.evaluate(async () => { const { speak } = await import('/ui.js'); const n = window.__coupe; speak('Alerte'); const a = window.__coupe - n; speak('Point de route', { polite: true }); speak('Alerte 2'); return [a, window.__coupe - n]; })).toEqual([0, 1]);
+});
+
+test('tuiles : les grandes valeurs tiennent sur une ligne, dans tous les profils de conducteur', async ({ page }) => {
+  await demo(page);
+  const lays = await page.locator('#layouts [data-lay]').evaluateAll((l) => l.map((e) => e.dataset.lay)); expect(lays.length).toBe(7);
+  for (const width of test.info().project.name === 'mobile' ? [360, 412] : [844]) for (const lay of lays) {
+    await page.setViewportSize({ width, height: width === 844 ? 390 : 740 });
+    await page.evaluate((k) => { document.querySelector(`#layouts [data-lay="${k}"]`).click(); location.hash = 'dash'; }, lay);
+    await page.waitForFunction(() => document.body.dataset.view === 'dash');
+    expect(await page.evaluate(() => {
+      const big = { trip: '12,4', odo: '12 346', dur: '1:12:34', avg: '23,4', temp: '104', volt: '52,3', chrono: '11,0', watt: '1 100', amp: '23,4', consV: '23,0', gps: '44,8', batt: '100' };
+      for (const [id, v] of Object.entries(big)) document.getElementById(id).textContent = v;
+      const text = (b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getBoundingClientRect(); };
+      return [...document.querySelectorAll('.dash .tile > b')].filter((b) => b.offsetWidth && text(b).right > b.parentElement.getBoundingClientRect().right - 4).map((b) => b.parentElement.dataset.tile);
+    }), `${lay}, ${width} px`).toEqual([]);
+  }
+});

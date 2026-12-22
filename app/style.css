@@ -191,12 +191,13 @@ body:not([data-arr="sport"]):not([data-profile="tech"]) [data-tile="g"] { grid-c
   align-content: space-between; align-items: center; row-gap: 8px; min-width: 0; min-height: 104px; padding: 14px 16px 16px; border-radius: var(--r);
   background: var(--panel); box-shadow: var(--hl), var(--lift); }
 .tile > svg { grid-area: i; width: 16px; height: 16px; margin-right: 6px; color: var(--tint); }
-.tile .lab { grid-area: l; font-size: .875rem; font-weight: 600; letter-spacing: -.005em; color: var(--tint); line-height: 1.25; min-width: 0; }
-.tile > b { grid-area: v; margin-top: 6px; font-family: var(--round); font-size: 2.125rem; font-weight: 700; letter-spacing: -.025em; line-height: 1; white-space: nowrap; min-width: 0;
+.tile:is([data-tile="odo"], [data-tile="cons"]) > b { font-size: min(1.875rem, 7.6vw); }
+.tile .lab { grid-area: l; hyphens: auto; -webkit-hyphens: auto; font-size: .875rem; font-weight: 600; letter-spacing: -.005em; color: var(--tint); line-height: 1.25; min-width: 0; }
+.tile > b { grid-area: v; margin-top: 6px; font-family: var(--round); font-size: min(2.125rem, 9vw); /* vw : grand texte ou petit écran, la valeur reste dans sa tuile */ font-weight: 700; letter-spacing: -.025em; line-height: 1; white-space: nowrap; min-width: 0;
   font-feature-settings: "tnum"; }
-.tile > b small { font-family: var(--sans); font-size: 1rem; font-weight: 600; letter-spacing: 0; color: var(--dim); margin-left: 1px; }
+.tile > b small { font-family: var(--sans); font-size: min(1rem, 5.2vw); font-weight: 600; letter-spacing: 0; color: var(--dim); margin-left: 1px; }
 /* tuile héros : autonomie, la question n° 1 du conducteur */
-body:not([data-arr="sport"]) [data-tile="range"] > b { font-size: 2.5rem; }
+body:not([data-arr="sport"]) [data-tile="range"] > b { font-size: min(2.5rem, 13vw); }
 .tile .sub { grid-area: s; font-size: .8125rem; color: var(--dim); line-height: 1.3; min-width: 0; letter-spacing: 0; }
 .tile .help { position: absolute; top: 6px; right: 6px; margin: 0; }
 .tile:has(.help) .lab { padding-right: 28px; }
@@ -275,7 +276,7 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
 #quickMode button { min-height: 84px; font-size: 1rem; } /* ≥ 22 mm : visable avec des gants, en roulant */
 .btn.big { min-height: 88px; font-size: 1.375rem; letter-spacing: .1em; font-weight: 800; border-radius: 22px; }
 body[data-profile="tour"] [data-tile="range"] > b, body[data-profile="night"] [data-tile="range"] > b, body[data-profile="sun"] [data-tile="range"] > b,
-body[data-profile="daily"] [data-tile="range"] > b { font-size: 2.75rem; }
+body[data-profile="daily"] [data-tile="range"] > b { font-size: min(2.75rem, 13vw); }
 body[data-arr="flow"] .gauge-wrap { width: min(94vw, calc(var(--gs) * min(86vw, 42dvh, 440px))); }
 body[data-profile="tech"] .gauge-wrap { width: min(94vw, calc(var(--gs) * min(64vw, 29dvh, 320px))); } /* après flow : Tech est aussi en flow */
 body[data-arr="sport"] .dash { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "g g g" "e e e" "t1 t2 t3" "t4 t5 t6" "sb sb sb" "d d d"; gap: 8px; }
@@ -293,11 +294,12 @@ body[data-arr="sport"] .tile .lab { padding-right: 0; font-size: .75rem; }
 body[data-profile="tech"] .tile { grid-template-areas: "l l" "v v" "s s"; padding: 12px 12px 14px; min-height: 92px; }
 body[data-profile="tech"] .tile > svg, body[data-profile="tech"] .gtile .gball, body[data-profile="tech"] .gtile .sub { display: none; }
 body[data-profile="tech"] .tile .lab { font-size: .75rem; letter-spacing: -.01em; hyphens: auto; -webkit-hyphens: auto; }
-body[data-profile="tech"] .tile > b { font-size: 1.625rem; }
-body[data-profile="tech"] .tile > b small { font-size: .875rem; }
+body[data-profile="tech"] .tile > b { font-size: min(1.625rem, 6.1vw); }
+body[data-profile="tech"] .tile > b small { font-size: min(.875rem, 3.6vw); }
+body[data-profile="tech"] :is([data-tile="odo"], [data-tile="avg"], [data-tile="cons"], [data-tile="gps"]) > b small { display: block; margin: 4px 0 0; } /* unités longues : toujours dessous */
 body[data-profile="tech"] .gtile { padding-right: 12px; }
-body[data-profile="tech"] [data-tile="range"] > b { font-size: 2rem; }
-body[data-arr="sport"] .tile > b { font-size: 1.5rem; margin-top: 0; }
+body[data-profile="tech"] [data-tile="range"] > b { font-size: min(2rem, 8vw); }
+body[data-arr="sport"] .tile > b { font-size: min(1.5rem, 5.4vw); margin-top: 0; }
 /* palettes */
 body[data-pal="night"] { --bg: #000; --panel: #0d0603; --panel2: #160a04; --panel3: #1f0e06; --fill: rgba(255, 120, 60, .14); --fill2: rgba(255, 120, 60, .1);
   --sep: rgba(255, 120, 60, .18); --line: rgba(255, 120, 60, .1); --line2: rgba(255, 120, 60, .2); --neon: #ff7a3d; --neon-d: rgba(255, 122, 61, .16);
@@ -321,7 +323,7 @@ body[data-pal="sun"] #ticks text { fill: #000; }
 /* limitation 25 km/h discrète : rien de ce qui dépasse 25 km/h n'est visible */
 body.police .sportbar, body.police [data-tile="chrono"], body.police .rec, body.police .tripmax, body.police .btn.boost, body.police #boostCard,
 body.police .prof.risky, body.police:not(.scootlim) .seg4 [data-m="2"], body.police .seg4 [data-m="3"], body.police #layouts [data-lay="sport"] { display: none !important; }
-.layouts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 4px 0 16px; }
+.layouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 16px; }
 .layouts button { position: relative; min-height: 80px; border-radius: 16px; border: 0; background: var(--fill2); text-align: left; padding: 12px 14px; display: grid; gap: 4px; align-content: start;
   transition: box-shadow .2s, background .2s; }
 .layouts b { font-size: .9375rem; font-weight: 600; padding-right: 22px; } .layouts small { font-size: .8125rem; line-height: 1.3; color: var(--dim); }
@@ -378,6 +380,7 @@ body.police .prof.risky, body.police:not(.scootlim) .seg4 [data-m="2"], body.pol
 .field::before { content: ""; position: absolute; top: 0; left: 0; right: -16px; height: .5px; background: var(--sep); }
 .card > h2 + .field::before, .card > .note + .field::before { display: none; }
 .field label { flex: 1; font-size: 1.0625rem; }
+.field > select, .field > input[type="text"] { min-width: 0; flex: 0 1 auto; } /* petit écran ou grand texte : le champ se serre, la page ne déborde pas */
 .field > b { min-width: 2ch; text-align: right; font-family: var(--round); }
 select, input[inputmode=decimal], input:not([type]) { min-height: 40px; border-radius: var(--rs); border: 0; background-color: var(--fill2); color: var(--txt);
   padding: 0 12px; font-size: 1.0625rem; max-width: 100%; }
@@ -419,7 +422,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .6875re
 .card.warn ol { padding-left: 20px; margin: 8px 0 16px; color: var(--dim); font-size: .9375rem; } .card.warn li { margin-bottom: 6px; } .card.warn li b { color: var(--txt); }
 .card.warn .btn { width: 100%; }
 #setNeedLink { text-align: center; }
-.profiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+.profiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .prof { position: relative; min-height: 112px; text-align: left; padding: 16px; border-radius: var(--r); border: 0; background: var(--panel);
   display: flex; flex-direction: column; gap: 6px; transition: box-shadow .2s, transform .15s var(--ease); box-shadow: var(--hl), var(--lift); }
 .prof:active { transform: scale(.98); }
@@ -435,7 +438,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .6875re
 .seg4 button.on { background: var(--seg-on); box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04); }
 .quickmode.seg4 { border-radius: 22px; padding: 3px; } .quickmode.seg4 button { border-radius: 19px; }
 .quickmode.seg4 button.on { color: var(--on-neon); background: var(--neon); } .quickmode.seg4 button.on small { color: inherit; }
-.toggles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.toggles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .tg { min-height: 56px; padding: 6px 16px; border-radius: 16px; border: 0; background: var(--fill2); color: var(--txt); font-weight: 600; font-size: .9375rem;
   text-align: left; transition: background .2s, color .2s; }
 .tg.on { color: var(--on-neon); background: var(--neon); }

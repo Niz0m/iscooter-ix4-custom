@@ -16,8 +16,8 @@ export function setLink(state, key, vars) {
 }
 let helloSent = false, lostAt = 0;
 let aside = null; // trajet réel et ses mesures, mis de côté pendant la démo ou la saisie manuelle
-const setAside = () => { aside = { trip: st.trip, samples: st.samples }; st.trip = newTrip(); st.samples = []; };
-const putBack = () => { if (aside) Object.assign(st, aside); aside = null; };
+const setAside = () => { aside = { trip: st.trip, samples: st.samples }; st.trip = newTrip(); st.samples = []; hooks.forgetRun(); };
+const putBack = () => { if (aside) Object.assign(st, aside); aside = null; hooks.forgetRun(); }; // chrono et double appui inventés : oubliés aussi
 const fakeOn = () => !!st.simTimer || st.manualOn; // démo ou saisie manuelle : son nom reste affiché pendant une reconnexion
 const idle = () => (link.wanted ? setLink('wait', 'link.wait') : setLink('off', 'link.off'));
 let realStats = null; // consommation et dernier chrono réels : la démo ne doit pas fausser l'autonomie
@@ -170,7 +170,7 @@ export function onLinkChange() {
 export function startSim() {
   if (ble()) return toast(t('demo.busy'));
   if (st.manualOn) toggleManual(false);
-  setAside(); ctl.forget();
+  setAside(); ctl.forget(true);
   realStats = { cons: { ...cons.s }, chronoLast: st.chronoLast, chronoZero: st.chronoZero };
   const t0 = performance.now();
   st.simTimer = setInterval(() => simFrames((performance.now() - t0) / 1000).forEach((f) => hooks.onFrame(f)), 300);

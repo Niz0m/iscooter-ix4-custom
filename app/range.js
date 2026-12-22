@@ -28,7 +28,7 @@ helpExtra['help.range'] = () => {
   const T = currentTemp(), w = cons.whKm(), h = homePoint(), soc = S.battery ?? 100;
   return {
     html: `<h3>${t('range.byMode', { b: nf(soc) })}</h3><ul class="kv">${[0, 1, 2, 3].map((m) => `<li><span>${modeName(m)}</span><b>${rangeTxt(rangeIn(m, soc, T))}</b></li>`).join('')}</ul>
-      <p>${t('range.detail', { e: capacity.full() ? t('range.capOwn', { w: nf(Math.round(capacity.full() / 10) * 10) }) : t('range.capNew'), t: nf(T.t), wh: w && cons.s.km >= 3 ? nf(w, 1) : '—', km: nf(dst(cons.s.km), 1) })}</p>
+      <p>${t('range.detail', { e: capacity.full() ? t('range.capOwn', { w: nf(Math.round(capacity.full() / 10) * 10) }) : t('range.capNew'), t: nf(T.t), wh: w && cons.s.km >= 3 ? nf(w / dst(1), 1) : '—', km: nf(dst(cons.s.km), 1), u: UNITS[U()].dist })}</p>
       <p>${t('back.help')} ${t(h?.pin ? 'back.pinned' : 'back.auto')}</p>
       <p><button class="btn" type="button" id="homeBtn">${t(h?.pin ? 'back.unpin' : 'back.pin')}</button></p>
       <p><button class="btn" type="button" id="weatherBtn">${t(prefs.weather ? 'range.wxNow' : 'range.wxOn')}</button></p>
