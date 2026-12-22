@@ -1,11 +1,11 @@
 # Améliorations
 
-Journal de la boucle d'amélioration. Branche de travail : `claude/project-thread-vcazvq`. Rien n'est fusionné par la boucle.
+Journal des améliorations de la version 1.4.0.
 
 **But du projet** : remplacer l'appli officielle de la trottinette iScooter iX4 par une appli web libre. Elle affiche la vitesse, la
 batterie et l'autonomie en Bluetooth, enregistre les trajets, règle la trottinette (6 commandes connues, chacune relue) et marche sans réseau.
 
-**Règle de la boucle** : aucune commande ni firmware envoyé à une vraie trottinette. Le Bluetooth est essayé avec une fausse trottinette
+**Règle** : aucune commande ni firmware envoyé à une vraie trottinette. Le Bluetooth est essayé avec une fausse trottinette
 (`e2e/ble.spec.mjs`). Ce qui demande la vraie est noté **non testé**.
 
 ## État de départ (version 1.3.2, commit `f71b756`, 2026-12-21)
