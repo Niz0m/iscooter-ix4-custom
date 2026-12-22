@@ -111,14 +111,25 @@ export const TIRE_PROFILES = {
 /** Loi des gaz parfaits à volume constant : P_abs ∝ T (K). Pressions relatives en bar. */
 export const pressureAt = (bar, fromC, toC) => (bar + 1.01325) * ((toC + 273.15) / (fromC + 273.15)) - 1.01325;
 export const REMIND_DAYS = [7, 14, 21, 30];
-const TREAD_KM = 500; // contrôle visuel usure / coupures tous les 500 km (pneu tout-terrain ≈ 2 000-3 000 km)
 /** Rappel dû ? Intervalle divisé par 2 (min 7 j) sous 5 °C : -20 °C d'écart = -0,27 bar à 3 bar. */
-export function tireDue({ last = 0, days = 14, temp, odo, odoAt, now = Date.now() }) {
+export function tireDue({ last = 0, days = 14, temp, now = Date.now() }) {
   const effDays = temp != null && temp < 5 ? Math.max(7, Math.round(days / 2)) : days;
-  const pressure = now - last >= effDays * 86400e3;
-  const tread = odo != null && odoAt != null && odo - odoAt >= TREAD_KM;
-  return { pressure, tread, effDays };
+  return { pressure: now - last >= effDays * 86400e3, effDays };
 }
+// Contrôles au kilomètre : repères prudents choisis pour cette appli (iScooter ne publie pas de calendrier). Pneu tout-terrain ≈ 2 000-3 000 km.
+const CARE_KM = { bolts: 300, brakes: 500, tread: 500 };
+/** care = { odo, items: { k: { odo, at } } }. Compteur total lu : un contrôle jamais fait part de là ; compteur plus petit (remplacé) : on repart de zéro. */
+export function careOdo(care, km) {
+  const items = {};
+  for (const k of Object.keys(CARE_KM)) { const x = care.items?.[k]; items[k] = { ...x, odo: x?.odo == null || x.odo > km ? km : x.odo }; }
+  return { odo: km, items };
+}
+/** Reste à rouler avant chaque contrôle (km, ≤ 0 : à faire ; null : compteur pas encore lu). */
+export const careList = (care) => Object.entries(CARE_KM).map(([k, every]) => {
+  const x = care.items?.[k];
+  const left = care.odo == null || x?.odo == null ? null : every - (care.odo - x.odo);
+  return { k, every, at: x?.at ?? null, left, due: left != null && left <= 0 };
+});
 
 /* ---------------- chrono 0 → cible (+ temps intermédiaires 0→25, 0→35, 0→45) ---------------- */
 // Départ : vitesse > 1 km/h confirmée 200 ms. Instant de départ et d'arrivée interpolés linéairement entre deux trames

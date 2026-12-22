@@ -42,6 +42,7 @@
 <link rel="modulepreload" href="geo.js">
 <link rel="modulepreload" href="park.js">
 <link rel="modulepreload" href="range.js">
+<link rel="modulepreload" href="care.js">
 <link rel="modulepreload" href="protocol.js">
 <link rel="modulepreload" href="control.js">
 <link rel="modulepreload" href="store.js">
@@ -332,6 +333,7 @@
     <button type="button" data-goto="alertCard"><svg><use href="#i-warn"/></svg><b data-i18n="pref.alerts">Alertes</b><small data-i18n="menu.alerts">batterie · survitesse</small></button>
     <button type="button" data-goto="bhCard"><svg><use href="#i-batt"/></svg><b data-i18n="menu.bh">Batterie</b><small data-i18n="menu.bhSub">santé · estimation</small></button>
     <button type="button" data-goto="tireCard"><svg><use href="#i-target"/></svg><b data-i18n="menu.tires">Pneus</b><small data-i18n="menu.tiresSub">pression · rappels</small></button>
+    <button type="button" data-goto="careCard"><svg><use href="#i-flag"/></svg><b data-i18n="care.title">Entretien</b><small data-i18n="menu.careSub">freins · visserie · usure</small></button>
     <button type="button" data-goto="recCard"><svg><use href="#i-star"/></svg><b data-i18n="rec.title">Records</b><small data-i18n="menu.recs">vitesse · 0 → 45</small></button>
     <button type="button" data-goto="demoCard"><svg><use href="#i-scooter"/></svg><b data-i18n="menu.demo">Simulation</b><small data-i18n="menu.demoSub">démo · saisie manuelle</small></button>
     <button type="button" data-goto="styleCard"><svg><use href="#i-bulb"/></svg><b data-i18n="sty.title">Style</b><small data-i18n="menu.styleSub">thèmes · couleurs · tuiles</small></button>
@@ -377,6 +379,12 @@
     <div class="field"><label for="tireIn" data-i18n="tire.measured">Pression mesurée</label><input id="tireIn" type="number" inputmode="decimal" step="0.1" min="0" max="80"></div>
     <button id="tireOk" class="btn" type="button" data-i18n="tire.ok">J'ai vérifié</button>
     <p class="note" id="tireLast"></p>
+  </div>
+
+  <div class="card" id="careCard">
+    <h2 data-i18n="care.title">Entretien</h2>
+    <p class="note" data-i18n="care.note">Repères prudents, à adapter : iScooter ne publie pas de calendrier d'entretien. Les kilomètres viennent du compteur de la trottinette.</p>
+    <div id="careList"></div>
   </div>
 
   <div class="card" id="recCard">

@@ -9,7 +9,8 @@ import { onFrame } from './telemetry.js';
 import { renderTrips } from './trip.js';
 import { buildSettings, renderOrigin } from './settings.js';
 import { drawGauge, frame, render, animOn } from './dash.js';
-import { buildPrefs, applyStyle, tireBanners } from './more.js';
+import { buildPrefs, applyStyle } from './more.js';
+import { careBanners } from './care.js';
 import { go, route, showTour, compat, netBadge, checkUpdate, maybeApplyUpdate } from './shell.js';
 
 function afterLang() {
@@ -31,7 +32,7 @@ await setLang(pickLang(prefs.lang)).catch(() => {}); // réseau instable : le HT
 afterLang();
 const demoLink = new URLSearchParams(location.search).has('demo'); // lien partageable « essayer la démo »
 if (demoLink) startSim(); else if (!ls.get('toured', false)) showTour(0);
-setTimeout(tireBanners, 2500); setInterval(tireBanners, 10 * 60e3);
+setTimeout(careBanners, 2500); setInterval(careBanners, 10 * 60e3);
 // Appli installée déjà ouverte : un raccourci (Démo, Trajets) ou un lien la ramène au premier plan au lieu d'en ouvrir une 2e.
 window.launchQueue?.setConsumer((p) => {
   if (!p.targetURL) return;

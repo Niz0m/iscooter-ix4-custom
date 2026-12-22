@@ -36,7 +36,9 @@ export function sanitize(raw, opts) {
   const g = obj(d.gcal);
   const gcal = g && Array.isArray(g.g0) && g.g0.length === 3 && g.g0.every((x) => num(x, -30, 30) !== undefined) ? { g0: [...g.g0], sign: g.sign === -1 ? -1 : 1 } : undefined;
   const tr = obj(d.tires);
-  const tires = tr ? clean({ last: num(tr.last, ...TIME), bar: num(tr.bar, 0.5, 6), odoAt: nul(tr.odoAt, (v) => num(v, 0, 1e6)) }) : undefined;
+  const tires = tr ? clean({ last: num(tr.last, ...TIME), from: num(tr.from, ...TIME), bar: num(tr.bar, 0.5, 6), odoAt: nul(tr.odoAt, (v) => num(v, 0, 1e6)) }) : undefined;
+  const cr = obj(d.care), odo = (v) => num(v, 0, 1e6);
+  const care = cr ? clean({ odo: odo(cr.odo), items: Object.fromEntries(Object.entries(obj(cr.items) ?? {}).filter(([k, x]) => ['bolts', 'brakes', 'tread'].includes(k) && obj(x)).map(([k, x]) => [k, clean({ odo: odo(x.odo), at: num(x.at, ...TIME) })])) }) : undefined;
   const chrono = Object.fromEntries(Object.entries(obj(rec.chrono) ?? {}).filter(([k, v]) => /^\d{2}$/.test(k) && num(v, 0.5, 120) !== undefined));
   const records = obj(d.records) ? { vmax: num(rec.vmax, 0, 80) ?? 0, gps: num(rec.gps, 0, 80) ?? 0, chrono } : undefined;
   const cl = obj(d.chronoLast);
@@ -53,7 +55,7 @@ export function sanitize(raw, opts) {
     if (keep.has(start) && Array.isArray(v)) samples[start] = v.slice(0, MAX_SAMPLES).filter((x) => Array.isArray(x) && x.length === 7 && x.every((y) => y === null || Number.isInteger(y))).map((x) => [...x]);
   }
   return {
-    data: clean({ prefs, style, custom, gcal, tires, records, chronoLast: Object.keys(chronoLast ?? {}).length === 3 ? chronoLast : undefined, cons, capa, battR }),
+    data: clean({ prefs, style, custom, gcal, tires, care, records, chronoLast: Object.keys(chronoLast ?? {}).length === 3 ? chronoLast : undefined, cons, capa, battR }),
     trips, samples, at: num(Date.parse(r.date), ...TIME) ?? null,
   };
 }
