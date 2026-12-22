@@ -15,7 +15,11 @@ export function setLink(state, key, vars) {
   el.textContent = t(key, vars);
 }
 let helloSent = false, lostAt = 0;
-let realTrip = null; // trajet réel mis de côté pendant la démo ou la saisie manuelle
+let aside = null; // trajet réel et ses mesures, mis de côté pendant la démo ou la saisie manuelle
+const setAside = () => { aside = { trip: st.trip, samples: st.samples }; st.trip = newTrip(); st.samples = []; };
+const putBack = () => { if (aside) Object.assign(st, aside); aside = null; };
+const fakeOn = () => !!st.simTimer || st.manualOn; // démo ou saisie manuelle : son nom reste affiché pendant une reconnexion
+const idle = () => (link.wanted ? setLink('wait', 'link.wait') : setLink('off', 'link.off'));
 let realStats = null; // consommation et dernier chrono réels : la démo ne doit pas fausser l'autonomie
 const visible = () => (document.hidden ? new Promise((r) => document.addEventListener('visibilitychange', r, { once: true })) : null);
 
@@ -41,13 +45,17 @@ export const link = makeLink({
   sleep, visible,
   onState(s, n) {
     if (s === 'on') {
+      // La vraie trottinette revient (reconnexion automatique) : la démo s'arrête avant, rien d'elle n'entre dans le trajet ou les records.
+      if (st.simTimer) stopSim();
+      if (st.manualOn) toggleManual(false);
       // Réglages d'avant la coupure oubliés : ils ont pu changer sur la trottinette, et la relecture doit être fraîche.
-      for (const k of ['mode', 'vmax', 'cruise', 'kickStart', 'light', 'locked', 'speedMax', 'speedMin']) delete S[k];
+      for (const k of ['mode', 'vmax', 'cruise', 'kickStart', 'light', 'locked', 'speedMax', 'speedMin', 'motorTemp']) delete S[k];
       watch.start(performance.now()); st.stalled = false;
       helloSent = false; setLink('on', 'link.on'); onLinkChange(); startGps();
       if (writeOk()) hello().catch(() => {}); // même début de session que l'app officielle
       if (lostAt) { toast(t('link.back')); lostAt = 0; }
-    } else if (s === 'wait') setLink('wait', 'link.wait');
+    } else if ((s === 'wait' || s === 'retry') && fakeOn()) return;
+    else if (s === 'wait') setLink('wait', 'link.wait');
     else if (s === 'retry') { if (n > 1) setLink('wait', 'link.retryN', { n }); else setLink('wait', 'link.retry'); }
     else if (s === 'lost') onLost();
     else { watch.stop(); st.stalled = false; wasRiding = false; setLink('off', 'link.off'); stopGps(); }
@@ -162,17 +170,17 @@ export function onLinkChange() {
 export function startSim() {
   if (ble()) return toast(t('demo.busy'));
   if (st.manualOn) toggleManual(false);
-  realTrip = st.trip; st.trip = newTrip(); ctl.forget();
+  setAside(); ctl.forget();
   realStats = { cons: { ...cons.s }, chronoLast: st.chronoLast, chronoZero: st.chronoZero };
   const t0 = performance.now();
   st.simTimer = setInterval(() => simFrames((performance.now() - t0) / 1000).forEach((f) => hooks.onFrame(f)), 300);
   $('sim').textContent = t('btn.stopDemo'); setLink('on', 'link.demo'); hooks.go('dash'); onLinkChange();
 }
 function stopSim() {
-  clearInterval(st.simTimer); st.simTimer = null; st.trip = realTrip ?? st.trip; realTrip = null; ctl.forget();
+  clearInterval(st.simTimer); st.simTimer = null; putBack(); ctl.forget();
   if (realStats) { Object.assign(cons.s, realStats.cons); st.chronoLast = realStats.chronoLast; st.chronoZero = realStats.chronoZero; realStats = null; }
   for (const k of Object.keys(S)) delete S[k];
-  $('sim').textContent = t('btn.demo'); setLink('off', 'link.off'); onLinkChange();
+  $('sim').textContent = t('btn.demo'); idle(); onLinkChange();
 }
 $('sim').onclick = () => (st.simTimer ? stopSim() : startSim());
 $('demoBtn').onclick = startSim;
@@ -183,8 +191,8 @@ function toggleManual(on = !st.manualOn) {
   if (on && st.simTimer) stopSim();
   st.manualOn = on; $('manual').hidden = !on;
   $('manualBtn').textContent = t(on ? 'btn.stopManual' : 'demo.manual');
-  if (on) { realTrip = st.trip; st.trip = newTrip(); S.battery = +$('manBatt').value; S.speed = +$('manSpeed').value; setLink('on', 'link.manual'); }
-  else { st.trip = realTrip ?? st.trip; realTrip = null; for (const k of Object.keys(S)) delete S[k]; setLink('off', 'link.off'); }
+  if (on) { setAside(); S.battery = +$('manBatt').value; S.speed = +$('manSpeed').value; setLink('on', 'link.manual'); }
+  else { putBack(); for (const k of Object.keys(S)) delete S[k]; idle(); }
   onLinkChange();
 }
 $('manualBtn').onclick = () => toggleManual();

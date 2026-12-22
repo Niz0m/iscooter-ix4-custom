@@ -67,9 +67,10 @@ test('énergie : durée entre deux trames, rien après un trou ; oubli complet a
   const u = T(); fillGap(u, 1, 600); near(u.moveSec, 180, 1e-6); // trajet tout neuf : 20 km/h
 });
 
-test('rythme des trames : rien de fiable pendant 1 s après un trou ou un réveil', () => {
+test('rythme des trames : rien de fiable pendant 1,5 s après un trou ou un réveil', () => {
   const f = makeFlow(); assert.equal(f(1000), false); // première trame
   for (let t = 1330; t < 2000; t += 330) assert.equal(f(t), false);
-  assert.equal(f(2100), true); assert.equal(f(3500), true); // 1,4 s : petit retard, pas un trou
-  assert.deepEqual([60e3, 60e3 + 1, 60e3 + 2, 60e3 + 400, 61.1e3].map(f), [false, false, false, false, true]);
+  assert.equal(f(2510), true); assert.equal(f(3900), true); // 1,4 s : petit retard, pas un trou
+  assert.deepEqual([60e3, 60e3 + 1, 60e3 + 2, 60e3 + 400, 61.2e3, 61.21e3, 61.6e3].map((t) => f(t)), [false, false, false, false, false, false, true]); // deux salves à 1,2 s d'écart
+  assert.equal(f(62e3, 162e3), false); assert.equal(f(62.3e3, 162.3e3), false); assert.equal(f(63.6e3, 163.6e3), true); // horloge de la page arrêtée pendant la veille
 });

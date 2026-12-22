@@ -75,7 +75,8 @@ export function onFrame(u8) {
   // Valeur incohérente avec V × I (trame abîmée) : on recalcule.
   if (r.power != null && r.voltage > 0 && r.current != null && Math.abs(r.power - r.voltage * r.current) > 50 + 0.2 * r.voltage * r.current) r.power = Math.round(r.voltage * r.current * 10) / 10;
   Object.assign(S, r);
-  const steady = flow(now);
+  const steady = flow(now, Date.now());
+  if (!steady) tap.reset();
   if (r.speed != null) { alive(now); onSpeed(now, r.speed); }
   if (r.power != null) onPower(now, r);
   if (steady && r.current != null && tap.feed(now, r.current) && prefs.tapBoost && writeOk() && !ctl.boost.end && (ble() || st.simTimer)) { haptic([40, 40, 40]); act(() => ctl.startBoost(30, { danger: danger() })); }

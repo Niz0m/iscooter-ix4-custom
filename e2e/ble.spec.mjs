@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
       ({ 0x36: () => { ch.me.vmax = d[0]; }, 0x35: () => { ch.me.mode = d[0]; }, 0x39: () => { ch.me.kick = d[0] === 1; } })[f.cmd]?.(); ch.save();
     };
     const dev = { name: 'iX4-faux', gatt: { connected: false,
-      async connect() { window.__liaisons = (window.__liaisons ?? 0) + 1; dev.gatt.connected = true; return { getPrimaryService: async () => ({ getCharacteristic: async () => ch }) }; },
+      async connect() { if (window.__loin) throw new DOMException('hors de portée', 'NetworkError'); window.__liaisons = (window.__liaisons ?? 0) + 1; dev.gatt.connected = true; return { getPrimaryService: async () => ({ getCharacteristic: async () => ch }) }; },
       disconnect() { clearInterval(timer); dev.gatt.connected = false; dev.ongattserverdisconnected?.(); } } };
     Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice: async () => dev, getDevices: async () => (sessionStorage.getItem('auto') ? [dev] : []), addEventListener() {} } });
   });
@@ -209,9 +209,33 @@ test('réveil du téléphone : trames livrées d\'un coup, ni Boost lancé tout 
   await page.evaluate(async () => {
     const { onFrame } = await import('/telemetry.js'), { buildFrame } = await import('/protocol.js'), { simFrames } = await import('/sim.js'), base = simFrames(0).map((f) => [...f.subarray(5, 23)]);
     const push = (kmh, amps) => { const a = [...base[0]], b = [...base[1]]; a[4] = (kmh * 10) & 255; a[8] = (kmh * 10) >> 8; a[7] = 30; a[10] = 1; b[4] = (amps * 100) & 255; b[5] = (amps * 100) >> 8; b[0] = (amps * 520) & 255; b[1] = (amps * 520) >> 8; onFrame(buildFrame(0x20, 0x03, a)); onFrame(buildFrame(0x21, 0x03, b)); };
-    for (let k = 0; k < 2; k++) { for (let i = 0; i < 6; i++) push(0, 0); for (let i = 1; i < 12; i++) push(i * 3, 15); } // deux départs, en 1 ms
+    const burst = () => { for (let k = 0; k < 2; k++) { for (let i = 0; i < 6; i++) push(0, 0); for (let i = 1; i < 12; i++) push(i * 3, 15); } }; // deux départs, en 1 ms
+    burst(); await new Promise((r) => setTimeout(r, 1200)); burst(); // deux salves
   });
   await page.waitForTimeout(1500);
   expect(await scooter(page)).toBe('mode 1, 30 km/h');
   expect(await page.evaluate(() => localStorage.getItem('ix4.records') ?? '{"chrono":{}}')).toContain('"chrono":{}');
+});
+
+for (const fake of ['démo', 'saisie manuelle']) test(`${fake} pendant une reconnexion : la vraie trottinette revient, trajet et records intacts`, async ({ page }) => {
+  await page.goto('./'); await connect(page);
+  await page.evaluate(() => { window.__t = 8; }); // elle roule
+  const ride = () => page.evaluate(async () => { const { st } = await import('/state.js'); return { start: st.trip.start, dist: st.trip.dist, n: st.samples.length }; });
+  await expect.poll(async () => (await ride()).n, { timeout: 8000 }).toBeGreaterThan(1);
+  await page.evaluate(async () => { window.__loin = true; window.__t = 0; (await navigator.bluetooth.requestDevice()).gatt.disconnect(); });
+  await page.waitForTimeout(500); // sauvegarde faite à la coupure
+  const before = await ride(), rec = await page.evaluate(() => localStorage.getItem('ix4.records'));
+  await page.evaluate((id) => document.getElementById(id).click(), fake === 'démo' ? 'sim' : 'manualBtn');
+  await page.evaluate(() => { location.hash = 'dash'; });
+  await expect(page.locator('#linkTxt')).toHaveText(fake === 'démo' ? 'Démo' : 'Manuel');
+  if (fake === 'démo') { await expect(page.locator('#batt')).toHaveText('87'); await page.evaluate(async () => { (await import('/state.js')).st.samples.length = 0; }); }
+  await page.waitForTimeout(3500); // plusieurs essais de reconnexion ratés
+  await expect(page.locator('#linkTxt')).toHaveText(fake === 'démo' ? 'Démo' : 'Manuel');
+  await page.evaluate(() => { window.__loin = false; });
+  await expect(page.locator('#linkTxt')).toHaveText('Connectée', { timeout: 12000 });
+  await page.waitForTimeout(700);
+  const after = await ride();
+  expect(after.start).toBe(before.start); expect(after.n).toBeGreaterThanOrEqual(before.n); expect(Math.abs(after.dist - before.dist)).toBeLessThan(0.02);
+  expect(await page.evaluate(() => localStorage.getItem('ix4.records'))).toBe(rec);
+  await expect(page.locator('#sim')).toHaveText('Essayer la démo');
 });

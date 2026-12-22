@@ -145,7 +145,7 @@ export const careList = (care) => Object.entries(CARE_KM).map(([k, every]) => {
 // (plafond atteint sous la cible, croisière). Les temps intermédiaires déjà passés restent valables.
 const CHRONO_START_KMH = 1, CHRONO_CONFIRM_MS = 200;
 export const CHRONO_SPLITS = [25, 35, 45], CHRONO_MAX_MS = 30000, CHRONO_STALL_MS = 3000, CHRONO_DROP_KMH = 3;
-const CHRONO_GAP_MS = 1500; // trou dans les trames (~330 ms d'habitude) : l'instant de passage ne se devine plus
+const CHRONO_GAP_MS = 800; // plus d'une trame perdue de suite (~330 ms entre deux d'habitude) : l'instant de passage ne se devine plus
 const cross = (t0, v0, t1, v1, v) => (v1 === v0 ? t1 : t0 + ((v - v0) * (t1 - t0)) / (v1 - v0));
 export function makeChrono() {
   const c = { state: 'idle', t0: 0, elapsed: 0, result: null, target: 45, prev: null, armedAt: 0, splits: {}, peak: 0, peakAt: 0 };
@@ -190,6 +190,8 @@ export function makeDoubleTap() {
       if (t - firstAt <= TAP_WINDOW_MS) { firstAt = -Infinity; return true; }
       firstAt = t; return false;
     },
+    /** Trames pas fiables (réveil du téléphone) : il faudra lâcher, puis deux vrais appuis. Le plus fort courant vu reste. */
+    reset() { released = false; firstAt = -Infinity; },
   };
 }
 

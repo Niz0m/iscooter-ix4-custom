@@ -30,6 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
 
 ### Fixed
+- Démo ou saisie manuelle pendant une reconnexion : la vraie trottinette reprend la main, rien d'inventé n'entre dans le trajet ni les records.
+- Chrono : un gel de la liaison de plus de 0,8 s annule l'essai, au lieu de donner un temps trop beau.
 - Préchauffage et coupure d'Extrême : la vitesse ne remonte plus si un mode plus lent a été choisi entre-temps.
   Une petite coupure Bluetooth ne relance plus le préchauffage en roulant.
 - Téléphone qui se réveille en roulant : les trames arrivées d'un coup pouvaient ressembler à un double appui et lancer un Boost, ou créer un record de chrono à 0,0 s.
