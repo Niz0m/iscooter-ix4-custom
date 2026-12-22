@@ -47,6 +47,7 @@ export function sanitize(raw, opts) {
   const cons = co && num(co.wh, 0, 1e5) !== undefined && num(co.km, 0, 1e4) !== undefined ? clean({ wh: co.wh, km: co.km, m: consModes(co.m) }) : undefined;
   const ca = obj(d.capa), capa = ca && num(ca.wh, 0, 1e6) !== undefined && num(ca.pct, 0, 1e5) !== undefined ? { wh: ca.wh, pct: ca.pct } : undefined;
 
+  const gc = obj(d.gpsCheck), gpsCheck = gc && ['v', 'g', 'n'].every((k) => num(gc[k], 0.1, 1e6) !== undefined) ? { v: gc.v, g: gc.g, n: gc.n } : undefined;
   const battR = Array.isArray(d.battR) ? d.battR.slice(-365).filter((h) => obj(h) && /^\d{4}-\d{2}-\d{2}$/.test(h.d) && num(h.r, 0.02, 1) !== undefined && int(h.n, 1, 1e6) !== undefined).map((h) => ({ d: h.d, r: h.r, n: h.n })) : undefined;
   const trips = (Array.isArray(r.trips) ? r.trips : []).map(trip).filter(Boolean);
   const keep = new Set(trips.map((x) => x.start)), samples = {};
@@ -55,7 +56,7 @@ export function sanitize(raw, opts) {
     if (keep.has(start) && Array.isArray(v)) samples[start] = v.slice(0, MAX_SAMPLES).filter((x) => Array.isArray(x) && x.length === 7 && x.every((y) => y === null || Number.isInteger(y))).map((x) => [...x]);
   }
   return {
-    data: clean({ prefs, style, custom, gcal, tires, care, records, chronoLast: Object.keys(chronoLast ?? {}).length === 3 ? chronoLast : undefined, cons, capa, battR }),
+    data: clean({ prefs, style, custom, gcal, tires, care, records, chronoLast: Object.keys(chronoLast ?? {}).length === 3 ? chronoLast : undefined, cons, capa, gpsCheck, battR }),
     trips, samples, at: num(Date.parse(r.date), ...TIME) ?? null,
   };
 }

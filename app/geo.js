@@ -41,3 +41,26 @@ export function nextHome(home, fix, now) {
   const { due, ...h } = home;
   return h.lat != null && now - due > 300e3 ? h : { ...h, lat: fix.lat, lon: fix.lon };
 }
+
+/**
+ * Compteur contre GPS : écart moyen en %, à vitesse stable seulement (le GPS a environ 1 s de retard).
+ * s = { v, g, n } : sommes des vitesses compteur et GPS, avec oubli lent (~ 20 dernières minutes utiles).
+ */
+const STEADY_MS = 5000, STEADY_KMH = 1.5, KEEP = 0.999;
+export function makeGpsCheck(saved) {
+  const s = { v: 0, g: 0, n: 0, ...saved };
+  let last = [];
+  return {
+    s,
+    speed(t, v) { if (last.length && t - last.at(-1)[0] > 1000) last = []; last.push([t, v]); while (t - last[0][0] > STEADY_MS + 500) last.shift(); },
+    /** Mesure GPS (km/h). Renvoie true si elle a été retenue. */
+    gps(t, g) {
+      const vs = last.map((x) => x[1]), m = vs.reduce((a, b) => a + b, 0) / vs.length;
+      if (vs.length < 8 || t - last.at(-1)[0] > 1000 || last.at(-1)[0] - last[0][0] < STEADY_MS - 500) return false; // pas assez de recul, ou trames arrêtées
+      if (m < 12 || Math.max(...vs) - Math.min(...vs) > STEADY_KMH || Math.abs(g / m - 1) > 0.3) return false; // trop lent, instable, ou saut de GPS
+      s.v = s.v * KEEP + m; s.g = s.g * KEEP + g; s.n = s.n * KEEP + 1; return true;
+    },
+    /** % affiché en trop par la trottinette (négatif : pas assez). null avant ~ 1 min de mesures. */
+    pct: () => (s.n >= 50 ? (s.v / s.g - 1) * 100 : null),
+  };
+}

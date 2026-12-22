@@ -22,7 +22,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 ## À faire, par valeur pour l'utilisateur
 
-11. **Compteur contre GPS** : écart réel en %.
 12. **Courbes d'un trajet** : toucher pour lire une valeur, tracé coloré selon la vitesse.
 13. **Trames coupées** : recoller une trame reçue en deux morceaux.
 14. **Nuit automatique** au coucher du soleil.
@@ -42,6 +41,7 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 | 2026-12-22 | Force G sans calibrage : zéro refait à chaque arrêt, et provisoire juste après avoir tourné le téléphone. | s'arrêter 2 secondes, téléphone sur son support : le point revient au centre. |
 | 2026-12-22 | Point de route à voix haute : distance, batterie et autonomie tous les 1, 2, 5 ou 10 km. | Plus → Alertes → « Point de route à voix haute » : un exemple est lu tout de suite. |
 | 2026-12-22 | Kilomètres par semaine en barres, total depuis le début, coût de l'électricité. | onglet Trajets : toucher une barre. Plus → Affichage : le prix du kWh. |
+| 2026-12-22 | Compteur contre GPS : écart moyen en %, mesuré à vitesse stable. | rouler une minute à vitesse stable, dehors, écran allumé, puis Plus → Records. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué
@@ -57,3 +57,4 @@ Rien.
 - Capacité mesurée : dépend de la justesse de la tension, du courant et du % envoyés par la trottinette.
 - Zéro automatique : essayé avec des mesures calculées, pas avec un vrai capteur sur la route.
 - Voix écran éteint : à essayer sur ton téléphone.
+- Écart avec le GPS : calcul essayé avec des vitesses inventées, pas avec un vrai GPS.

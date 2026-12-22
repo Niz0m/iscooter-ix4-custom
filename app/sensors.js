@@ -5,16 +5,19 @@ import { cache, set, toast, help } from './ui.js';
 import { t } from './i18n.js';
 import { seasonalTemp, guessLat } from './calc.js';
 import { markSpot } from './park.js';
+import { makeGpsCheck } from './geo.js';
 import { averageStill, level, makeGMeter } from './gmeter.js';
 
 /* ---------------- GPS ---------------- */
 let gpsWatch = null;
+export const gpsCheck = makeGpsCheck(ls.get('gpsCheck', {})); // compteur contre GPS, gardé avec le trajet (trip.js persist)
 export function startGps() {
   if (gpsWatch != null || !navigator.geolocation) return;
   gpsWatch = navigator.geolocation.watchPosition((p) => {
     st.lastPos = p.coords; st.lastPosAt = Date.now(); markSpot(p.coords);
     const g = p.coords.speed != null && p.coords.accuracy < 25 ? p.coords.speed * 3.6 : null;
     set('gps', g == null ? '--' : nf(spd(g)));
+    if (g != null && real() && !st.stalled && p.coords.accuracy < 12) gpsCheck.gps(performance.now(), g);
     // Record GPS : vraie trottinette connectée, bonne précision, cohérent avec le compteur (pas de saut GPS).
     if (g != null && real() && p.coords.accuracy < 15 && g > records.gps && g <= 80 && (S.speed ?? 0) > 5 && g <= (S.speed ?? 0) + 8) { records.gps = g; st.recDirty = true; }
     if (prefs.weather) refreshWeather();

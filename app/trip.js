@@ -5,7 +5,7 @@ import { cache, toast, confirm2 } from './ui.js';
 import { t, lang } from './i18n.js';
 import { UNITS, tripStale, tripHasContent, finishTrip, localDay, tempFactor } from './calc.js';
 import { allTrips, addTrip, clearTrips, getSamples, putSamples, deleteTrip } from './store.js';
-import { currentTemp, flushG } from './sensors.js';
+import { currentTemp, flushG, gpsCheck } from './sensors.js';
 import { makeRide, fillGap } from './ride.js';
 import { downsample, minMax, whFromSamples, periodStats, weeks, costOf, toGPX, samplesCSV, pathPoints, linePoints } from './tripstats.js';
 
@@ -15,7 +15,7 @@ let lastSampSave = 0, sampOk = true; // sampOk : échantillons déjà rechargés
 function saveSamples() { lastSampSave = performance.now(); if (sampOk && st.samples.length) putSamples(st.trip.start, st.samples); }
 function persist(withSamples = true) {
   if (st.restoring) return; // sauvegarde en cours de restauration : on ne l'écrase pas avant le rechargement
-  ls.put('trip', st.trip); ls.put('cons', cons.s);
+  ls.put('trip', st.trip); ls.put('cons', cons.s); if (gpsCheck.s.n) ls.put('gpsCheck', gpsCheck.s);
   if (withSamples) saveSamples();
   if (st.recDirty) { ls.put('records', records); st.recDirty = false; }
 }
@@ -58,6 +58,7 @@ export function onSpeed(now, sp) {
   const isReal = real(), wall = Date.now(), step = ride.speed(now, sp); lastFrame = now; st.dv = step.dv;
   const stale = isReal && tripStale(st.trip, wall);
   if (stale && st.trip.ctr && ride.settling(now)) return; // a-t-il roulé pendant la coupure ? Le compteur le dira dans 1 s
+  if (isReal) gpsCheck.speed(now, sp);
   if (isReal && sp > 1) {
     if (stale) rollTrip();
     if (!st.trip.last) st.trip.start = wall; // départ = premier mouvement (pas l'heure du dernier « Terminer »)

@@ -8,7 +8,7 @@ import { WARM_C } from './control.js';
 import { UNITS, season, CHRONO_SPLITS } from './calc.js';
 import { ctl } from './link.js';
 import { chrono, chronoTarget, tele } from './telemetry.js';
-import { renderG } from './sensors.js';
+import { renderG, gpsCheck } from './sensors.js';
 import { rangeNow, rangeTxt } from './range.js';
 import { renderSpot } from './park.js';
 import { renderSettings } from './settings.js';
@@ -138,6 +138,8 @@ function renderChrono() {
   set('recC25', rc(25)); set('recC35', rc(35)); set('recChrono', rc(45));
   set('recVmax2', records.vmax ? `${nf(spd(records.vmax))} ${UNITS[U()].speed}` : '--');
   set('recGps2', records.gps ? `${nf(spd(records.gps))} ${UNITS[U()].speed}` : '--');
+  const gp = gpsCheck.pct();
+  set('gpsPct', gp == null ? t('gps.wait') : Math.abs(gp) < 1 ? t('gps.same') : t(gp > 0 ? 'gps.more' : 'gps.less', { p: nf(Math.abs(gp)) }));
   set('recChrono2', CHRONO_SPLITS.map((k) => `${rc(k)} s`).join(' / '));
 }
 
