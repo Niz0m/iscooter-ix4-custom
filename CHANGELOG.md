@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.3.1] — 2026-12-21
+
 ### Changed
 - Design affiné (style iOS conservé) : jauge à anneau plus épais avec pastille au bout (façon anneaux Activité), halo doux,
   graduations plus lisibles, chiffre de vitesse plus grand ; « Max trajet » rangé dans l'ouverture basse de la jauge ;
