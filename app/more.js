@@ -103,7 +103,7 @@ confirm2($('styleReset'), () => { sty = { ...STYLE0 }; saveStyle(); toast(t('sty
 applyStyle();
 
 /* ---------------- sauvegarde / restauration ---------------- */
-const BAK_KEYS = ['prefs', 'style', 'custom', 'gcal', 'tires', 'care', 'records', 'chronoLast', 'cons', 'capa', 'battR']; // jamais les réglages de la trottinette
+const BAK_KEYS = ['prefs', 'style', 'custom', 'gcal', 'tires', 'care', 'records', 'chronoLast', 'cons', 'capa', 'gpsCheck', 'battR']; // jamais les réglages de la trottinette
 async function saveBackup() {
   const data = Object.fromEntries(BAK_KEYS.map((k) => [k, ls.get(k, null)]).filter(([, v]) => v != null)), samples = {};
   let trips; try { trips = await allTrips(true); } catch { return toast(t('bak.err.read')); } // jamais un fichier sans trajets présenté comme une sauvegarde

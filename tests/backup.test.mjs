@@ -12,7 +12,7 @@ const good = {
     style: { profile: 'sport', accent: '#ff375f', anim: false, size: 'l', side: 'right', hide: ['trip'] },
     custom: [{ name: 'Ville', mode: 1, vmax: 25, cruise: false, kickStart: true }],
     gcal: { g0: [0.1, 9.7, 0.4], sign: -1, a: 90 }, tires: { last: start, bar: 2.5, odoAt: 840 }, care: { odo: 900, items: { bolts: { odo: 842, at: start }, tread: { odo: 500 } } },
-    records: { vmax: 44.6, gps: 43.1, chrono: { 25: 4.1, 45: 11.2 } }, chronoLast: { target: 45, s: 11.2, at: start }, cons: { wh: 150, km: 10, m: { 1: { wh: 40, km: 3 } } }, capa: { wh: 260, pct: 40 },
+    records: { vmax: 44.6, gps: 43.1, chrono: { 25: 4.1, 45: 11.2 } }, chronoLast: { target: 45, s: 11.2, at: start }, cons: { wh: 150, km: 10, m: { 1: { wh: 40, km: 3 } } }, capa: { wh: 260, pct: 40 }, gpsCheck: { v: 2600, g: 2500, n: 100 },
     battR: [{ d: '2026-11-30', r: 0.085, n: 24 }],
   },
   trips: [{ start, end: start + 1500e3, last: start + 1500e3, dist: 7.4, moveSec: 1500, avg: 17.8, vmax: 38.2, gmax: 0.4, tmax: 51, bmin: 62, bstart: 80, bend: 64, wmax: 900, wh: 110 }],

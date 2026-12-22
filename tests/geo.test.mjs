@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { distKm, nextFix, routeUrl, backKm, tooFar, noteCharge, nextHome } from '../app/geo.js';
+import { distKm, nextFix, routeUrl, backKm, tooFar, noteCharge, nextHome, makeGpsCheck } from '../app/geo.js';
 
 const A = { lat: 0, lon: 0 };
 test('distance : 1 degré = 111,2 km, 0 au même point', () => {
@@ -38,4 +38,13 @@ test('point de départ : change après une charge, jamais en roulant, et jamais 
   assert.equal(nextHome(nextHome(full, f(2), 101 * M), f(3), 102 * M).lat, 2); // une seule fois par charge
   const late = nextHome(full, f(2), 106 * M); assert.equal(late.lat, 1); assert.equal(late.due, undefined); // GPS trop tard : l'ancien départ reste
   assert.equal(nextHome({ ...full, pin: true }, f(2), 101 * M).lat, 1);
+});
+
+test('compteur contre GPS : écart mesuré à vitesse stable seulement', () => {
+  const c = makeGpsCheck(); let t = 0, kept = 0;
+  const go = (sec, v, g) => { for (let i = 0; i < sec * 3; i++) { t += 333; c.speed(t, v(i / 3)); if (i % 3 === 0 && c.gps(t + 50, g(i / 3))) kept++; } };
+  go(20, (s) => s * 2, (s) => s * 2 - 2); assert.equal(kept, 0); // accélération : le GPS est en retard
+  go(40, () => 26, () => 25); assert.equal(c.pct(), null); assert.ok(kept > 30);
+  go(60, () => 26, (s) => (s === 30 ? 60 : 25)); assert.ok(Math.abs(c.pct() - 4) < 0.01, String(c.pct())); // saut GPS ignoré
+  const n = kept; go(10, () => 5, () => 5); t += 60e3; assert.equal(c.gps(t, 25), false); assert.equal(kept, n); // trop lent, puis trou
 });
