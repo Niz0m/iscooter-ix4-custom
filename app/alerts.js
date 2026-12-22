@@ -36,3 +36,9 @@ export function makeMilestones() {
     last = n; return dist - n * every < 0.3 ? n * every : null;
   };
 }
+
+/** Défaut qui se répète : vrai dès `n` fois en `ms`, faux tout seul quand ça s'arrête. Une fois isolée ne compte pas. */
+export function makeBurst(n = 3, ms = 10e3) {
+  let at = [], end = -Infinity; // tenue `ms` après le dernier défaut répété : pas d'alerte qui clignote
+  return { add(now) { at = [...at.filter((x) => now - x < ms), now].slice(-n); if (at.length === n) end = now + ms; }, on: (now) => now < end };
+}
