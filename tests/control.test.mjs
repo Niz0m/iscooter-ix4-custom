@@ -259,3 +259,31 @@ test('Boost : l\'arrêter reste possible quand la trottinette devient muette', a
   await c.startBoost(60); assert.equal(state.vmax, 45); delete state.speed;
   await c.stopBoost(); assert.deepEqual([state.mode, state.vmax, c.boost.end], [1, 30, 0]);
 });
+
+test('Boost arrêté pendant son lancement : attendu puis fait, jamais « réglage en cours »', async () => {
+  const { state, c } = fake(); Object.assign(state, { mode: 1, vmax: 30, kickStart: true });
+  const start = c.startBoost(30), stop = c.cancelBoost();
+  await assert.rejects(c.stopBoost(), /déjà en cours/); // sans attendre : refusé
+  await Promise.all([start, stop]);
+  assert.deepEqual([state.mode, state.vmax, state.kickStart, c.boost.end], [1, 30, true, 0]);
+});
+
+test('Boost : liaison perdue pendant le départ → rien n\'est cru « remis », les réglages sont renvoyés au retour', async () => {
+  let up = true; const state = { speed: 0, mode: 1, vmax: 30, kickStart: true }, scoot = { ...state }, mem = {};
+  const write = async (u8) => {
+    if (!up) throw new Error('liaison perdue');
+    const f = parseFrame(u8); ({ 0x36: () => (scoot.vmax = f.data[0]), 0x35: () => (scoot.mode = f.data[0]), 0x39: () => (scoot.kickStart = f.data[0] === 1) })[f.cmd]();
+    if (c.boost.end > 1) up = false; // reçu, mais la liaison tombe avant la relecture
+  };
+  const c = makeControl({ state, write, storage: { getItem: (k) => mem[k] ?? null, setItem: (k, v) => (mem[k] = v) }, delay: () => new Promise((r) => setTimeout(r, 1)), timeout: 20 });
+  const start = c.startBoost(30), stop = c.cancelBoost();
+  await Promise.all([assert.rejects(start, /non confirmé/), assert.rejects(stop, /liaison perdue/)]);
+  assert.equal(scoot.vmax, 45); assert.equal(c.boost.end, 1); assert.notEqual(mem['ix4.boost'], 'null'); // toujours à défaire
+  up = true; assert.equal(await c.tick({}), 'Fin du Boost'); // état lu encore en retard (30) : renvoyé quand même
+  assert.deepEqual([scoot.mode, scoot.vmax, scoot.kickStart, c.boost.end], [1, 30, true, 0]);
+});
+test('démo quittée pendant le départ du Boost : plus rien à défaire, pas d\'erreur ensuite', async () => {
+  let demo = true; const c = makeControl({ state: { speed: 0, mode: 1, vmax: 30, kickStart: true }, write: async () => {}, sim: () => demo, storage: { getItem: () => null, setItem() {} }, delay: () => new Promise((r) => setTimeout(r, 1)), timeout: 20 });
+  const start = c.startBoost(30); c.forget(); demo = false; await assert.rejects(start);
+  assert.equal(c.boost.end, 0); assert.equal(await c.tick({}), null);
+});

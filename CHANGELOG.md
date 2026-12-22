@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
 
 ### Fixed
+- Boost : un appui sur « Arrêter » pendant l'envoi des réglages du départ était refusé, et le Boost continuait.
 - Exports CSV : dans Excel en français, « 7.6 » était lu comme du texte ou une date. Colonnes nommées, virgule décimale, heure locale, consommation et coût ajoutés.
 - Vitesse max en Sport : le curseur affichait toujours 25, quelle que soit la vraie valeur de la trottinette.
 - « Vitesse illisible » restait affichée jusqu'au rechargement après une seule trame abîmée. L'alerte part maintenant toute seule.

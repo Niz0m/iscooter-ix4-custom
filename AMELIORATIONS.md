@@ -51,6 +51,7 @@ Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexam
 | 2026-12-22 | Vitesse max en Sport : le curseur part de la vraie valeur de la trottinette et montre le changement (« 45 → 30 »). | Trottinette → Vitesse max en Sport : bouger le curseur sans appuyer sur Appliquer. |
 | 2026-12-22 | Exports CSV qui s'ouvrent dans Excel ou LibreOffice : colonnes nommées, virgule dans les nombres en français, heure du téléphone, consommation et coût ajoutés. | Trajets → Exporter CSV, puis ouvrir le fichier dans un tableur. |
 | 2026-12-22 | Liste des trajets rangée par mois, avec le total du mois, 30 trajets à la fois. | onglet Trajets, avec plus de 30 trajets : bouton « Afficher … de plus ». |
+| 2026-12-22 | Boost : l'arrêter juste après l'avoir lancé marche. Avant, l'appui était refusé et le Boost continuait. | en démo : deux appuis rapides sur BOOST. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué
