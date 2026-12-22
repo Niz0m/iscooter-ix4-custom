@@ -5,7 +5,7 @@ import { cache, set, toast, help } from './ui.js';
 import { t } from './i18n.js';
 import { seasonalTemp, guessLat } from './calc.js';
 import { markSpot } from './park.js';
-import { makeFrame, project, averageStill, level } from './gmeter.js';
+import { averageStill, level, makeGMeter } from './gmeter.js';
 
 /* ---------------- GPS ---------------- */
 let gpsWatch = null;
@@ -77,39 +77,35 @@ $('wakeChk').onchange = (e) => setWake(e.target.checked);
 document.addEventListener('visibilitychange', wakeSync);
 
 /* ---------------- G-mètre ---------------- */
-const GM = { f: ls.get('gcal', null), cur: { lon: 0, lat: 0, g: 0 }, samples: null, on: false, corr: 0 };
 const screenAngle = () => screen.orientation?.angle ?? window.orientation ?? 0;
-if (GM.f) GM.f = { ...makeFrame(GM.f.g0, screenAngle()), sign: GM.f.sign ?? 1 };
+const GM = makeGMeter(ls.get('gcal', null), screenAngle());
+let calib = null, listening = false, moving = false; // calib : mesures du calibrage à la main ; moving : le capteur donne bien des valeurs
+const saveZero = () => ls.put('gcal', { g0: GM.f.g0, sign: GM.f.sign, a: screenAngle() });
 function onMotion(e) {
   const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
-  const v = [a.x, a.y, a.z];
-  if (GM.samples) { GM.samples.push(v); return; }
-  if (!GM.f) return;
-  const p = project(v, GM.f), k = 0.15; // lissage ~60 Hz → ~0,1 s
-  // Sens avant inconnu (téléphone retourné, iOS inversé) : on le déduit des accélérations mesurées par la trottinette.
-  if (Math.abs(st.dv) > 2 && Math.abs(p.lon) > 0.15) { // vibrations du guidon ignorées
-    GM.corr = Math.max(-10, Math.min(10, GM.corr + Math.sign(p.lon) * Math.sign(st.dv)));
-    if (GM.corr <= -8) { GM.f.sign *= -1; GM.corr = 0; ls.put('gcal', { g0: GM.f.g0, sign: GM.f.sign }); }
-  }
-  GM.cur.lon += k * (p.lon - GM.cur.lon); GM.cur.lat += k * (p.lat - GM.cur.lat);
-  GM.cur.g = Math.hypot(GM.cur.lon, GM.cur.lat);
-  if (linked()) st.trip.gmax = Math.max(st.trip.gmax, GM.cur.g);
+  const v = [a.x, a.y, a.z]; moving = true;
+  if (calib) { calib.push(v); return; }
+  // Zéro automatique et G max : vraie trottinette seulement. En démo, le téléphone est dans la main.
+  const live = real() && !st.stalled, r = GM.feed(v, performance.now(), { stopped: live && S.speed === 0, riding: linked() && S.speed > 3, dv: st.dv, angle: screenAngle() });
+  if (r.save) saveZero();
+  if (r.peak) st.trip.gmax = Math.max(st.trip.gmax, r.peak);
 }
-async function sensorsOn() {
-  if (GM.on) return true;
+const listen = () => { if (!listening) { listening = true; addEventListener('devicemotion', onMotion); } };
+async function sensorsOn() { // appelé pendant un geste ; seul l'iPhone attend vraiment une permission
+  if (listening && moving) return true;
   if (typeof DeviceMotionEvent === 'undefined') return false;
-  try { if (DeviceMotionEvent.requestPermission && (await DeviceMotionEvent.requestPermission()) !== 'granted') return false; } catch { return false; }
-  addEventListener('devicemotion', onMotion); GM.on = true; return true;
+  try { if (DeviceMotionEvent.requestPermission && (await DeviceMotionEvent.requestPermission()) !== 'granted' && isIOS) return false; } catch { if (isIOS) return false; }
+  listen(); return true;
 }
 async function calibrate() {
   const b = $('calib');
   if (!(await sensorsOn())) return help('help.gsensor');
   b.classList.add('busy'); toast(t('g.hold'));
-  GM.samples = []; await sleep(1200);
-  const g0 = averageStill(GM.samples); GM.samples = null; b.classList.remove('busy');
+  calib = []; await sleep(1200);
+  const got = calib, g0 = averageStill(got); calib = null; b.classList.remove('busy');
+  if (!got.length) return help('help.gsensor');
   if (!g0) return toast(t('g.moved'));
-  GM.f = makeFrame(g0, screenAngle()); GM.cur = { lon: 0, lat: 0, g: 0 };
-  ls.put('gcal', { g0, sign: 1 }); toast(t('g.done')); haptic(30);
+  GM.zero(g0, screenAngle()); saveZero(); toast(t('g.done')); haptic(30);
 }
 export function renderG() {
   const R = 30, c = GM.cur, d = $('gdot');
@@ -117,13 +113,12 @@ export function renderG() {
   d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
   const lv = level(c.g); if (d.className !== lv) d.className = lv;
   set('gVal', nf(c.g, 1));
-  set('gHint', GM.f ? t('g.lat', { v: nf(Math.abs(c.lat), 1) }) : t('g.uncal'));
+  set('gHint', GM.f ? t('g.lat', { v: nf(Math.abs(c.lat), 1) }) : t(isIOS && !moving ? 'g.uncal' : 'g.auto'));
 }
 $('calib').onclick = calibrate;
-const reframe = () => { if (GM.f) GM.f = { ...makeFrame(GM.f.g0, screenAngle()), sign: GM.f.sign }; };
-addEventListener('orientationchange', reframe);
-screen.orientation?.addEventListener?.('change', reframe);
-if (GM.f && typeof DeviceMotionEvent !== 'undefined' && !DeviceMotionEvent.requestPermission) sensorsOn(); // Android : pas de permission
-// iPhone : la permission capteurs exige un geste ; on la redemande au premier toucher si un support est déjà calibré.
-const askSensors = async () => { if (!GM.f || GM.on || (await sensorsOn())) removeEventListener('click', askSensors); };
+addEventListener('orientationchange', GM.turned);
+screen.orientation?.addEventListener?.('change', GM.turned);
+if (typeof DeviceMotionEvent !== 'undefined' && !isIOS) listen(); // Android : rien à demander
+// iPhone : la permission capteurs exige un geste ; on la redemande au premier toucher si un support a déjà été calibré.
+const askSensors = async () => { if (!isIOS || !ls.get('gcal', null) || (await sensorsOn())) removeEventListener('click', askSensors); };
 addEventListener('click', askSensors); // iOS : « click », pas « pointerdown » ; réarmé tant que c'est refusé

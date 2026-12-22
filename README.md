@@ -62,7 +62,7 @@ Pas de compte, pas de publicité, pas de traceur. Tes trajets, réglages et trac
 - **iPhone** : Safari → Partager → *Sur l'écran d'accueil*. Pour le Bluetooth : ouvre le lien dans **Bluefy** (gratuit).
 
 ### Calibrer le G-mètre
-Téléphone sur son support, trottinette arrêtée sur du plat → **Calibrer le support**. L'appli mesure la gravité 1 s et s'en sert de zéro. Si le téléphone a bougé pendant la mesure, elle le dit et demande de recommencer. La calibration est gardée (localStorage).
+Téléphone sur son support, trottinette arrêtée sur du plat → **Calibrer le support**. L'appli mesure la gravité 1 s et s'en sert de zéro. Si le téléphone a bougé pendant la mesure, elle le dit et demande de recommencer. La calibration est gardée (localStorage). Ensuite, le zéro se refait tout seul à chaque arrêt : 1,5 s immobile suffit, même après avoir tourné ou déplacé le téléphone.
 
 ### Sécurité et loi
 Usage sur **terrain privé**. Sur la voie publique en France/UE : **25 km/h max** (bouton *Bridage 25 km/h*). Chaque nouveau réglage se teste **à l'arrêt, roue arrière levée**. Seules 6 commandes vues dans l'app officielle peuvent être envoyées.
@@ -107,7 +107,7 @@ No account, no ads, no tracker. Your trips, settings and GPS tracks stay in your
 | Current limit, acceleration curve, regen braking, > 45 km/h, GPS, cell diagnostics, firmware OTA | ❌ | not exposed by the iX4 |
 
 ### Calibrate the G-meter
-Phone in its mount, scooter stopped on flat ground → **Calibrate mount**. The app averages gravity for 1 s and uses it as zero; if the phone moved it asks you to retry. Saved in localStorage.
+Phone in its mount, scooter stopped on flat ground → **Calibrate mount**. The app averages gravity for 1 s and uses it as zero; if the phone moved it asks you to retry. Saved in localStorage. After that the zero resets itself at every stop: 1.5 s still is enough, even after turning or moving the phone.
 
 ---
 
@@ -238,7 +238,7 @@ km = SoC% × 720 Wh × 0.90 × f_temp(T) × f_tyres(p) ÷ Wh/km        range sho
 Trip max is reset with each new trip; all-time max is in `ix4.records.vmax` (km/h, shown in mph if selected). Values above 80 km/h are discarded as decoding errors.
 
 ### G-meter (`app/gmeter.js`)
-1. Calibration: average `accelerationIncludingGravity` over 1.2 s at rest → **g₀** (rejected if any sample is > 0.6 m/s² away or |g₀| is not ≈ 9.8).
+1. Zero, by hand or automatic at every stop (real scooter at 0 km/h; within 8° of the previous zero it moves by 20 % only, so slopes average out): average `accelerationIncludingGravity` over 1.2 s at rest → **g₀** (rejected if any sample is > 0.6 m/s² away or |g₀| is not ≈ 9.8).
 2. Road frame: **up** = g₀/|g₀|; **lateral** = screen-right axis projected on the horizontal plane (stays perpendicular to the scooter's axis whatever the pitch or roll of the mount; fallback: phone back −Z); **forward** = up × lateral.
 3. Each sample: `linear = a − g₀`, `lon = linear·forward / 9.81`, `lat = linear·lateral / 9.81` → G. Low-pass filter (k = 0.15 at ~60 Hz).
 4. Forward sign is auto-corrected by comparing with the scooter's own speed changes (handles iOS's inverted sign and a reversed phone).

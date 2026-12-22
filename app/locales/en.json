@@ -136,7 +136,7 @@
  "help.chrono.x": "It starts by itself when you pull away from a stop and stops at 45 km/h (or your speed limit if lower). Measured from the scooter's Bluetooth data, about 3 per second: accuracy ±0.2 s. Your best time is kept as a record.",
  "help.faq": "About & FAQ",
  "help.g.t": "G-force",
- "help.g.x": "The dot shows where the scooter pushes you: up when accelerating, down when braking, sideways in corners. Green below 0.3 G, orange up to 0.5 G, red above. Calibrate once, phone in its mount, standing still on flat ground.",
+ "help.g.x": "The dot shows where the scooter pushes you: up when you accelerate, down when you brake, sideways in corners. Green below 0.3 G, orange up to 0.5 G, red above. The zero resets itself at every stop, with the phone still in its mount for 2 seconds. \"Calibrate mount\" resets it right away.",
  "help.gsensor.t": "Sensors not available",
  "help.gsensor.x": "The phone did not give access to the accelerometer. On iPhone, accept the “Motion & Orientation” prompt; otherwise check the site permissions in your browser.",
  "help.range.t": "Estimated range",
@@ -471,5 +471,6 @@
  "care.done": "Noted",
  "care.see": "View",
  "care.bannerT": "Check due:",
- "tire.noValue": "pressure not recorded"
+ "tire.noValue": "pressure not recorded",
+ "g.auto": "Sets itself at the next stop"
 }
