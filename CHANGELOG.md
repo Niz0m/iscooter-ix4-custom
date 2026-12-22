@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Après une coupure, les réglages sont relus avant toute décision ; les bornes de vitesse restent connues pendant leur relecture.
 - « Déconnecter » pendant une connexion : l'appli ne passe plus « connectée » ensuite.
 - GPS arrêté à la déconnexion (batterie du téléphone, vie privée).
+- Autonomie sans météo : en outre-mer tropical, 26 °C au lieu de la température de saison en métropole (5 °C en décembre).
 - Dates des fichiers et de la santé de la batterie à l'heure du téléphone (le soir en Guadeloupe, c'était déjà demain).
 - Santé de la batterie : relancer l'appli le même jour ne remplace plus une bonne mesure par une moins bonne.
 - Mise à jour : page et scripts viennent toujours de la même version (une page neuve pouvait tourner avec les anciens scripts).

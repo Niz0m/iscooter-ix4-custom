@@ -3,7 +3,7 @@ import { $, ls, sleep, isIOS, haptic } from './util.js';
 import { prefs, savePrefs, S, st, records, cons, linked, reconnecting, real, nf, spd, dst, hooks } from './state.js';
 import { cache, set, toast, help, helpExtra } from './ui.js';
 import { t } from './i18n.js';
-import { seasonalTemp } from './calc.js';
+import { seasonalTemp, guessLat } from './calc.js';
 import { makeFrame, project, averageStill, level } from './gmeter.js';
 
 /* ---------------- GPS ---------------- */
@@ -30,7 +30,7 @@ export function stopGps() {
 export function currentTemp() {
   const w = ls.get('weather', null), now = Date.now();
   if (w && now - w.at < 48 * 3600e3) return { t: w.t, src: now - w.at < 3 * 3600e3 ? 'live' : 'cache', age: Math.round((now - w.at) / 3600e3) };
-  return { t: seasonalTemp(new Date().getMonth(), w?.lat ?? 45), src: 'season' };
+  return { t: seasonalTemp(new Date().getMonth(), w?.lat ?? guessLat(Intl.DateTimeFormat().resolvedOptions().timeZone)), src: 'season' };
 }
 let weatherBusy = false, weatherTry = 0; // dernier essai (réussi ou non)
 export async function refreshWeather(force = false) {
