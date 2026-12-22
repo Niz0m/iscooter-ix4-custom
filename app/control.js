@@ -45,7 +45,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
   // Vitesse inconnue (trottinette muette, liaison à peine ouverte) : comme en roulant, on ne fait que baisser.
   const blind = () => !sim() && state.speed == null;
   const refuse = (key, msg) => (blind() ? fail('waitData', 'Attends que la trottinette envoie ses données') : fail(key, msg));
-  const boost = { end: 0, saved: null };
+  const boost = { end: 0, saved: null, doubt: false }; // doubt : départ raté, on ne sait pas ce que la trottinette a pris
   const warm = { phase: 'off', since: 0 }; // off → warming → done (remis à off à la déconnexion)
   const warmCfg = () => ({ on: false, profile: 'sport', ...get('warmup', {}) });
   let busy = false;
@@ -54,8 +54,8 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
     for (const t0 = Date.now(); Date.now() - t0 < timeout; await delay(100)) if (fn()) return true;
     return fn();
   }
-  async function set(key, value) {
-    if (CONFIRM[key](state, value)) return;
+  async function set(key, value, force = false) { // force : envoyé même si l'état lu dit que c'est déjà bon (il peut être en retard)
+    if (!force && CONFIRM[key](state, value)) return;
     await send(CMD[key](value)); // CMD lève une erreur si la valeur est hors liste blanche
     if (!(await waitFor(() => CONFIRM[key](state, value)))) throw fail('notConfirmed', `${LABEL[key]} : non confirmé par la trottinette`, { what: key });
   }
@@ -91,14 +91,14 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
     if (!saved || state.mode == null || state.vmax == null) return;
     if (capFor(saved) <= capNow()) { boost.saved = saved; boost.end = 1; } else put('boost', null);
   }
-  async function applyRaw(p) { for (const k of (p.mode === 3 ? KEYS_SPORT : KEYS)) if (p[k] != null) await set(k, p[k]); }
+  async function applyRaw(p, force) { for (const k of (p.mode === 3 ? KEYS_SPORT : KEYS)) if (p[k] != null) await set(k, p[k], force); }
 
   return {
     send, set, moving, bridage, boost, warm, warmCfg,
     setWarmup(cfg) { put('warmup', cfg); if (!cfg.on) warm.phase = 'off'; },
     warmReset() { warm.phase = 'off'; },
     /** Début ou fin de démo : l'état en mémoire ne passe jamais de la démo à la vraie trottinette (ni l'inverse). */
-    forget() { boost.end = 0; boost.saved = null; warm.phase = 'off'; simActive = null; },
+    forget() { boost.end = 0; boost.saved = null; boost.doubt = false; warm.phase = 'off'; simActive = null; },
     snapshot: () => ({ mode: state.mode, vmax: state.vmax, cruise: state.cruise, kickStart: state.kickStart }),
     /** Sauvegarde les réglages d'origine (une seule fois). */
     saveOrigin() { if (!sim() && !get('origin', null) && state.vmax != null && state.mode != null) put('origin', this.snapshot()); return get('origin', null); },
@@ -148,13 +148,18 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
         boost.end = Date.now() + sec * 1000;
         // Échec à mi-chemin (trottinette déjà en Sport ?) : Boost marqué fini → `tick` remet les réglages d'avant.
         try { await applyRaw({ mode: 3, vmax: top(), kickStart: false }); } // bridée sur la trottinette : 25 au plus
-        catch (e) { boost.end = 1; throw e; }
+        catch (e) { if (boost.end) { boost.end = 1; boost.doubt = true; } throw e; } // démo quittée entre-temps : plus rien à défaire
       });
+    },
+    /** Appui sur « Arrêter » : jamais refusé parce que les réglages du départ sont encore en cours d'envoi. */
+    async cancelBoost() {
+      while (busy) await delay(50);
+      return this.stopBoost();
     },
     async stopBoost() {
       if (!boost.end) return;
-      await run(() => applyRaw(clamp(boost.saved))); // échec : Boost gardé, `tick` réessaie
-      boost.end = 0; keep('boost', null);
+      await run(() => applyRaw(clamp(boost.saved), boost.doubt)); // échec : Boost gardé, `tick` réessaie
+      boost.end = 0; boost.doubt = false; keep('boost', null);
     },
 
     /** Mode police : ÉCO (25 fixe) + vitesse max ≤ 25 (le bouton Sport reste à 25). Vérifié par relecture.

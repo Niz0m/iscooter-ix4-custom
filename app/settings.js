@@ -79,7 +79,7 @@ $('warmProf').onchange = (e) => ctl.setWarmup({ ...ctl.warmCfg(), profile: e.tar
 $('tapBoost').onchange = (e) => { prefs.tapBoost = e.target.checked; savePrefs(); };
 $('vmaxIn').oninput = showVmax;
 $('vmaxApply').onclick = () => act(() => ctl.setOne('vmax', +$('vmaxIn').value));
-const boostClick = () => (ctl.boost.end ? act(() => ctl.stopBoost()) : act(() => ctl.startBoost(+$('boostSec').value, { danger: danger() })));
+const boostClick = () => (ctl.boost.end ? act(() => ctl.cancelBoost()) : act(() => ctl.startBoost(+$('boostSec').value, { danger: danger() })));
 $('boostBtn').onclick = boostClick; $('boostDash').onclick = boostClick;
 // BOOST du profil sportif : un appui pour lancer, un appui pour arrêter (choix du pilote ; bloqué si alerte ou limitation).
 $('boostBig').onclick = () => { haptic(40); boostClick(); };
