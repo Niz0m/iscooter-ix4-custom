@@ -164,3 +164,14 @@ test('jours de calendrier : hier à 23 h 59, changement d\'heure, horloge en ava
   assert.equal(dayAgo(d(2026, 11, 21, 23, 59), d(2026, 11, 22, 0, 1)), 1); assert.equal(dayAgo(d(2026, 11, 22, 0, 1), d(2026, 11, 22, 23, 59)), 0);
   assert.equal(dayAgo(d(2026, 2, 28, 1), d(2026, 2, 30, 23)), 2); assert.equal(dayAgo(d(2027, 0, 1), d(2026, 11, 22)), 0);
 });
+
+test('trajets d\'exemple de la démo : plausibles et cohérents entre eux', async () => {
+  const { demoTrips } = await import('../app/sim.js'), now = new Date(2026, 11, 22, 12).getTime(), l = demoTrips(now);
+  assert.equal(l.length, 8);
+  for (const { trip: x, samples } of l) {
+    assert.ok(x.start < now && x.end < now && x.end > x.start); assert.ok(x.avg > 15 && x.avg < 32 && x.vmax < 45, `${x.avg} ${x.vmax}`);
+    assert.ok(x.wh / x.dist > 11 && x.wh / x.dist < 22, String(x.wh / x.dist)); assert.ok(x.bend > 20 && x.bend < x.bstart); assert.ok(x.wmax < 1100);
+    assert.ok(samples.every((s) => s.length === 7 && s.every(Number.isInteger)));
+  }
+  assert.ok(l.every((a, i) => !i || a.trip.start < l[i - 1].trip.start));
+});

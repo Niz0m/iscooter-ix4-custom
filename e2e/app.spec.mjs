@@ -221,3 +221,15 @@ test('longue liste : par mois, 30 trajets à la fois, le reste sur demande', asy
   await expect(page.locator('#tripMore')).toHaveText('Afficher 10 de plus'); await page.locator('#tripMore').click();
   await expect(btn).toHaveCount(40); await expect(month).toHaveCount(2); await expect(page.locator('#tripMore')).toBeHidden(); await expect(btn.nth(30)).toBeFocused();
 });
+
+test('démo sans trajet : des exemples, jamais enregistrés ni exportés', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ix4.toured', 'true'));
+  await page.goto('./?demo=1'); await expect(page.locator('#batt')).toHaveText('87'); await goTab(page, 'trips');
+  await expect(page.locator('#tripEx')).toBeVisible(); await expect(page.locator('#tripList .tripbtn')).toHaveCount(8);
+  await expect(page.locator('#clearTrips')).toBeHidden(); await expect(page.locator('#expCsv')).toBeHidden();
+  await page.locator('#tripList .tripbtn').first().click();
+  await expect(page.locator('#tdCharts .chart')).toHaveCount(3); await expect(page.locator('#tdPathBox')).toBeVisible();
+  for (const id of ['tdGpx', 'tdCsv', 'tdShare', 'tdDel']) await expect(page.locator('#' + id)).toBeHidden();
+  await page.locator('#tdClose').click(); await goTab(page, 'dash'); await page.locator('#disconnect').click(); await goTab(page, 'trips');
+  await expect(page.locator('#tripEx')).toBeHidden(); await expect(page.locator('#tripList')).toContainText('Aucun trajet enregistré');
+});
