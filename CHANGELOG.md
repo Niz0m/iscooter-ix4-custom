@@ -5,7 +5,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-## [1.4.0] — non publiée
+## [1.4.0] — 2026-12-22
 
 ### Added
 - Démo : des trajets d'exemple dans l'onglet Trajets, pour voir les semaines, les courbes et le tracé. Rien n'est enregistré.
