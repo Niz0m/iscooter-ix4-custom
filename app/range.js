@@ -3,13 +3,14 @@ import { $, ls } from './util.js';
 import { S, st, prefs, savePrefs, cons, capacity, ble, U, nf, dst, modeName, hooks } from './state.js';
 import { cache, set, helpExtra, toast } from './ui.js';
 import { t, lang } from './i18n.js';
-import { estimateRange, TIRE_PROFILES, UNITS, dayAgo } from './calc.js';
+import { estimateRange, TIRE_PROFILES, UNITS, dayAgo, pressCheck } from './calc.js';
 import { chargeH } from './battery.js';
 import { currentTemp, refreshWeather } from './sensors.js';
 import { homePoint, pinHome } from './park.js';
 import { backKm, tooFar } from './geo.js';
 
-const rangeIn = (mode, soc, T) => estimateRange({ ...cons.forMode(mode), soc, temp: T.t, mode, bar: ls.get('tires', {}).bar, targetBar: TIRE_PROFILES[prefs.tireProf].min, fullWh: capacity.full() });
+const okBar = (bar, p) => (pressCheck(bar, p) === 'bad' ? undefined : bar); // vieille faute de frappe (avant la 1.4) : ignorée
+const rangeIn = (mode, soc, T, tire = TIRE_PROFILES[prefs.tireProf]) => estimateRange({ ...cons.forMode(mode), soc, temp: T.t, mode, bar: okBar(ls.get('tires', {}).bar, tire), targetBar: tire.min, fullWh: capacity.full() });
 let at = -Infinity, last = null, soc = null, far = false;
 /** { r : fourchette (km) ou null, T : température, back : km pour rentrer ou null, far : retour à peine possible }. Recalculé 1 fois par seconde. */
 export function rangeNow(now = performance.now()) {

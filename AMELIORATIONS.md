@@ -24,7 +24,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexaminant tout le projet.
 
-21. **Pression des pneus** : une valeur impossible (25 au lieu de 2,5) est acceptée.
 22. **Images du README** à refaire avec les nouveaux écrans.
 
 ## Fait
@@ -52,6 +51,7 @@ Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexam
 | 2026-12-22 | Liste des trajets rangée par mois, avec le total du mois, 30 trajets à la fois. | onglet Trajets, avec plus de 30 trajets : bouton « Afficher … de plus ». |
 | 2026-12-22 | Boost : l'arrêter juste après l'avoir lancé marche. Avant, l'appui était refusé et le Boost continuait. | en démo : deux appuis rapides sur BOOST. |
 | 2026-12-22 | Démo : l'onglet Trajets montre 8 trajets d'exemple avec courbes et tracé. Rien n'est enregistré. | Essayer la démo → Trajets (sur un téléphone sans trajet enregistré). |
+| 2026-12-22 | Pression des pneus : une valeur impossible est refusée, une valeur trop basse ou trop haute est notée avec un conseil. | Plus → Pneus : taper 25, puis 2,1. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué

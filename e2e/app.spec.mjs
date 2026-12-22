@@ -233,3 +233,12 @@ test('démo sans trajet : des exemples, jamais enregistrés ni exportés', async
   await page.locator('#tdClose').click(); await goTab(page, 'dash'); await page.locator('#disconnect').click(); await goTab(page, 'trips');
   await expect(page.locator('#tripEx')).toBeHidden(); await expect(page.locator('#tripList')).toContainText('Aucun trajet enregistré');
 });
+
+test('pression des pneus : 25 au lieu de 2,5 refusé, trop bas noté et signalé', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ix4.toured', 'true'));
+  await page.goto('./'); await goTab(page, 'more');
+  const put = async (v) => { await page.locator('#tireIn').fill(v); await page.locator('#tireOk').click(); };
+  await put('25'); await expect(page.locator('.toast')).toContainText('Valeur impossible'); await expect(page.locator('#tireLast')).toHaveText('Pas encore vérifiée.'); await expect(page.locator('#tireIn')).toBeFocused();
+  await put('2,9 bar'); await expect(page.locator('#tireLast')).toContainText('2,9 bar'); // unité écrite : comprise
+  await put('2,1'); await expect(page.locator('.toast')).toContainText('gonfle à 2,8–3,1 bar'); await expect(page.locator('#tireLast')).toContainText('2,1 bar'); await expect(page.locator('#tireIn')).toHaveValue('');
+});

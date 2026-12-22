@@ -111,6 +111,13 @@ export const TIRE_PROFILES = {
 /** Loi des gaz parfaits à volume constant : P_abs ∝ T (K). Pressions relatives en bar. */
 export const pressureAt = (bar, fromC, toC) => (bar + 1.01325) * ((toC + 273.15) / (fromC + 273.15)) - 1.01325;
 export const REMIND_DAYS = [7, 14, 21, 30];
+/** « 2,5 », « 2.5 bar » ou « 36 psi » → bar. Sans unité écrite : celle des réglages. NaN si ce n'est pas un nombre. */
+export function parsePress(txt, u) {
+  const m = /^(\d+(?:[.,]\d*)?)\s*(bar|psi)?$/i.exec(txt.trim());
+  return m ? fromPress(Number(m[1].replace(',', '.')), m[2] ? (m[2].toLowerCase() === 'psi' ? 'imperial' : 'metric') : u) : NaN;
+}
+/** Pression tapée, en bar : 'bad' (impossible : faute de frappe ou mauvaise unité), 'low', 'high' ou 'ok' par rapport au conseil { min, max }. */
+export const pressCheck = (bar, p) => (!(bar >= 0.5 && bar <= 6) ? 'bad' : bar < p.min - 0.05 ? 'low' : bar > p.max + 0.05 ? 'high' : 'ok');
 /** Rappel dû ? Intervalle divisé par 2 (min 7 j) sous 5 °C : -20 °C d'écart = -0,27 bar à 3 bar. */
 export function tireDue({ last = 0, days = 14, temp, now = Date.now() }) {
   const effDays = temp != null && temp < 5 ? Math.max(7, Math.round(days / 2)) : days;

@@ -3,7 +3,7 @@ import { $, ls, haptic } from './util.js';
 import { S, prefs, savePrefs, stale, U, nf, dst, pressTxt, hooks } from './state.js';
 import { toast, banner, closeBanner } from './ui.js';
 import { t, lang } from './i18n.js';
-import { UNITS, toPress, fromPress, TIRE_PROFILES, REMIND_DAYS, tireDue, careOdo, careList } from './calc.js';
+import { UNITS, toPress, TIRE_PROFILES, REMIND_DAYS, tireDue, pressCheck, parsePress, careOdo, careList } from './calc.js';
 import { currentTemp } from './sensors.js';
 
 if (!ls.get('care', null)) { // passage à la 1.4 : le repère d'usure quitte la fiche des pneus ; « last » sans pression = jamais vérifiée, juste la date du 1er rappel
@@ -45,11 +45,13 @@ export function noteOdo(km) {
   if (!$('v-more').hidden) renderCare();
 }
 
-function tireChecked(value) {
-  const v = parseFloat(String(value).replace(',', '.')), bar = Number.isFinite(v) && v > 0 ? fromPress(v, U()) : undefined; // pas de valeur tapée : on n'en invente pas
-  ls.put('tires', { last: Date.now(), bar }); closeBanner('tire'); renderCare(); toast(t('tire.thanks')); haptic(20);
+function tireChecked(input) {
+  const s = input.value.trim(), bar = s ? parsePress(s, U()) : undefined; // pas de valeur tapée : on n'en invente pas
+  const p = TIRE_PROFILES[prefs.tireProf], is = s ? pressCheck(bar, p) : 'ok';
+  if (is === 'bad') { toast(t('tire.bad', { p: pressTxt(p) })); return input.focus(); } // faute de frappe : elle fausserait l'autonomie
+  ls.put('tires', { last: Date.now(), bar }); closeBanner('tire'); renderCare(); $('tireIn').value = ''; toast(t(is === 'ok' ? 'tire.thanks' : `tire.${is}`, { p: pressTxt(p) })); haptic(20);
 }
-$('tireOk').onclick = () => tireChecked($('tireIn').value);
+$('tireOk').onclick = () => tireChecked($('tireIn'));
 $('tireProf').onchange = (e) => { prefs.tireProf = e.target.value; savePrefs(); renderCare(); };
 $('tireDays').onchange = (e) => { prefs.tireDays = +e.target.value; savePrefs(); renderCare(); };
 
@@ -65,9 +67,9 @@ export function careBanners() {
   const tr = ls.get('tires', {});
   if (tireDue({ last: tr.last ?? tr.from ?? 0, days: prefs.tireDays, temp: currentTemp().t }).pressure && !quiet('tire')) {
     banner('tire', `<p><b>${t('tire.bannerT')}</b> ${t('tire.bannerX', { p: pressTxt(p) })}</p>
-      <div class="field"><label for="tireBIn">${t('tire.measured')} (${UNITS[U()].press})</label><input id="tireBIn" type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="${nf(toPress(p.min, U()), pDigits())}"></div>
+      <div class="field"><label for="tireBIn">${t('tire.measured')} (${UNITS[U()].press})</label><input id="tireBIn" type="text" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="${nf(toPress(p.min, U()), pDigits())}"></div>
       <div class="actions"><button class="btn primary" type="button" data-ok>${t('tire.ok')}</button>${LATER()}</div>`,
-    (el) => { el.querySelector('[data-ok]').onclick = () => tireChecked(el.querySelector('input').value); el.querySelector('[data-later]').addEventListener('click', () => later('tire')); }, 'warn');
+    (el) => { el.querySelector('[data-ok]').onclick = () => tireChecked(el.querySelector('input')); el.querySelector('[data-later]').addEventListener('click', () => later('tire')); }, 'warn');
   }
   const due = careList(ls.get('care', {})).filter((x) => x.due);
   if (due.length && !quiet('care')) {

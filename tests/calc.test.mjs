@@ -175,3 +175,15 @@ test('trajets d\'exemple de la démo : plausibles et cohérents entre eux', asyn
   }
   assert.ok(l.every((a, i) => !i || a.trip.start < l[i - 1].trip.start));
 });
+
+test('pression tapée : virgule, espaces, unité écrite', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≠ ${b}`);
+  near(C.parsePress(' 2,5 ', 'metric'), 2.5); near(C.parsePress('2.5 bar', 'imperial'), 2.5); near(C.parsePress('36psi', 'metric'), 36 / 14.5037738);
+  near(C.parsePress('36', 'imperial'), 36 / 14.5037738); for (const x of ['abc', '2,5,1', '', '-2', '2 5']) assert.ok(Number.isNaN(C.parsePress(x, 'metric')), x);
+});
+test('pression tapée : faute de frappe refusée, trop bas ou trop haut signalé', () => {
+  const p = C.TIRE_PROFILES.std, is = (v, u = 'metric') => C.pressCheck(C.fromPress(v, u), p);
+  assert.deepEqual([25, 0, -2, NaN, 0.3, 40].map((v) => is(v)), Array(6).fill('bad'));
+  assert.deepEqual([2, 2.8, 3, 3.1, 3.5].map((v) => is(v)), ['low', 'ok', 'ok', 'ok', 'high']);
+  assert.deepEqual([3, 30, 40, 45, 50].map((v) => is(v, 'imperial')), ['bad', 'low', 'ok', 'ok', 'high']); // 3 psi : des bars tapés en psi
+});
