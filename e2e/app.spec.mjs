@@ -6,13 +6,16 @@ const goTab = async (page, h) => {
   const a = page.locator(`.tabs a[href="#${h}"]`);
   if (await a.evaluate((e) => getComputedStyle(e.closest('.tabs')).pointerEvents !== 'none')) await a.click();
   else await page.evaluate((x) => { location.hash = x; }, h);
+  await page.waitForFunction((x) => document.body.dataset.view === x, h); // l'onglet change juste après le clic (hashchange) : sans attente, le test lisait l'ancien
 };
 
 // Toute erreur JS de la page fait échouer le test.
 test.beforeEach(async ({ page }) => {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/vibrate/.test(m.text())) page.errors.push(m.text()); });
+  // Normal et géré par l'appli : version.json demandé juste au moment où le réseau tombe (navigator.onLine a un temps de retard).
+  const normal = (m) => /vibrate/.test(m.text()) || (/ERR_INTERNET_DISCONNECTED/.test(m.text()) && /\/version\.json$/.test(m.location().url));
+  page.on('console', (m) => { if (m.type() === 'error' && !normal(m)) page.errors.push(`${m.text()} ${m.location().url}`); });
 });
 test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
 

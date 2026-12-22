@@ -7,6 +7,7 @@ const goTab = async (page, h) => {
   const a = page.locator(`.tabs a[href="#${h}"]`);
   if (await a.evaluate((e) => getComputedStyle(e.closest('.tabs')).pointerEvents !== 'none')) await a.click();
   else await page.evaluate((x) => { location.hash = x; }, h);
+  await page.waitForFunction((x) => document.body.dataset.view === x, h); // l'onglet change juste après le clic (hashchange) : sans attente, le test lisait l'ancien
 };
 
 for (const scheme of ['light', 'dark']) for (const [tab, view] of [['dash', 'v-dash'], ['scooter', 'v-set'], ['trips', 'v-trips'], ['more', 'v-more']]) {
