@@ -501,5 +501,8 @@
  "csv.trips": "Start|End|Distance (km)|Moving (min)|Average speed (km/h)|Top speed (km/h)|Max G-force|Max motor (°C)|Battery at start (%)|Battery at end (%)|Max power (W)|Energy (Wh)|Consumption (Wh/km)|Cost (€)",
  "csv.samples": "Time|Speed (km/h)|Battery (%)|Power (W)|Motor (°C)|Latitude|Longitude",
  "trips.more": "Show {n} more",
- "trips.example": "Example trips, made up for the demo. Yours will show up here by themselves."
+ "trips.example": "Example trips, made up for the demo. Yours will show up here by themselves.",
+ "tire.bad": "Impossible value. Expected for these tyres: {p}.",
+ "tire.low": "Noted, but that is low: inflate to {p}.",
+ "tire.high": "Noted, but that is high: aim for {p}."
 }
