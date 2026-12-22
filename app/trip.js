@@ -1,10 +1,11 @@
 // Trajet en cours (intégré depuis la vitesse), historique et exports.
 import { $, ls, download, keepStorage } from './util.js';
-import { S, st, prefs, records, cons, newTrip, real, U, nf, spd, dst, hm, hooks } from './state.js';
+import { S, st, prefs, records, cons, capacity, newTrip, real, U, nf, spd, dst, hm, hooks } from './state.js';
 import { cache, toast, confirm2 } from './ui.js';
 import { t, lang } from './i18n.js';
-import { UNITS, tripStale, tripHasContent, finishTrip, localDay } from './calc.js';
+import { UNITS, tripStale, tripHasContent, finishTrip, localDay, tempFactor } from './calc.js';
 import { allTrips, addTrip, clearTrips, getSamples, putSamples, deleteTrip } from './store.js';
+import { currentTemp } from './sensors.js';
 import { makeRide, fillGap } from './ride.js';
 import { downsample, minMax, whFromSamples, periodStats, toGPX, samplesCSV, pathPoints, linePoints } from './tripstats.js';
 
@@ -74,8 +75,10 @@ export function onSpeed(now, sp) {
 /** Trame de puissance et de compteurs : énergie, et distance manquée pendant une coupure. */
 export function onPower(now, r) {
   const dt = ride.power(now), trip = st.trip; // trajet d'avant une éventuelle clôture
-  if (dt && r.power != null) { cons.add(r.power, S.speed ?? 0, dt); trip.wh = (trip.wh || 0) + (Math.max(0, r.power) * dt) / 3600; }
-  if (!real() || r.trip == null) return;
+  if (dt && r.power != null) { cons.add(r.power, S.speed ?? 0, dt, S.mode); trip.wh = (trip.wh || 0) + (Math.max(0, r.power) * dt) / 3600; }
+  if (!real()) return;
+  if (capacity.feed(now / 1000, S.battery, r.power, tempFactor(currentTemp().t)) && !st.restoring) ls.put('capa', capacity.s);
+  if (r.trip == null) return;
   const wall = Date.now(), k = trip.ctr, from = k?.at ?? wall;
   if (k && r.trip > k.c && tripStale(trip, k.at)) { rollTrip(); st.trip.ctr = { ...k, d: k.d - trip.dist }; } // garée plus de 20 min avant ce trou : il compte pour le nouveau trajet
   addMissed(st.trip, ride.counter(now, wall, r.trip, st.trip), from, wall);
@@ -152,7 +155,7 @@ async function openTrip(start) {
   const wh = trip.wh ?? (samples.length ? whFromSamples(samples) : null), gpx = toGPX(trip, samples);
   cur = { trip, samples, gpx, wh };
   $('tdTitle').textContent = `${new Date(trip.start).toLocaleDateString(lang)} · ${hhmm(trip.start)}–${hhmm(tripEnd(trip))}`;
-  const used = trip.bstart != null && trip.bmin != null ? Math.max(0, trip.bstart - trip.bmin) : null;
+  const used = trip.bstart != null && (trip.bend ?? trip.bmin) != null ? Math.max(0, trip.bstart - (trip.bend ?? trip.bmin)) : null; // bmin seul (avant 1.4) : creux en pleine accélération, un peu trop
   const cells = [
     [`${nf(dst(trip.dist), 1)} ${u.dist}`, 'trips.dist'], [hm(trip.moveSec), 'trips.moving'], [`${nf(spd(trip.avg))} ${u.speed}`, 'trips.avg'], [`${nf(spd(trip.vmax))} ${u.speed}`, 'trips.max'],
     [wh == null ? '--' : `${nf(wh, 1)} Wh`, 'trips.energy'], [wh == null || trip.dist < 0.05 ? '--' : `${nf(wh / dst(trip.dist), 1)} Wh/${u.dist}`, 'trips.cons'],
@@ -214,7 +217,7 @@ function shareImage(trip, wh) {
   });
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
 }
-const COLS = ['start', 'end', 'dist', 'moveSec', 'avg', 'vmax', 'gmax', 'tmax', 'bmin', 'wmax', 'wh', 'bstart'];
+const COLS = ['start', 'end', 'dist', 'moveSec', 'avg', 'vmax', 'gmax', 'tmax', 'bmin', 'wmax', 'wh', 'bstart', 'bend'];
 $('expCsv').onclick = async () => download('trajets-ix4.csv',
   [COLS.join(';'), ...(await allTrips()).map((x) => COLS.map((c) => (c === 'start' || c === 'end' ? new Date(x[c]).toISOString() : x[c] ?? '')).join(';'))].join('\n'), 'text/csv');
 $('expJson').onclick = async () => download('trajets-ix4.json', JSON.stringify(await allTrips(), null, 2), 'application/json');

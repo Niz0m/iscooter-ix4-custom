@@ -1,7 +1,7 @@
 // Santé de la batterie (estimation) : résistance interne par −ΔU/ΔI, médiane, suivi par jour.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellV, makeResistance, median, addDay, trend } from '../app/battery.js';
+import { cellV, makeResistance, median, addDay, trend, makeCapacity } from '../app/battery.js';
 
 test('tension par élément (13S)', () => {
   assert.equal(cellV(54.6), 4.2);
@@ -50,4 +50,22 @@ test('évolution : +20 % entre les premiers et les derniers jours', () => {
 test('historique : appli relancée le même jour, la valeur la mieux mesurée reste', () => {
   const h = addDay(addDay([], '2026-12-01', Array(80).fill(0.1)), '2026-12-01', Array(10).fill(0.3));
   assert.deepEqual([h.length, h[0].r, h[0].n], [1, 0.1, 80]);
+});
+
+test('capacité : énergie sortie par % de batterie', () => {
+  const c = makeCapacity(); let now = 0; // 720 Wh, croisière 600 W, 3 s de roue libre toutes les 30 s ; le % plonge de 2 points en plein effort
+  const ride = (pct, start) => { let used = 0; for (; used < pct * 7.2; now++) { const w = now % 30 < 3 ? 0 : 600; used += w / 3600; c.feed(now, Math.ceil(start - used / 7.2) - (w ? 2 : 0), w); } };
+  ride(6, 90.4); assert.equal(c.full(), null); now += 3600; // une heure garée
+  ride(8, 84); now += 3600; ride(9, 76); now += 3600; ride(9, 100); // rechargée entre les deux
+  assert.ok(Math.abs(c.full() - 720) < 30, String(c.full()));
+});
+test('capacité : froid, relevé impossible, vieux % après une coupure', () => {
+  let now = 0; const cold = makeCapacity();
+  for (let i = 0; i < 27 * 260; i++) cold.feed(++now, 90 - Math.floor(i / 260), 90 * 0.85, 0.85); // 6,5 Wh par %, 85 % à 0 °C
+  assert.ok(Math.abs(cold.full() - 650) < 5, String(cold.full()));
+  const c = makeCapacity(); let n = 0;
+  for (let i = 0; i < 30; i++) n += c.feed(i, 100 - i, 100); // 1 % par seconde : % recalé, pas de l'énergie
+  c.feed(100, 60, 0); c.feed(101, 55, 0); for (let i = 0; i < 9; i++) n += c.feed(102 + i, 55, 0); // trame de puissance avant le nouveau %
+  assert.equal(n, 0); assert.equal(c.feed(200, null, 1), false);
+  assert.equal(makeCapacity({ wh: 130, pct: 20 }).full(), 650);
 });

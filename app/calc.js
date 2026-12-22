@@ -64,30 +64,40 @@ function pressureFactor(bar, targetBar) {
 }
 
 /**
- * Autonomie restante (km) = batterie % × 720 Wh × 90 % × f(température) × f(pression) / Wh/km.
- * Fourchette : ±7 % si la conso a été mesurée sur ≥ 3 km, ±12 % sinon (conso par défaut du mode).
+ * Autonomie restante (km) = batterie % × énergie utilisable × f(température) × f(pression) / Wh/km.
+ * Énergie utilisable : 90 % des 720 Wh annoncés, ou 95 % de la capacité mesurée (fullWh, battery.js) quand on la connaît.
+ * Fourchette : ±7 % si la conso a été mesurée sur ≥ 3 km dans ce mode, ±12 % sinon (`rough` : conso déduite d'un autre mode).
  */
-export function estimateRange({ soc, temp, whKm, measuredKm = 0, mode = 1, bar, targetBar }) {
+export function estimateRange({ soc, temp, whKm, measuredKm = 0, rough = false, mode = 1, bar, targetBar, fullWh }) {
   if (soc == null) return null;
-  const wh = (soc / 100) * BATT_WH * USABLE * tempFactor(temp) * pressureFactor(bar, targetBar);
+  const wh = (soc / 100) * (fullWh ? fullWh * 0.95 : BATT_WH * USABLE) * tempFactor(temp) * pressureFactor(bar, targetBar);
   const known = measuredKm >= 3 && whKm > 3;
   const mid = wh / (known ? whKm : DEFAULT_WHKM[mode] ?? 16);
-  const spread = known ? 0.07 : 0.12;
+  const spread = known && !rough ? 0.07 : 0.12;
   return { lo: mid * (1 - spread), mid, hi: mid * (1 + spread), known };
 }
 
-/** Moyenne glissante de la conso : énergie et distance avec oubli exponentiel (~ les 10 derniers km). */
+/** Moyenne glissante de la conso : énergie et distance avec oubli exponentiel (~ les 10 derniers km), en tout et par mode (m). */
 export function makeConsumption(saved) {
-  const s = { wh: 0, km: 0, ...saved };
+  const s = { wh: 0, km: 0, ...saved, m: { ...saved?.m } };
+  const roll = (x, wh, km) => { const keep = Math.exp(-km / 10); return { wh: x.wh * keep + wh, km: x.km * keep + km }; };
   return {
     s,
-    add(watts, kmh, dtSec) {
+    add(watts, kmh, dtSec, mode) {
       if (kmh < 3 || dtSec <= 0 || dtSec > 2) return; // à l'arrêt : rien à apprendre
-      const km = (kmh * dtSec) / 3600, keep = Math.exp(-km / 10);
-      s.wh = s.wh * keep + (Math.max(0, watts) * dtSec) / 3600;
-      s.km = s.km * keep + km;
+      const km = (kmh * dtSec) / 3600, wh = (Math.max(0, watts) * dtSec) / 3600;
+      Object.assign(s, roll(s, wh, km));
+      if (DEFAULT_WHKM[mode]) s.m = { ...s.m, [mode]: roll(s.m[mode] ?? { wh: 0, km: 0 }, wh, km) };
     },
     whKm: () => (s.km > 0.05 ? s.wh / s.km : null),
+    /** Conso à attendre dans un mode, pour estimateRange : mesurée dans ce mode, sinon déduite des autres (même pilote, mêmes routes). */
+    forMode(mode) {
+      const own = s.m[mode]; if (own?.km >= 3) return { whKm: own.wh / own.km, measuredKm: own.km };
+      let km = 0, ref = 0, wh = 0;
+      for (const [k, x] of Object.entries(s.m)) { km += x.km; wh += x.wh; ref += x.km * DEFAULT_WHKM[k]; }
+      if (km >= 3 && DEFAULT_WHKM[mode]) return { whKm: (DEFAULT_WHKM[mode] * wh) / ref, measuredKm: km, rough: true };
+      return { whKm: s.km > 0.05 ? s.wh / s.km : null, measuredKm: s.km }; // conso d'avant la 1.4, sans le mode
+    },
   };
 }
 

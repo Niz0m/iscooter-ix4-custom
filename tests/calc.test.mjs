@@ -39,6 +39,7 @@ test('autonomie : chiffres de la doc', () => {
   // pneus 0,4 bar trop bas → conso +6 %
   near(C.estimateRange({ soc: 100, temp: 20, mode: 1, bar: 2.4, targetBar: 2.8 }).mid, 46.29 / 1.06, 0.01);
   assert.equal(C.estimateRange({ soc: null }), null);
+  near(C.estimateRange({ soc: 100, temp: 20, mode: 1, fullWh: 600 }).mid, 570 / 14, 0.01); // capacité mesurée
 });
 
 test('conso glissante', () => {
@@ -46,6 +47,10 @@ test('conso glissante', () => {
   for (let i = 0; i < 3600; i++) c.add(630, 36, 1); // 630 W à 36 km/h = 17,5 Wh/km
   near(c.whKm(), 17.5, 1e-6);
   c.add(5000, 0, 1); near(c.whKm(), 17.5, 1e-6); // à l'arrêt : ignoré
+  assert.deepEqual(c.forMode(3), { whKm: c.whKm(), measuredKm: c.s.km }); // mode inconnu : conso globale
+  for (let i = 0; i < 3600; i++) c.add(720, 36, 1, 3); // SPORT à 20 Wh/km (défaut 21)
+  near(c.forMode(3).whKm, 20, 1e-6); near(c.forMode(1).whKm, 14 * 20 / 21, 1e-6); assert.equal(c.forMode(1).rough, true); // ÉCO déduit : même pilote
+  const kept = { ...c.s }; c.add(9000, 36, 1, 3); near(C.makeConsumption(kept).forMode(3).whKm, 20, 1e-6); // une copie ne change pas (démo)
 });
 
 test('pneus : loi des gaz parfaits et rappels', () => {

@@ -2,6 +2,7 @@
 // Les valeurs remplacées en cours de route (trajet, appareil, démo…) sont dans `st` : un import ne peut pas être réassigné.
 import { ls } from './util.js';
 import { toSpeed, toDist, toPress, makeConsumption } from './calc.js';
+import { makeCapacity } from './battery.js';
 import { t, lang } from './i18n.js';
 
 export const APP_VERSION = '1.4.0'; // = package.json = version.json = sw.js (vérifié par les tests)
@@ -22,6 +23,7 @@ export const st = {
   samples: [], // échantillons du trajet en cours (courbes + tracé) : voir trip.js
 };
 export const records = { vmax: 0, gps: 0, chrono: {}, ...ls.get('records', {}) };
+export const capacity = makeCapacity(ls.get('capa', {}));
 export const cons = makeConsumption(ls.get('cons', {}));
 export const ble = () => !!st.link?.connected();
 export const reconnecting = () => !ble() && !!st.link?.wanted && !st.simTimer && !st.manualOn; // liaison voulue, pas encore revenue

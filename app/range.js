@@ -1,6 +1,6 @@
 // Autonomie en direct (calc.js estimateRange + README), distance de retour, et aide « Autonomie ».
 import { $, ls } from './util.js';
-import { S, st, prefs, savePrefs, cons, ble, U, nf, dst, hooks } from './state.js';
+import { S, st, prefs, savePrefs, cons, capacity, ble, U, nf, dst, modeName, hooks } from './state.js';
 import { helpExtra, toast } from './ui.js';
 import { t } from './i18n.js';
 import { estimateRange, TIRE_PROFILES, UNITS } from './calc.js';
@@ -8,12 +8,13 @@ import { currentTemp, refreshWeather } from './sensors.js';
 import { homePoint, pinHome } from './park.js';
 import { backKm, tooFar } from './geo.js';
 
+const rangeIn = (mode, soc, T) => estimateRange({ ...cons.forMode(mode), soc, temp: T.t, mode, bar: ls.get('tires', {}).bar, targetBar: TIRE_PROFILES[prefs.tireProf].min, fullWh: capacity.full() });
 let at = -Infinity, last = null, far = false;
 /** { r : fourchette (km) ou null, T : température, back : km pour rentrer ou null, far : retour à peine possible }. Recalculé 1 fois par seconde. */
 export function rangeNow(now = performance.now()) {
   if (last && now - at < 1000) return last;
   at = now;
-  const T = currentTemp(), r = estimateRange({ soc: S.battery, temp: T.t, whKm: cons.whKm(), measuredKm: cons.s.km, mode: S.mode ?? 1, bar: ls.get('tires', {}).bar, targetBar: TIRE_PROFILES[prefs.tireProf].min });
+  const T = currentTemp(), r = rangeIn(S.mode ?? 1, S.battery, T);
   const p = st.lastPos, fresh = ble() && p && p.accuracy <= 100 && Date.now() - st.lastPosAt < 120e3; // démo, ou GPS perdu : pas de retour affiché
   const back = fresh ? backKm(homePoint(), { lat: p.latitude, lon: p.longitude }) : null;
   if (back != null && r) far = tooFar(far, back, r.lo); // GPS perdu un moment : on ne redit pas la même alerte à son retour
@@ -22,9 +23,10 @@ export function rangeNow(now = performance.now()) {
 export const rangeTxt = (r) => `≈ ${r ? `${nf(dst(r.lo))}–${nf(dst(r.hi))}` : '--'} ${UNITS[U()].dist}`;
 
 helpExtra['help.range'] = () => {
-  const T = currentTemp(), w = cons.whKm(), h = homePoint();
+  const T = currentTemp(), w = cons.whKm(), h = homePoint(), soc = S.battery ?? 100;
   return {
-    html: `<p>${t('range.detail', { t: nf(T.t), wh: w && cons.s.km >= 3 ? nf(w, 1) : '—', km: nf(dst(cons.s.km), 1) })}</p>
+    html: `<h3>${t('range.byMode', { b: nf(soc) })}</h3><ul class="kv">${[0, 1, 2, 3].map((m) => `<li><span>${modeName(m)}</span><b>${rangeTxt(rangeIn(m, soc, T))}</b></li>`).join('')}</ul>
+      <p>${t('range.detail', { e: capacity.full() ? t('range.capOwn', { w: nf(Math.round(capacity.full() / 10) * 10) }) : t('range.capNew'), t: nf(T.t), wh: w && cons.s.km >= 3 ? nf(w, 1) : '—', km: nf(dst(cons.s.km), 1) })}</p>
       <p>${t('back.help')} ${t(h?.pin ? 'back.pinned' : 'back.auto')}</p>
       <p><button class="btn" type="button" id="homeBtn">${t(h?.pin ? 'back.unpin' : 'back.pin')}</button></p>
       <p><button class="btn" type="button" id="weatherBtn">${t(prefs.weather ? 'range.wxNow' : 'range.wxOn')}</button></p>

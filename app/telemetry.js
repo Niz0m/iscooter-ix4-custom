@@ -77,7 +77,7 @@ export function onFrame(u8) {
     say(t('say.' + k, { b: nf(S.battery), v: `${nf(spd(prefs.over))} ${UNITS[U()].speed}`, t: nf(S.motorTemp), d: `${nf(dst(back))} ${UNITS[U()].dist}` }), { strong: k === 'hot' });
   const trip = st.trip;
   if (r.motorTemp != null) trip.tmax = Math.max(trip.tmax ?? -99, r.motorTemp);
-  if (r.battery != null) trip.bmin = Math.min(trip.bmin ?? 999, r.battery);
+  if (r.battery != null) { trip.bmin = Math.min(trip.bmin ?? 999, r.battery); if (trip.bend == null || ((S.power ?? 0) < 100 && Date.now() - (trip.last ?? Date.now()) < 60e3)) trip.bend = r.battery; } // niveau réel : lu sans effort du moteur (en pleine accélération, il plonge), et pas après une recharge
   if (r.power != null) trip.wmax = Math.max(trip.wmax, r.power);
   if (r.odo != null) { const tr = ls.get('tires', {}); if (real() && tr.last && tr.odoAt == null) ls.put('tires', { ...tr, odoAt: r.odo }); }
 }
