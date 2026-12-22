@@ -53,7 +53,7 @@ export function sanitize(raw, opts) {
   }
   return {
     data: clean({ prefs, style, custom, gcal, tires, records, chronoLast: Object.keys(chronoLast ?? {}).length === 3 ? chronoLast : undefined, cons, battR }),
-    trips, samples,
+    trips, samples, at: num(Date.parse(r.date), ...TIME) ?? null,
   };
 }
 
@@ -76,6 +76,13 @@ export function parseBackup(text, opts) {
   if (!obj(raw) || raw.app !== 'iX4 Custom' || raw.format !== FORMAT) fail('notOurs');
   return sanitize(raw, opts);
 }
+
+// Rappel de sauvegarde. `bak` = { at : date du dernier fichier, ids : trajets (débuts) déjà mis dans un fichier, later : « Plus tard » jusqu'à }.
+// backupDue : nombre de trajets à sauvegarder s'il faut le dire (10 au moins), sinon 0.
+const BAK_TRIPS = 10;
+export const BAK_LATER_DAYS = 14;
+export function unsaved(trips, bak) { const ids = new Set(bak?.ids); return trips.filter((x) => !ids.has(x.start)).length; }
+export function backupDue(trips, bak, now) { const n = unsaved(trips, bak); return n >= BAK_TRIPS && now >= (bak?.later ?? 0) ? n : 0; }
 
 export function makeBackup({ version, data, trips, samples }, now = Date.now()) {
   return JSON.stringify({ app: 'iX4 Custom', format: FORMAT, version, date: new Date(now).toISOString(), data, trips, samples });

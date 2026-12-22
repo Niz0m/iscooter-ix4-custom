@@ -8,6 +8,8 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 export const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 export const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Demande au navigateur de ne jamais effacer les données de l'appli quand le téléphone manque de place (Chrome accorde ou refuse sans poser de question).
+export async function keepStorage() { try { return (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch { return null; } } // null : navigateur trop ancien
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export function haptic(ms = 8) { // sans geste préalable, le navigateur refuse (et l'écrit en console) : on n'essaie pas
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;

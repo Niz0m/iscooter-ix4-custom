@@ -10,7 +10,7 @@ import { drawGauge, startSweep } from './dash.js';
 import { allTrips, addTrip, getSamples, putSamples } from './store.js';
 import { cellV, median, trend } from './battery.js';
 import { battR } from './telemetry.js';
-import { makeBackup, parseBackup } from './backup.js';
+import { makeBackup, parseBackup, backupDue, unsaved, BAK_LATER_DAYS } from './backup.js';
 
 /* ---------------- préférences ---------------- */
 export function buildPrefs() {
@@ -20,7 +20,7 @@ export function buildPrefs() {
   $('tireProf').value = prefs.tireProf;
   $('tireDays').innerHTML = REMIND_DAYS.map((d) => `<option value="${d}">${t('tire.days', { d })}</option>`).join('');
   $('tireDays').value = String(prefs.tireDays);
-  renderTires(); renderWake(); buildStyle();
+  renderTires(); renderWake(); buildStyle(); renderBackup();
 }
 $('langSel').onchange = async (e) => { prefs.lang = e.target.value; savePrefs(); await setLang(prefs.lang); hooks.afterLang(); };
 $('unitSel').onchange = (e) => { prefs.units = e.target.value; savePrefs(); drawGauge(); buildPrefs(); };
@@ -133,12 +133,24 @@ applyStyle();
 
 /* ---------------- sauvegarde / restauration ---------------- */
 const BAK_KEYS = ['prefs', 'style', 'custom', 'gcal', 'tires', 'records', 'chronoLast', 'cons', 'battR']; // jamais les réglages de la trottinette
-$('bakSave').onclick = async () => {
-  const data = Object.fromEntries(BAK_KEYS.map((k) => [k, ls.get(k, null)]).filter(([, v]) => v != null));
-  const trips = await allTrips(), samples = {};
+async function saveBackup() {
+  const data = Object.fromEntries(BAK_KEYS.map((k) => [k, ls.get(k, null)]).filter(([, v]) => v != null)), samples = {};
+  let trips; try { trips = await allTrips(true); } catch { return toast(t('bak.err.read')); } // jamais un fichier sans trajets présenté comme une sauvegarde
   for (const x of trips) { const s = await getSamples(x.start); if (s.length) samples[x.start] = s; }
   download(`ix4-sauvegarde-${localDay(Date.now())}.json`, makeBackup({ version: APP_VERSION, data, trips, samples }), 'application/json');
-};
+  ls.put('bak', { at: Date.now(), ids: trips.map((x) => x.start) }); toast(t('bak.made')); renderBackup();
+}
+$('bakSave').onclick = $('bakNow').onclick = saveBackup;
+$('bakLater').onclick = () => { ls.put('bak', { ...ls.get('bak', {}), later: Date.now() + BAK_LATER_DAYS * 86400e3 }); renderBackup(); };
+/** État dans Plus → Sauvegarde, et rappel dans Trajets (jamais sur le tableau de bord : rien à lire en roulant). */
+async function renderBackup() {
+  const trips = await allTrips(), bak = ls.get('bak', null), n = unsaved(trips, bak), due = backupDue(trips, bak, Date.now());
+  const kept = await navigator.storage?.persisted?.().catch(() => null);
+  $('bakState').textContent = [bak?.at ? t('bak.last', { d: new Date(bak.at).toLocaleDateString(lang) }) : t('bak.never'),
+    n ? t(n === 1 ? 'bak.todo1' : 'bak.todo', { n }) : '', kept == null ? '' : t(kept ? 'bak.kept' : 'bak.notKept')].filter(Boolean).join(' ');
+  $('bakDue').hidden = !due; $('bakDueTxt').textContent = due ? t('bak.due', { n: due }) : '';
+}
+hooks.renderBackup = renderBackup;
 $('bakLoad').onclick = () => { $('bakFile').value = ''; $('bakFile').click(); };
 $('bakFile').onchange = async (e) => {
   const f = e.target.files?.[0]; if (!f) return;
@@ -149,6 +161,7 @@ $('bakFile').onchange = async (e) => {
     for (const [k, v] of Object.entries(r.data)) ls.put(k, k === 'prefs' || k === 'style' ? { ...ls.get(k, {}), ...v } : v);
     const have = new Set((await allTrips()).map((x) => x.start)); let n = 0;
     for (const x of r.trips) if (!have.has(x.start)) { if (r.samples[x.start]) await putSamples(x.start, r.samples[x.start]); await addTrip(x); n++; }
+    const bak = ls.get('bak', {}); ls.put('bak', { ...bak, at: Math.max(bak.at ?? 0, r.at ?? 0) || undefined, ids: [...new Set([...bak.ids ?? [], ...r.trips.map((x) => x.start)])] }); // ces trajets sont dans le fichier
     toast(t('bak.done', { n })); setTimeout(() => location.reload(), 1500); // tout relire proprement
   } catch (err) { st.restoring = false; toast(t('bak.err.' + (err.key ?? 'notJson'))); }
 };

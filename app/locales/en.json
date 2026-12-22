@@ -423,5 +423,14 @@
  "warm.onToast": "Warm-up enabled (until {w} °C)",
  "link.stall": "No data…",
  "trip.filled": "Gap filled in: +{d} {u}",
- "trips.filled": "Includes {d} {u} filled in from the scooter's own counter while the link was down (time and energy estimated)."
+ "trips.filled": "Includes {d} {u} filled in from the scooter's own counter while the link was down (time and energy estimated).",
+ "bak.last": "Last backup: {d}.",
+ "bak.never": "Never backed up.",
+ "bak.todo": "{n} trips are not in any backup.",
+ "bak.todo1": "1 trip is not in any backup.",
+ "bak.kept": "The browser has agreed not to delete the app's data.",
+ "bak.notKept": "The browser may delete this data when space runs low: install the app or make a backup.",
+ "bak.due": "{n} trips are not in any backup. If something happens to the phone, they are lost.",
+ "bak.made": "Backup file created. Keep it somewhere other than this phone.",
+ "bak.err.read": "Trips can't be read right now: backup cancelled"
 }

@@ -105,3 +105,25 @@ test('appli installée déjà ouverte : le raccourci « Trajets » ou « Démo �
   await page.evaluate(() => window.__launch({ targetURL: new URL('./?demo=1', location.href).href }));
   await expect(page.locator('#linkTxt')).toHaveText('Démo');
 });
+
+test('sauvegarde : rappel après 10 trajets, fichier téléchargé, rappel fermé, puis restauration', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ix4.toured', 'true'));
+  await page.goto('./');
+  const put = () => page.evaluate(async () => {
+    const { addTrip, putSamples } = await import('/store.js');
+    for (let i = 1; i <= 12; i++) { const start = Date.now() - i * 86400e3; await putSamples(start, [[0, 0, 90, 0, 30, null, null], [2, 100, 90, 200, 30, null, null]]); await addTrip({ start, end: start + 6e5, last: start + 6e5, dist: 3, moveSec: 600, avg: 18, vmax: 25, gmax: 0, tmax: 30, bmin: 80, bstart: 90, wmax: 300, wh: 45 }); }
+  });
+  await put(); await goTab(page, 'trips');
+  await expect(page.locator('#bakDue')).toContainText('12 trajets');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#bakNow').click()]);
+  await expect(page.locator('#bakDue')).toBeHidden();
+  await goTab(page, 'more');
+  await expect(page.locator('#bakState')).toContainText('Dernière sauvegarde');
+  await expect(page.locator('#bakState')).not.toContainText('aucune sauvegarde');
+  await page.evaluate(async () => { localStorage.removeItem('ix4.bak'); await (await import('/store.js')).clearTrips(); }); // téléphone neuf
+  await page.locator('#bakFile').setInputFiles(await file.path());
+  await expect(page.locator('.toast')).toContainText('12 trajet');
+  await page.waitForEvent('load'); await goTab(page, 'trips');
+  await expect(page.locator('#tripList .tripbtn')).toHaveCount(12);
+  await expect(page.locator('#bakDue')).toBeHidden(); // ils viennent d'un fichier : rien à rappeler
+});

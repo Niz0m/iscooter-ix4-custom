@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [1.4.0] — non publiée
 
+### Added
+- Données protégées : l'appli demande au navigateur de ne jamais les effacer, et propose une sauvegarde dans l'onglet Trajets
+  dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
+
 ### Fixed
 - Trottinette muette alors que le Bluetooth reste ouvert : la dernière vitesse ne reste plus à l'écran. Après 2,5 s le compteur affiche
   « -- » et se grise ; après 8 s la liaison est refaite (3 essais au plus).

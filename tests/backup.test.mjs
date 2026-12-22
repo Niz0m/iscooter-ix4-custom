@@ -1,7 +1,7 @@
 // Sauvegarde et restauration : aller-retour fidèle, fichiers piégés refusés ou nettoyés.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBackup, parseBackup, MAX_BYTES } from '../app/backup.js';
+import { makeBackup, parseBackup, backupDue, unsaved, MAX_BYTES } from '../app/backup.js';
 
 const opts = { tireProfiles: ['std', 'comfort'], remindDays: [7, 14, 21, 30], styleProfiles: ['ecran', 'daily', 'sport'], tiles: ['batt', 'range', 'trip'] };
 const start = Date.UTC(2026, 11, 1, 8);
@@ -68,4 +68,12 @@ test('trajets et échantillons abîmés : écartés sans bloquer le reste', () =
   assert.equal(r.trips[1].dist, 0); assert.equal(r.trips[1].tmax, null);
   assert.deepEqual(r.samples[start + 1], [[0, 10, 50, 100, 30, null, null]]);
   assert.equal(r.samples[999], undefined);
+});
+
+test('rappel de sauvegarde : 10 trajets hors sauvegarde au moins, « Plus tard » respecté', () => {
+  const mk = (n) => Array.from({ length: n }, (_, i) => ({ start: start + i })), now = start + 1e9;
+  assert.equal(backupDue(mk(9), null, now), 0); assert.equal(backupDue(mk(12), null, now), 12); // jamais sauvegardé
+  assert.equal(backupDue(mk(12), { ids: [start, start + 1, start + 2] }, now), 0); // 9 restants
+  assert.equal(backupDue(mk(12), { later: now + 1 }, now), 0); assert.equal(backupDue(mk(12), { later: now }, now), 12);
+  assert.equal(unsaved(mk(5), { ids: [start, 1] }), 4); // un trajet effacé puis oublié ne compte pas
 });

@@ -1,6 +1,6 @@
 // Trajet en cours (intégré depuis la vitesse), historique et exports.
-import { $, ls, download } from './util.js';
-import { S, st, prefs, records, cons, newTrip, real, U, nf, spd, dst, hm } from './state.js';
+import { $, ls, download, keepStorage } from './util.js';
+import { S, st, prefs, records, cons, newTrip, real, U, nf, spd, dst, hm, hooks } from './state.js';
 import { cache, toast, confirm2 } from './ui.js';
 import { t, lang } from './i18n.js';
 import { UNITS, tripStale, tripHasContent, finishTrip, localDay } from './calc.js';
@@ -113,12 +113,14 @@ const hhmmDur = (s) => `${Math.floor(s / 3600)} h ${String(Math.floor(s / 60) % 
 const sumTxt = (r) => { const u = UNITS[U()]; return `${nf(dst(r.km), 1)} ${u.dist} · ${r.n === 1 ? t('trips.one') : t('trips.many', { n: r.n })} · ${hhmmDur(r.moveSec)}`; };
 
 export async function renderTrips() {
+  hooks.renderBackup?.();
   const list = await allTrips(), u = UNITS[U()], now = Date.now();
   $('tripList').innerHTML = list.map((x) => `<li><button type="button" class="card tripbtn" data-start="${x.start}"><div class="k">${new Date(x.start).toLocaleString(lang)}</div>
     <div class="t"><div><b>${nf(dst(x.dist), 1)} ${u.dist}</b>${t('trips.dist')}</div><div><b>${hm(x.moveSec)}</b>${t('trips.moving')}</div>
     <div><b>${nf(spd(x.avg))} ${u.speed}</b>${t('trips.avg')}</div><div><b>${nf(spd(x.vmax))} ${u.speed}</b>${t('trips.max')}</div>
     <div><b>${nf(x.gmax, 2)} G</b>${t('trips.gmax')}</div><div><b>${x.tmax ?? '--'} °C</b>${t('trips.tmax')}</div></div></button></li>`).join('')
     || `<li class="note">${t('trips.none')}</li>`;
+  if (list.length) keepStorage();
   $('clearTrips').hidden = !list.length; $('expCsv').parentElement.hidden = !list.length; $('tripSum').hidden = !list.length;
   $('tripWeek').textContent = t('trips.week', { v: sumTxt(periodStats(list, now, 'week')) });
   $('tripMonth').textContent = t('trips.month', { v: sumTxt(periodStats(list, now, 'month')) });
