@@ -64,7 +64,7 @@ Plus rien à faire : les 28 points sont finis.
 
 - **Passage de la 1.3.2 à la 1.4.0** répété sur une copie du site : bannière, mise à jour, puis réglages, records, profils et trajets retrouvés, et marche hors ligne. Aucune erreur.
 - **Version publiée** (fichiers réduits comme dans `pages.yml`) : 119 essais dans le navigateur bons, 29 sautés (voulu).
-- **Lighthouse** en local : 94 / 100 / 100 / 100. La 1.3.2 donne 97 dans les mêmes conditions : la première ouverture est plus lente d'environ 0,3 s en 4G lente, car l'appli est plus grosse. Ensuite tout vient du téléphone.
+- **Lighthouse** : le contrôle GitHub a d'abord refusé la 1.4.0 (vitesse 0,87, minimum 0,90). Fichiers non réduits, en local : 0,88 avant correction, 0,93 après (la 1.3.2 donne 0,95). L'appli reste plus grosse : la première ouverture est un peu plus lente en 4G lente. Ensuite tout vient du téléphone.
 
 ## Bloqué
 

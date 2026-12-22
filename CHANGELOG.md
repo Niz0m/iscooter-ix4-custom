@@ -30,6 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
 
 ### Fixed
+- Première ouverture sur un réseau lent : la page, le style et l'icône passent avant le code.
+- Tuiles et boutons : les valeurs restent dans leur case, même avec une police plus large.
 - Réglage ou Boost lancé en démo : abandonné si la vraie trottinette revient au même moment, il ne part jamais vers elle.
 - Boost interrompu par la fermeture de l'appli, puis mode plus lent choisi au bouton : la vitesse max d'avant revient quand même, au lieu de rester à 45.
 - Vitesses en mph dans l'onglet Trottinette et la consommation de l'aide Autonomie, quand l'appli est en miles.

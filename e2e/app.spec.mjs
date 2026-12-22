@@ -173,6 +173,7 @@ test('détail d\'un trajet : curseur, doigt sur une courbe, tracé coloré par l
   await expect(page.locator('#tdTrack polyline')).toHaveCount(5);
   await page.locator('#tdAt').focus(); await page.keyboard.press('Home');
   await expect(page.locator('#tdNow')).toContainText('0 km/h · 200 W · 90 %');
+  await page.locator('.c-speed svg').scrollIntoViewIfNeeded(); // paysage : la courbe peut être plus bas que l'écran
   const b = await page.locator('.c-speed svg').boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await expect.poll(async () => Math.abs(+(await page.locator('#tdAt').inputValue()) - 50)).toBeLessThanOrEqual(3); // milieu de la courbe, à un pixel près
