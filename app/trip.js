@@ -7,7 +7,8 @@ import { UNITS, tripStale, tripHasContent, finishTrip, localDay, tempFactor } fr
 import { allTrips, addTrip, clearTrips, getSamples, putSamples, deleteTrip } from './store.js';
 import { currentTemp, flushG, gpsCheck } from './sensors.js';
 import { makeRide, fillGap } from './ride.js';
-import { downsample, minMax, whFromSamples, periodStats, weeks, costOf, toGPX, samplesCSV, pathPoints, linePoints } from './tripstats.js';
+import { periodStats, weeks, costOf } from './tripstats.js';
+import { openTrip, euro } from './tripview.js';
 
 // Sauvegarde locale du trajet en cours (vraie trottinette seulement) : toutes les 5 s, en quittant l'appli et à la perte de liaison.
 const SAMPLE_MS = 2000, SAMPLE_MAX = 10800; // un échantillon toutes les 2 s, 6 h au plus
@@ -111,11 +112,7 @@ function resetTrip(discard = false) { // discard : trajet jeté, ses échantillo
   if (discard && st.trip.last) deleteTrip(st.trip.start);
   st.trip = newTrip(); st.samples = []; if (real()) ls.put('trip', st.trip);
 }
-const lbl = (v, k) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = v; d.append(b, t(k)); return d; };
-const tripEnd = (x) => x.end ?? x.start + (x.moveSec || 0) * 1000;
-const hhmm = (ms) => new Date(ms).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
 const hhmmDur = (s) => `${Math.floor(s / 3600)} h ${String(Math.floor(s / 60) % 60).padStart(2, '0')}`; // total : « 1 h 05 », plus clair que 65:00
-const euro = (v) => (v > 0 && v < 0.005 ? '< ' : '') + Math.max(v, v > 0 ? 0.01 : 0).toLocaleString(lang, { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
 const sumTxt = (r) => { const u = UNITS[U()]; return `${nf(dst(r.km), 1)} ${u.dist} · ${r.n === 1 ? t('trips.one') : t('trips.many', { n: r.n })} · ${hhmmDur(r.moveSec)}${r.wh >= 1 && prefs.kwh ? ` · ≈ ${euro(costOf(r.wh, prefs.kwh))}` : ''}`; };
 
 export async function renderTrips() {
@@ -153,95 +150,8 @@ function renderWeeks(list, now) {
   }));
   pick(kept < 0 ? ws.length - 1 : kept); if (focus) box.children[kept < 0 ? ws.length - 1 : kept].focus();
 }
-$('tripList').addEventListener('click', (e) => { const b = e.target.closest('[data-start]'); if (b) openTrip(+b.dataset.start); });
+$('tripList').addEventListener('click', (e) => { const b = e.target.closest('[data-start]'); if (b) openTrip(+b.dataset.start, renderTrips); });
 
-/* ---------------- détail d'un trajet ---------------- */
-const SVGNS = 'http://www.w3.org/2000/svg';
-let cur = null; // { trip, samples, gpx }
-const day = (x) => localDay(x.start);
-
-function curve(cls, name, vals, unit, d = 0) { // courbe SVG (pics gardés) + libellé + min / max du trajet entier
-  const pts = linePoints(minMax(vals, 300), 300, 70);
-  if (!pts) return null;
-  const ok = vals.filter((v) => v != null), box = document.createElement('div'); box.className = 'chart ' + cls;
-  const head = document.createElement('div'); head.className = 'k';
-  const em = document.createElement('em'); em.textContent = `${nf(Math.min(...ok), d)} – ${nf(Math.max(...ok), d)} ${unit}`;
-  head.append(t(name), em);
-  const svg = document.createElementNS(SVGNS, 'svg'), line = document.createElementNS(SVGNS, 'polyline');
-  svg.setAttribute('viewBox', '0 0 300 70'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
-  line.setAttribute('points', pts); svg.append(line); box.append(head, svg);
-  return box;
-}
-
-async function openTrip(start) {
-  const trip = (await allTrips()).find((x) => x.start === start);
-  if (!trip) return;
-  const samples = await getSamples(start), u = UNITS[U()], dlg = $('tripDlg');
-  const wh = trip.wh ?? (samples.length ? whFromSamples(samples) : null), gpx = toGPX(trip, samples);
-  cur = { trip, samples, gpx, wh };
-  $('tdTitle').textContent = `${new Date(trip.start).toLocaleDateString(lang)} · ${hhmm(trip.start)}–${hhmm(tripEnd(trip))}`;
-  const used = trip.bstart != null && (trip.bend ?? trip.bmin) != null ? Math.max(0, trip.bstart - (trip.bend ?? trip.bmin)) : null; // bmin seul (avant 1.4) : creux en pleine accélération, un peu trop
-  const cells = [
-    [`${nf(dst(trip.dist), 1)} ${u.dist}`, 'trips.dist'], [hm(trip.moveSec), 'trips.moving'], [`${nf(spd(trip.avg))} ${u.speed}`, 'trips.avg'], [`${nf(spd(trip.vmax))} ${u.speed}`, 'trips.max'],
-    [wh == null ? '--' : `${nf(wh, 1)} Wh`, 'trips.energy'], [wh == null || trip.dist < 0.05 ? '--' : `${nf(wh / dst(trip.dist), 1)} Wh/${u.dist}`, 'trips.cons'],
-    [used == null ? '--' : `${nf(used)} %`, 'trips.batt'], [wh == null || !prefs.kwh ? '--' : euro(costOf(wh, prefs.kwh)), 'trips.cost'], [trip.tmax == null ? '--' : `${nf(trip.tmax)} °C`, 'trips.tmax'], [trip.gmax == null ? '--' : `${nf(trip.gmax, 2)} G`, 'trips.gmax'],
-  ];
-  $('tdGrid').replaceChildren(...cells.map(([v, k]) => lbl(v, k)));
-  const charts = samples.length >= 2 ? [
-    curve('c-speed', 'trips.cSpeed', samples.map((x) => spd(x[1] / 10)), u.speed),
-    curve('c-power', 'trips.cPower', samples.map((x) => x[3]), 'W'),
-    curve('c-batt', 'trips.cBatt', samples.map((x) => x[2]), '%'),
-  ].filter(Boolean) : [];
-  $('tdCharts').replaceChildren(...charts);
-  $('tdNote').hidden = charts.length > 0;
-  $('tdFilled').hidden = !(trip.filled >= 0.05); $('tdFilled').textContent = t('trips.filled', { d: nf(dst(trip.filled || 0), 1), u: u.dist });
-  const path = pathPoints(downsample(samples, 600), 300, 200, 12);
-  $('tdPathBox').hidden = !path;
-  if (path) {
-    $('tdLine').setAttribute('points', path);
-    const [a, z] = [path.split(' ')[0], path.split(' ').at(-1)].map((p) => p.split(','));
-    $('tdA').setAttribute('cx', a[0]); $('tdA').setAttribute('cy', a[1]); $('tdZ').setAttribute('cx', z[0]); $('tdZ').setAttribute('cy', z[1]);
-  }
-  $('tdGpx').hidden = !gpx; $('tdCsv').hidden = !samples.length;
-  const del = $('tdDel'); if (del.classList.contains('arm')) { clearTimeout(del._t); del.classList.remove('arm'); del.textContent = del._lbl; } // rouvert : plus armé
-  dlg.showModal(); dlg.scrollTop = 0;
-}
-$('tdClose').onclick = () => $('tripDlg').close();
-$('tdGpx').onclick = () => cur?.gpx && download(`trajet-${day(cur.trip)}.gpx`, cur.gpx, 'application/gpx+xml');
-$('tdCsv').onclick = () => cur && download(`trajet-${day(cur.trip)}-detail.csv`, samplesCSV(cur.trip, cur.samples), 'text/csv');
-confirm2($('tdDel'), async () => { if (!cur) return; await deleteTrip(cur.trip.start); $('tripDlg').close(); renderTrips(); toast(t('trip.deleted')); });
-$('tdShare').onclick = async () => {
-  if (!cur) return;
-  const name = `ix4-trajet-${day(cur.trip)}.png`, blob = await shareImage(cur.trip, cur.wh);
-  if (!blob) return toast(t('trip.shareFail'));
-  const file = new File([blob], name, { type: 'image/png' });
-  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'iX4 Custom' }); } catch { /* partage annulé */ } } else download(name, blob, 'image/png');
-};
-
-// Image 1080×1080 à partager : stats seulement, jamais le tracé GPS (vie privée).
-function shareImage(trip, wh) {
-  const c = document.createElement('canvas'); c.width = c.height = 1080;
-  const g = c.getContext('2d'), cs = getComputedStyle(document.body), v = (n, d) => cs.getPropertyValue(n).trim() || d, u = UNITS[U()];
-  const f = (px, w = 600) => `${w} ${px}px ui-rounded, -apple-system, system-ui, "Segoe UI", Roboto, sans-serif`;
-  const bg = g.createLinearGradient(0, 0, 1080, 1080); bg.addColorStop(0, v('--bg', '#000')); bg.addColorStop(1, v('--panel', '#1c1c1e'));
-  g.fillStyle = bg; g.fillRect(0, 0, 1080, 1080);
-  g.fillStyle = v('--neon', '#0a84ff'); g.fillRect(0, 0, 1080, 14);
-  const txt = v('--txt', '#fff'), dim = v('--dim', 'rgba(235,235,245,.6)');
-  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-  g.fillStyle = v('--neon', '#0a84ff'); g.font = f(56, 800); g.fillText('iX4 Custom', 80, 130);
-  g.fillStyle = dim; g.font = f(40, 500); g.fillText(`${new Date(trip.start).toLocaleDateString(lang, { dateStyle: 'long' })}`, 80, 195);
-  g.fillStyle = txt; g.font = f(250, 700); g.fillText(nf(dst(trip.dist), 1), 80, 470);
-  const w = g.measureText(nf(dst(trip.dist), 1)).width; g.fillStyle = dim; g.font = f(80, 600); g.fillText(u.dist, 100 + w, 470);
-  const rows = [
-    [t('trips.moving'), hm(trip.moveSec)], [t('trips.avg'), `${nf(spd(trip.avg))} ${u.speed}`],
-    [t('trips.max'), `${nf(spd(trip.vmax))} ${u.speed}`], [t('trips.cons'), wh == null || trip.dist < 0.05 ? '--' : `${nf(wh / dst(trip.dist), 1)} Wh/${u.dist}`],
-  ];
-  rows.forEach(([k, val], i) => {
-    const x = 80 + (i % 2) * 480, y = 640 + Math.floor(i / 2) * 200;
-    g.fillStyle = dim; g.font = f(38, 500); g.fillText(k, x, y); g.fillStyle = txt; g.font = f(82, 700); g.fillText(val, x, y + 90);
-  });
-  return new Promise((ok) => c.toBlob(ok, 'image/png'));
-}
 const COLS = ['start', 'end', 'dist', 'moveSec', 'avg', 'vmax', 'gmax', 'tmax', 'bmin', 'wmax', 'wh', 'bstart', 'bend'];
 $('expCsv').onclick = async () => download('trajets-ix4.csv',
   [COLS.join(';'), ...(await allTrips()).map((x) => COLS.map((c) => (c === 'start' || c === 'end' ? new Date(x[c]).toISOString() : x[c] ?? '')).join(';'))].join('\n'), 'text/csv');

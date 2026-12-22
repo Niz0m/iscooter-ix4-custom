@@ -159,3 +159,22 @@ test('kilomètres par semaine : une barre par semaine, détail au toucher', asyn
   const h = await page.locator('#weeks i').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().height)));
   expect(h[10]).toBeGreaterThan(60); expect(Math.abs(h[11] / h[10] - 0.4)).toBeLessThan(0.05); // hauteur proportionnelle
 });
+
+test('détail d\'un trajet : curseur, doigt sur une courbe, tracé coloré par la vitesse', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ix4.toured', 'true'));
+  await page.goto('./');
+  await page.evaluate(async () => {
+    const { addTrip, putSamples } = await import('/store.js'), start = Date.now() - 3600e3;
+    await putSamples(start, Array.from({ length: 101 }, (_, i) => [i * 2, i * 4, 90 - Math.floor(i / 20), 200 + i, 30, 10000 + i * 10, 20000 + i * 5])); // 0 → 40 km/h
+    await addTrip({ start, end: start + 200e3, last: start + 200e3, dist: 1, moveSec: 200, avg: 20, vmax: 40, gmax: 0, tmax: 30, bmin: 85, bstart: 90, wmax: 300, wh: 15 });
+  });
+  await goTab(page, 'trips'); await page.locator('#tripList button').first().click();
+  await expect(page.locator('#tdNow')).toContainText('40 km/h · 300 W · 85 %'); // au départ : l'instant le plus rapide
+  await expect(page.locator('#tdTrack polyline')).toHaveCount(5);
+  await page.locator('#tdAt').focus(); await page.keyboard.press('Home');
+  await expect(page.locator('#tdNow')).toContainText('0 km/h · 200 W · 90 %');
+  const b = await page.locator('.c-speed svg').boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await expect(page.locator('#tdNow')).toContainText('20 km/h · 250 W');
+  await expect(page.locator('#tdDot')).toHaveAttribute('visibility', 'visible');
+});

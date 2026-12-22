@@ -22,7 +22,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 ## À faire, par valeur pour l'utilisateur
 
-12. **Courbes d'un trajet** : toucher pour lire une valeur, tracé coloré selon la vitesse.
 13. **Trames coupées** : recoller une trame reçue en deux morceaux.
 14. **Nuit automatique** au coucher du soleil.
 15. **Alerte « Vitesse illisible »** : elle reste affichée jusqu'au rechargement après une seule trame abîmée.
@@ -42,6 +41,7 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 | 2026-12-22 | Point de route à voix haute : distance, batterie et autonomie tous les 1, 2, 5 ou 10 km. | Plus → Alertes → « Point de route à voix haute » : un exemple est lu tout de suite. |
 | 2026-12-22 | Kilomètres par semaine en barres, total depuis le début, coût de l'électricité. | onglet Trajets : toucher une barre. Plus → Affichage : le prix du kWh. |
 | 2026-12-22 | Compteur contre GPS : écart moyen en %, mesuré à vitesse stable. | rouler une minute à vitesse stable, dehors, écran allumé, puis Plus → Records. |
+| 2026-12-22 | Courbes d'un trajet à toucher, et tracé GPS coloré par la vitesse. | Trajets → un trajet : glisser le curseur, ou le doigt sur une courbe. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué
