@@ -10,6 +10,8 @@ export const LOCK_KMH = 3;
 // Préchauffage : ÉCO (25 km/h, accélération douce) tant que le moteur est sous WARM_C ; ensuite le profil choisi.
 // Sécurité : si la sonde ne monte pas (hiver), le profil est appliqué au bout de 10 min quand même.
 export const WARM_C = 30, WARM_MAX_MS = 10 * 60e3;
+// Liaison perdue plus longtemps que ça : c'est une nouvelle sortie, le préchauffage recommence.
+export const WARM_GAP_MS = 30 * 60e3;
 // Erreurs : message FR (tests) + clé stable pour la traduction dans l'app.
 const fail = (key, msg, vars) => Object.assign(new Error(msg), { key, vars });
 const LABEL = { vmax: 'Vitesse max', mode: 'Mode', cruise: 'Régulateur', kickStart: 'Démarrage', light: 'Phare', lock: 'Verrou' };
@@ -46,7 +48,8 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
   const blind = () => !sim() && state.speed == null;
   const refuse = (key, msg) => (blind() ? fail('waitData', 'Attends que la trottinette envoie ses données') : fail(key, msg));
   const boost = { end: 0, saved: null, doubt: false }; // doubt : départ raté, on ne sait pas ce que la trottinette a pris
-  const warm = { phase: 'off', since: 0 }; // off → warming → done (remis à off à la déconnexion)
+  // off → warming → done (remis à off à la déconnexion). keep : allure lente choisie pendant la chauffe, à garder ensuite.
+  const warm = { phase: 'off', since: 0, seen: 0, keep: false };
   const warmCfg = () => ({ on: false, profile: 'sport', ...get('warmup', {}) });
   let busy = false;
 
@@ -83,6 +86,10 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
     keep('boost', boost.saved);
     if (p.mode != null || p.vmax != null) boost.end = 1;
   }
+  // Choix fait dans l'appli pendant la chauffe : lent (≤ 25), il reste une fois le moteur chaud ; plus rapide, le profil prévu suivra.
+  function duringWarm(p) {
+    if (warm.phase === 'warming' && (p.mode != null || p.vmax != null)) warm.keep = (p.mode != null ? capFor(p) : p.vmax) <= BRIDAGE_KMH;
+  }
   // Appli fermée ou rechargée en plein Boost : la trottinette est restée en Sport 45. On reprend le retour aux réglages,
   // seulement s'il ne fait pas monter le plafond (sinon les réglages ont été changés entre-temps : on oublie).
   function resumeBoost() {
@@ -114,7 +121,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
           p = { mode: p.mode, vmax: p.vmax }; // démarrage/régulateur : seulement à l'arrêt
         }
         await applyRaw(p);
-        duringBoost(p);
+        duringBoost(p); duringWarm(p);
         setActive(p.key ?? null);
       });
     },
@@ -129,7 +136,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
         if (moving() && key !== 'light' && !lowering) throw refuse('stopFirst', 'Ralentis sous 20 km/h pour changer ce réglage');
         if (key === 'lock' && value && !sim() && (state.speed ?? 0) > LOCK_KMH) throw fail('lockStop', 'Arrête-toi avant de verrouiller');
         await set(key, value);
-        duringBoost({ [key]: value });
+        duringBoost({ [key]: value }); duringWarm({ [key]: value });
         setActive(null);
       });
     },
@@ -179,22 +186,31 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
       if (busy || !live) return null; // sans liaison : rien à écrire (repris à la reconnexion)
       resumeBoost();
       if (boost.end && (Date.now() > boost.end || danger)) { await this.stopBoost(); return danger ? 'Boost coupé (alerte)' : 'Fin du Boost'; }
-      if (danger && active() === 'extreme') { await this.apply({ ...PROFILES.sport, key: 'sport' }); return 'Extrême coupé (alerte) → Sport'; }
+      if (danger && active() === 'extreme' && capNow() != null) {
+        // Bouton de la trottinette déjà sur un mode plus lent : ne surtout pas remonter à 40.
+        if (!(capFor(clamp(PROFILES.sport)) < capNow())) { setActive(null); return null; }
+        await this.apply({ ...PROFILES.sport, key: 'sport' }); return 'Extrême coupé (alerte) → Sport';
+      }
       if (bridage() && bridageBroken() && !boost.end) { await this.setBridage(true); return 'Bridage ré-appliqué'; }
       return fresh ? this.warmTick({ danger }) : null; // vitesse inconnue : on ne fait que baisser, jamais monter
     },
 
     /** Préchauffage moteur (appelé par tick). */
     async warmTick({ danger = false } = {}) {
-      const cfg = warmCfg(), temp = state.motorTemp;
-      if (!cfg.on || temp == null || warm.phase === 'done' || boost.end) return null;
+      const cfg = warmCfg(), temp = state.motorTemp, cap = capNow(), now = Date.now();
+      if (now - warm.seen > WARM_GAP_MS) warm.phase = 'off';
+      warm.seen = now;
+      if (!cfg.on || temp == null || cap == null || warm.phase === 'done' || boost.end) return null;
       if (warm.phase === 'off') {
         if (temp >= WARM_C) { warm.phase = 'done'; return null; } // déjà chaud
-        warm.phase = 'warming'; warm.since = Date.now();
+        warm.phase = 'warming'; warm.since = now; warm.keep = false;
+        if (cap < BRIDAGE_KMH) return null; // déjà plus lent qu'ÉCO : ne pas remonter à 25
         await run(() => applyRaw({ mode: 1 }));
         return 'Préchauffage';
       }
-      if (temp >= WARM_C || Date.now() - warm.since > WARM_MAX_MS) {
+      if (temp >= WARM_C || now - warm.since > WARM_MAX_MS) {
+        // Allure lente choisie entre-temps, dans l'appli ou au bouton de la trottinette : on n'accélère pas à la place du pilote.
+        if (warm.keep || (state.mode !== 1 && cap <= BRIDAGE_KMH)) { warm.phase = 'done'; return null; }
         const key = cfg.profile === 'extreme' && danger ? 'sport' : cfg.profile;
         let p = clamp({ ...(PROFILES[key] ?? PROFILES.sport) });
         if (moving()) p = { mode: p.mode, vmax: p.vmax }; // démarrage/régulateur : seulement à l'arrêt
@@ -202,7 +218,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
         warm.phase = 'done'; setActive(key);
         return 'Moteur chaud';
       }
-      if (capNow() > BRIDAGE_KMH) { await run(() => applyRaw({ mode: 1 })); return 'Préchauffage ré-appliqué'; }
+      if (cap > BRIDAGE_KMH) { await run(() => applyRaw({ mode: 1 })); return 'Préchauffage ré-appliqué'; }
       return null;
     },
   };

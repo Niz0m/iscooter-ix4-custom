@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFrame } from '../app/protocol.js';
-import { makeControl, PROFILES } from '../app/control.js';
+import { makeControl, PROFILES, WARM_MAX_MS, WARM_GAP_MS } from '../app/control.js';
 
 function fake({ ignore = [] } = {}) {
   const state = { speed: 0, mode: 0, vmax: 25, cruise: false, kickStart: false, light: false, locked: false };
@@ -286,4 +286,46 @@ test('démo quittée pendant le départ du Boost : plus rien à défaire, pas d\
   let demo = true; const c = makeControl({ state: { speed: 0, mode: 1, vmax: 30, kickStart: true }, write: async () => {}, sim: () => demo, storage: { getItem: () => null, setItem() {} }, delay: () => new Promise((r) => setTimeout(r, 1)), timeout: 20 });
   const start = c.startBoost(30); c.forget(); demo = false; await assert.rejects(start);
   assert.equal(c.boost.end, 0); assert.equal(await c.tick({}), null);
+});
+
+test('préchauffage : une allure lente choisie entre-temps reste une fois le moteur chaud', async () => {
+  const cold = () => { const f = fake(); Object.assign(f.state, { mode: 1, vmax: 30, motorTemp: 18 }); f.c.setWarmup({ on: true, profile: 'sport' }); return f; };
+  const hot = async ({ state, c }) => { state.motorTemp = 31; assert.equal(await c.tick(), null); assert.equal(c.warm.phase, 'done'); };
+  let f = cold(); await f.c.tick(); await f.c.apply({ ...PROFILES.pluie, key: 'pluie' }); // profil lent dans l'appli
+  await hot(f); assert.deepEqual([f.state.mode, f.state.vmax], [0, 15]);
+  f = cold(); await f.c.tick(); f.state.mode = 0; // bouton de la trottinette
+  await hot(f); assert.equal(f.state.mode, 0);
+  f = cold(); await f.c.tick(); await f.c.setOne('vmax', 20); // vitesse max baissée
+  await hot(f); assert.deepEqual([f.state.mode, f.state.vmax], [1, 20]);
+  f = cold(); await f.c.tick(); await f.c.apply(PROFILES.pluie); await f.c.apply(PROFILES.sport); // puis un choix rapide : le profil prévu suivra
+  assert.match(await f.c.tick(), /ré-appliqué/);
+  f.state.motorTemp = 31; assert.match(await f.c.tick(), /Moteur chaud/); assert.deepEqual([f.state.mode, f.state.vmax], [3, 40]);
+});
+
+test('préchauffage : au départ, un mode plus lent qu\'ÉCO n\'est pas remonté', async () => {
+  for (const [mode, vmax] of [[0, 45], [3, 15]]) {
+    const { state, sent, c } = fake();
+    Object.assign(state, { mode, vmax, motorTemp: 18 }); c.setWarmup({ on: true, profile: 'sport' });
+    assert.equal(await c.tick(), null); assert.deepEqual([c.warm.phase, sent.length], ['warming', 0]);
+    state.motorTemp = 31; assert.equal(await c.tick(), null); assert.deepEqual([state.mode, state.vmax, sent.length], [mode, vmax, 0]);
+  }
+  const { state, sent, c } = fake();
+  Object.assign(state, { mode: null, motorTemp: 18 }); c.setWarmup({ on: true, profile: 'sport' });
+  assert.equal(await c.tick(), null); assert.deepEqual([c.warm.phase, sent.length], ['off', 0]); // mode pas encore lu : on attend
+});
+
+test('préchauffage : recommence après une longue coupure, pas après une petite', async () => {
+  const { state, c } = fake();
+  Object.assign(state, { mode: 1, motorTemp: 18 }); c.setWarmup({ on: true, profile: 'sport' });
+  await c.tick(); c.warm.since -= WARM_MAX_MS + 1; assert.match(await c.tick(), /Moteur chaud/); // hiver : 10 min sans chauffer
+  c.warm.seen -= 5 * 60e3; assert.equal(await c.tick(), null); assert.equal(state.mode, 3);
+  c.warm.seen -= WARM_GAP_MS + 1; assert.equal(await c.tick(), 'Préchauffage'); assert.equal(state.mode, 1);
+});
+
+test('Extrême et alerte : trottinette déjà passée sur un mode plus lent, rien n\'est envoyé', async () => {
+  const { state, sent, c } = fake();
+  await c.apply({ ...PROFILES.extreme, key: 'extreme' });
+  state.mode = 0; state.speed = 14; const n = sent.length;
+  assert.equal(await c.tick({ danger: true }), null); assert.equal(state.mode, 0);
+  state.speed = 30; assert.equal(await c.tick({ danger: true }), null); assert.equal(sent.length, n);
 });
