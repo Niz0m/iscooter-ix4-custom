@@ -177,7 +177,8 @@ export function tripStale(tr, now) {
 }
 // Fiche d'historique : fin = dernier moment en mouvement, moyenne sur le temps en mouvement.
 export function finishTrip(tr, end = lastMove(tr)) {
-  return { ...tr, end, avg: tr.moveSec ? tr.dist / (tr.moveSec / 3600) : 0 };
+  const x = { ...tr, end, avg: tr.moveSec ? tr.dist / (tr.moveSec / 3600) : 0 };
+  delete x.ctr; return x; // repère du compteur : inutile une fois le trajet fini
 }
 
 // Jour « AAAA-MM-JJ » à l'heure du téléphone (toISOString donne le jour UTC : déjà demain le soir en Guadeloupe).
