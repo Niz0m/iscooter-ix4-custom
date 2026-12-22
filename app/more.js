@@ -1,11 +1,12 @@
-// Onglet Plus : préférences, pneus (rappels), profils d'affichage (style).
-import { $, ls, haptic, reduceMotion, download } from './util.js';
-import { APP_VERSION, S, st, prefs, capacity, savePrefs, U, nf, spd, dst, pressTxt, hooks } from './state.js';
-import { cache, toast, banner, closeBanner, confirm2, say } from './ui.js';
+// Onglet Plus : préférences, profils d'affichage (style), sauvegarde, santé de la batterie.
+import { $, ls, reduceMotion, download } from './util.js';
+import { APP_VERSION, S, st, prefs, capacity, savePrefs, U, nf, spd, hooks } from './state.js';
+import { cache, toast, confirm2, say } from './ui.js';
 import { t, lang, setLang } from './i18n.js';
-import { UNITS, toPress, fromPress, TIRE_PROFILES, REMIND_DAYS, tireDue, hexRgb, rgbHex, lum, contrast, readable, localDay } from './calc.js';
+import { UNITS, TIRE_PROFILES, REMIND_DAYS, hexRgb, rgbHex, lum, contrast, readable, localDay } from './calc.js';
 import { ctl } from './link.js';
-import { currentTemp, renderWake } from './sensors.js';
+import { renderWake } from './sensors.js';
+import { renderCare } from './care.js';
 import { forgetPlaces } from './park.js';
 import { drawGauge, startSweep } from './dash.js';
 import { allTrips, addTrip, getSamples, putSamples } from './store.js';
@@ -18,10 +19,7 @@ export function buildPrefs() {
   $('langSel').value = lang; $('unitSel').value = U(); $('battSel').value = String(prefs.battLow);
   $('overSel').innerHTML = `<option value="0">${t('pref.off')}</option>` + [25, 30, 35, 40, 45].map((v) => `<option value="${v}">${nf(spd(v))} ${UNITS[U()].speed}</option>`).join('');
   $('overSel').value = String(prefs.over); $('soundSel').value = prefs.sound;
-  $('tireProf').value = prefs.tireProf;
-  $('tireDays').innerHTML = REMIND_DAYS.map((d) => `<option value="${d}">${t('tire.days', { d })}</option>`).join('');
-  $('tireDays').value = String(prefs.tireDays);
-  renderTires(); renderWake(); buildStyle(); renderBackup();
+  renderCare(); renderWake(); buildStyle(); renderBackup();
 }
 $('langSel').onchange = async (e) => { prefs.lang = e.target.value; savePrefs(); await setLang(prefs.lang); hooks.afterLang(); };
 $('unitSel').onchange = (e) => { prefs.units = e.target.value; savePrefs(); drawGauge(); buildPrefs(); };
@@ -30,39 +28,6 @@ $('gpsChk').onchange = (e) => { prefs.gpsTrace = e.target.checked; savePrefs(); 
 $('battSel').onchange = (e) => { prefs.battLow = +e.target.value; savePrefs(); };
 $('overSel').onchange = (e) => { prefs.over = +e.target.value; savePrefs(); };
 $('soundSel').onchange = (e) => { prefs.sound = e.target.value; savePrefs(); say(t('say.test')); };
-$('tireProf').onchange = (e) => { prefs.tireProf = e.target.value; savePrefs(); renderTires(); };
-$('tireDays').onchange = (e) => { prefs.tireDays = +e.target.value; savePrefs(); renderTires(); };
-
-/* ---------------- pneus ---------------- */
-function renderTires() {
-  const p = TIRE_PROFILES[prefs.tireProf], tr = ls.get('tires', {});
-  $('tireTarget').textContent = t('tire.target', { p: pressTxt(p) });
-  $('tireIn').step = U() === 'imperial' ? '1' : '0.1';
-  $('tireIn').placeholder = nf(toPress(p.min, U()), U() === 'imperial' ? 0 : 1);
-  $('tireLast').textContent = tr.last ? t('tire.lastTxt', { d: new Date(tr.last).toLocaleDateString(lang), p: tr.bar ? `${nf(toPress(tr.bar, U()), U() === 'imperial' ? 0 : 1)} ${UNITS[U()].press}` : '—' }) : t('tire.never');
-}
-function tireChecked(value) {
-  const v = parseFloat(String(value).replace(',', '.'));
-  const bar = Number.isFinite(v) && v > 0 ? fromPress(v, U()) : TIRE_PROFILES[prefs.tireProf].min;
-  ls.put('tires', { last: Date.now(), bar, odoAt: S.odo ?? null }); renderTires(); toast(t('tire.thanks')); haptic(20);
-}
-$('tireOk').onclick = () => tireChecked($('tireIn').value);
-export function tireBanners() {
-  // Premier lancement : le premier rappel vient le lendemain (pas de bannière avant même d'avoir vu l'appli).
-  if (!ls.get('tires', null)) ls.put('tires', { last: Date.now() - (prefs.tireDays - 1) * 86400e3 });
-  const tr = ls.get('tires', {}), due = tireDue({ last: tr.last ?? 0, days: prefs.tireDays, temp: currentTemp().t, odo: S.odo, odoAt: tr.odoAt });
-  const p = TIRE_PROFILES[prefs.tireProf];
-  if (due.pressure && !banner.has('tire')) {
-    banner('tire', `<p><b>${t('tire.bannerT')}</b> ${t('tire.bannerX', { p: pressTxt(p) })}</p>
-      <div class="field"><label for="tireBIn">${t('tire.measured')} (${UNITS[U()].press})</label><input id="tireBIn" type="number" inputmode="decimal" step="${U() === 'imperial' ? 1 : 0.1}" placeholder="${nf(toPress(p.min, U()), U() === 'imperial' ? 0 : 1)}"></div>
-      <div class="actions"><button class="btn primary" type="button" data-ok>${t('tire.ok')}</button><button class="btn ghost" type="button" data-later>${t('btn.later')}</button></div>`,
-    (el) => { el.querySelector('[data-ok]').onclick = () => { tireChecked(el.querySelector('input').value); closeBanner('tire'); }; }, 'warn');
-  }
-  if (due.tread && !banner.has('tread')) {
-    banner('tread', `<p>${t('tire.tread', { km: nf(dst(500)), u: UNITS[U()].dist })}</p><div class="actions"><button class="btn primary" type="button" data-ok>${t('tire.treadOk')}</button><button class="btn ghost" type="button" data-later>${t('btn.later')}</button></div>`,
-      (el) => { el.querySelector('[data-ok]').onclick = () => { ls.put('tires', { ...ls.get('tires', {}), odoAt: S.odo }); closeBanner('tread'); }; }, 'warn');
-  }
-}
 
 /* ---------------- profils de conducteur (onglet Plus → Style) ---------------- */
 // Un profil = un type de conducteur : quelles tuiles, dans quel ordre, quelle disposition, quelles couleurs.
@@ -133,7 +98,7 @@ confirm2($('styleReset'), () => { sty = { ...STYLE0 }; saveStyle(); toast(t('sty
 applyStyle();
 
 /* ---------------- sauvegarde / restauration ---------------- */
-const BAK_KEYS = ['prefs', 'style', 'custom', 'gcal', 'tires', 'records', 'chronoLast', 'cons', 'capa', 'battR']; // jamais les réglages de la trottinette
+const BAK_KEYS = ['prefs', 'style', 'custom', 'gcal', 'tires', 'care', 'records', 'chronoLast', 'cons', 'capa', 'battR']; // jamais les réglages de la trottinette
 async function saveBackup() {
   const data = Object.fromEntries(BAK_KEYS.map((k) => [k, ls.get(k, null)]).filter(([, v]) => v != null)), samples = {};
   let trips; try { trips = await allTrips(true); } catch { return toast(t('bak.err.read')); } // jamais un fichier sans trajets présenté comme une sauvegarde

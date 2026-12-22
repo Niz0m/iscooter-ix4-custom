@@ -8,6 +8,7 @@ import { t } from './i18n.js';
 import { capOf, parseFrame, decodeReport, decodeLimits, hex } from './protocol.js';
 import { makeChrono, makeDoubleTap, UNITS, localDay } from './calc.js';
 import { ctl, writeOk, act, readLimits, alive } from './link.js';
+import { noteOdo } from './care.js';
 import { rangeNow } from './range.js';
 import { onSpeed, onPower } from './trip.js';
 
@@ -79,7 +80,7 @@ export function onFrame(u8) {
   if (r.motorTemp != null) trip.tmax = Math.max(trip.tmax ?? -99, r.motorTemp);
   if (r.battery != null) { trip.bmin = Math.min(trip.bmin ?? 999, r.battery); if (trip.bend == null || ((S.power ?? 0) < 100 && Date.now() - (trip.last ?? Date.now()) < 60e3)) trip.bend = r.battery; } // niveau réel : lu sans effort du moteur (en pleine accélération, il plonge), et pas après une recharge
   if (r.power != null) trip.wmax = Math.max(trip.wmax, r.power);
-  if (r.odo != null) { const tr = ls.get('tires', {}); if (real() && tr.last && tr.odoAt == null) ls.put('tires', { ...tr, odoAt: r.odo }); }
+  if (r.odo != null && real()) noteOdo(r.odo);
 }
 
 /* ---------------- enregistreur de trames (pour l'analyse) ---------------- */

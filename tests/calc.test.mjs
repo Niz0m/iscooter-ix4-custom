@@ -57,10 +57,9 @@ test('pneus : loi des gaz parfaits et rappels', () => {
   near(C.pressureAt(3.0, 20, 0), 2.73, 0.01); // -20 °C → -0,27 bar
   near(C.pressureAt(2.9, 20, 20), 2.9, 1e-9);
   const day = 86400e3, now = 100 * day;
-  assert.deepEqual(C.tireDue({ last: now - 10 * day, days: 14, temp: 15, now }), { pressure: false, tread: false, effDays: 14 });
+  assert.deepEqual(C.tireDue({ last: now - 10 * day, days: 14, temp: 15, now }), { pressure: false, effDays: 14 });
   assert.equal(C.tireDue({ last: now - 10 * day, days: 14, temp: 2, now }).pressure, true); // hiver : 7 j
   assert.equal(C.tireDue({ last: now, days: 7, temp: -5, now }).effDays, 7);
-  assert.equal(C.tireDue({ last: now, odo: 1350, odoAt: 842, now }).tread, true);
 });
 
 // Trames toutes les ~330 ms (fréquence mesurée sur la vraie iX4).
@@ -146,4 +145,15 @@ test('température de saison : 26 °C sous les tropiques, normales de métropole
   assert.equal(C.seasonalTemp(11, C.guessLat('America/Guadeloupe')), 26);
   assert.equal(C.seasonalTemp(11, C.guessLat('Europe/Paris')), 5);
   assert.equal(C.seasonalTemp(11, -34), 19); // hémisphère sud : saisons inversées
+});
+
+test('entretien : contrôles au kilomètre', () => {
+  const left = (c) => Object.fromEntries(C.careList(c).map((x) => [x.k, x.left]));
+  assert.ok(C.careList({}).every((x) => !x.due)); assert.deepEqual(left({}), { bolts: null, brakes: null, tread: null }); // compteur jamais lu
+  let c = C.careOdo({ items: { tread: { odo: 500 } } }, 842);
+  assert.deepEqual(left(c), { bolts: 300, brakes: 500, tread: 158 });
+  c = C.careOdo(c, 1142); assert.deepEqual(left(c), { bolts: 0, brakes: 200, tread: -142 });
+  c.items.tread = { at: 5, odo: null }; assert.equal(C.careList(c)[2].left, null); // fait, compteur pas encore lu
+  c = C.careOdo(c, 1143); assert.deepEqual(c.items.tread, { at: 5, odo: 1143 });
+  assert.deepEqual(left(C.careOdo(c, 3)), { bolts: 300, brakes: 500, tread: 500 }); // compteur remis à zéro
 });

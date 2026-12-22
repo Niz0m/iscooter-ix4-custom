@@ -146,3 +146,18 @@ test('retour : distance au point de départ, puis alerte quand l\'autonomie devi
   await page.locator('[data-help="help.range"]').click(); await page.locator('#homeBtn').click(); // « Je veux rentrer ici »
   await expect(page.locator('#alerts')).not.toContainText('retour', { timeout: 5000 });
 });
+
+test('entretien : contrôle à faire annoncé à l\'arrêt, noté, et la pression ne remet pas l\'usure à zéro', async ({ page }) => {
+  await page.addInitScript(() => { if (!localStorage.getItem('ix4.care')) localStorage.setItem('ix4.care', JSON.stringify({ odo: 700, items: { tread: { odo: 300 }, brakes: { odo: 700 }, bolts: { odo: 700 } } })); });
+  await page.goto('./'); await connect(page);
+  await page.evaluate(() => { location.hash = 'more'; });
+  await expect(page.locator('#careList .due')).toHaveCount(1); // compteur de la fausse trottinette : 842 km, soit 542 km depuis le dernier contrôle
+  await page.locator('#tireIn').fill('3'); await page.locator('#tireOk').click();
+  await expect(page.locator('#careList .due')).toContainText('Usure des pneus');
+  await page.reload();
+  const b = page.locator('.banner', { hasText: 'Contrôle à faire' }); await expect(b).toContainText('Usure des pneus', { timeout: 6000 });
+  await page.evaluate(() => { location.hash = 'dash'; }); await b.locator('[data-ok]').click();
+  await expect(page.locator('#careCard')).toBeInViewport({ ratio: 0.3 });
+  await page.locator('#careList .due button').click();
+  await expect(page.locator('#careList .due')).toHaveCount(0); await expect(b).toHaveCount(0);
+});

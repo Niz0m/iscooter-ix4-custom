@@ -38,7 +38,8 @@ Elle s'ouvre dans le navigateur, se connecte en **Bluetooth** sans compte, s'ins
 - **Chrono 0 → 45 km/h** automatique, au dixième (« 11,0 s »), dernier temps + record, mention « Mesuré par l'app (BLE) — précision ±0,2 s ».
 - **G-mètre** calibrable sur support incliné : point centré à l'arrêt, vert / orange / rouge avec halo, valeur « 0,3 G ».
 - **Alertes** : BATTERIE FAIBLE (10/15/20 %), bords de l'écran rouges en survitesse, moteur chaud, tension basse.
-- **Pneus** : valeur cible selon l'usage, rappel tous les 7/14/21/30 jours (plus souvent en hiver), contrôle d'usure tous les 500 km.
+- **Pneus** : valeur cible selon l'usage, rappel tous les 7/14/21/30 jours (plus souvent en hiver).
+- **Entretien** : visserie (300 km), freins et usure des pneus (500 km), d'après le compteur de la trottinette.
 - **7 profils de conducteur** (Plus → Style) : Écran de bord, Trajet quotidien, Balade & autonomie, Conduite sportive, Technique, Nuit, Plein soleil — chacun avec ses mesures, sa disposition et ses couleurs (voir « Profils de conducteur »). Couleur, halo, taille de jauge et tuiles réglables.
 - **Limitation 25 km/h discrète** : appui long 1 s sur le compteur = ÉCO + 25 km/h, écran sans rien au-dessus de 25 km/h ; 3 s pour la retirer.
 - **Écran toujours allumé** (bouton sur le compteur), **FR / EN**, **km/h ↔ mph, km ↔ miles, bar ↔ psi**.
@@ -79,7 +80,8 @@ It runs in the browser, connects over **Bluetooth** with no account, installs on
 - **Automatic 0 → 45 km/h timer** to a tenth of a second, last + best time, “Measured by the app (BLE) — accuracy ±0.2 s”.
 - **G-meter** that works on a tilted mount: centred dot at rest, green / orange / red with glow, “0.3 G” value.
 - **Alerts**: LOW BATTERY (10/15/20%), red screen edges on overspeed, hot motor, low voltage.
-- **Tyres**: target pressure by use, reminder every 7/14/21/30 days (more often in winter), tread check every 500 km.
+- **Tyres**: target pressure by use, reminder every 7/14/21/30 days (more often in winter).
+- **Maintenance**: bolts (300 km), brakes and tyre wear (500 km), from the scooter's odometer.
 - **7 rider profiles** (More → Style): Dashboard, Daily commute, Touring & range, Sport riding, Technical, Night, Bright sun — each with its own readings, layout and colours (see “Rider profiles”). Colour, glow, gauge size and tiles adjustable.
 - **Discreet 25 km/h limiter**: long-press the gauge 1 s = ECO + 25 km/h and a screen showing nothing above 25 km/h; 3 s to remove it.
 - **Keep screen on** toggle, **FR / EN**, **km/h ↔ mph, km ↔ miles, bar ↔ psi**.

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.4.0] — non publiée
 
 ### Added
+- Entretien : visserie tous les 300 km, freins et usure des pneus tous les 500 km, avec la date du dernier contrôle.
 - Autonomie apprise : l'appli mesure la capacité réelle de la batterie (énergie sortie par %) et la consommation dans chaque mode.
   L'aide de la tuile Autonomie donne la fourchette pour les 4 modes, et Plus → Batterie affiche la capacité mesurée.
 - Vais-je pouvoir rentrer ? La tuile Autonomie montre la distance de retour (1,3 fois la ligne droite) et l'appli prévient,
@@ -18,6 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
 
 ### Fixed
+- Contrôle d'usure des pneus : chaque vérification de pression le remettait à zéro, il ne venait presque jamais.
+- Rappels : jamais en roulant, et « Plus tard » veut dire demain, pas dans 10 minutes. Sans valeur tapée, aucune pression n'est inventée.
 - Détail d'un trajet : la batterie utilisée ne compte plus le creux passager d'une grosse accélération.
 - Trottinette muette alors que le Bluetooth reste ouvert : la dernière vitesse ne reste plus à l'écran. Après 2,5 s le compteur affiche
   « -- » et se grise ; après 8 s la liaison est refaite (3 essais au plus).
