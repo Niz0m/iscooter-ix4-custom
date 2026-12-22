@@ -242,13 +242,13 @@
 
   <div class="card">
     <div class="k"><span data-i18n="set.brid">Bridage 25 km/h (route)</span><button class="help" type="button" data-help="help.brid" data-i18n-aria="help.title" aria-label="Aide"><svg><use href="#i-help"/></svg></button></div>
-    <p class="note" data-i18n="set.bridTxt">Mode ÉCO + 25 km/h max, Boost et Extrême cachés, ré-appliqué si quelqu'un le change. Raccourci : appui long sur le compteur.</p>
+    <p class="note" data-i18n="set.bridTxt">Mode ÉCO + 25 km/h max. Boost, Race et Extrême retirés, remis tout seul si quelqu'un le change. Raccourci : appui long sur le compteur.</p>
     <p class="note warn" id="bridScoot" hidden data-i18n="set.bridScoot">La trottinette est déjà bridée sur elle-même.</p>
     <button id="bridBtn" class="btn" type="button" aria-pressed="false" data-i18n="set.bridOn">Activer le bridage</button>
   </div>
 
   <div class="card" id="boostCard">
-    <div class="k"><span>Boost</span><em data-i18n="set.boostSub">SPORT · 45 km/h · départ arrêté, puis retour auto</em></div>
+    <div class="k"><span>Boost</span><em data-i18n="set.boostSub">SPORT · vitesse la plus haute · départ arrêté, puis retour auto</em></div>
     <div class="row">
       <label class="sr" for="boostSec" data-i18n="set.boostDur">Durée du Boost</label>
       <select id="boostSec"><option value="15">15 s</option><option value="30" selected>30 s</option><option value="60">60 s</option></select>
@@ -259,7 +259,7 @@
 
   <div class="card" id="warmCard">
     <div class="k"><span data-i18n="set.warm">Préchauffage du moteur</span><em data-i18n="set.warmSub">ÉCO doux jusqu'à 30 °C, puis le profil choisi</em></div>
-    <p class="note" data-i18n="set.warmTxt">À chaque connexion, tant que le moteur est froid : mode ÉCO (25 km/h, accélération douce), Boost bloqué. À 30 °C (ou après 10 min) le profil choisi est appliqué et on peut dépasser 25 km/h.</p>
+    <p class="note" data-i18n="set.warmTxt">À chaque connexion, tant que le moteur est froid : mode ÉCO (accélération douce), Boost bloqué. À 30 °C (ou après 10 min) le profil choisi est appliqué et on peut rouler plus vite.</p>
     <div class="row">
       <label class="sr" for="warmProf" data-i18n="set.warmAfter">Profil une fois chaud</label>
       <select id="warmProf"></select>
@@ -268,7 +268,7 @@
   </div>
 
   <div class="card">
-    <div class="k"><label for="vmaxIn" data-i18n="set.vmax">Vitesse max en Sport</label><span><b id="vmaxOut">25</b> km/h</span></div>
+    <div class="k"><label for="vmaxIn" data-i18n="set.vmax">Vitesse max en Sport</label><b id="vmaxOut">25 km/h</b></div>
     <p class="note" id="vmaxTxt">Ne joue qu'en mode SPORT. Marche (15), Éco (25) et Race (35) ont un plafond fixe.</p>
     <input id="vmaxIn" type="range" min="1" max="45" value="25">
     <button id="vmaxApply" class="btn" type="button" data-i18n="btn.apply">Appliquer</button>
@@ -335,7 +335,7 @@
 <!-- ===== PLUS ===== -->
 <section id="v-more" class="view" hidden>
   <h2 class="ltitle" data-i18n="nav.more">Plus</h2>
-  <nav class="menu" aria-label="Plus">
+  <nav class="menu" data-i18n-aria="nav.more" aria-label="Plus">
     <button type="button" data-goto="prefCard"><svg><use href="#i-sun"/></svg><b data-i18n="pref.title">Affichage</b><small data-i18n="menu.pref">langue · unités · écran</small></button>
     <button type="button" data-goto="alertCard"><svg><use href="#i-warn"/></svg><b data-i18n="pref.alerts">Alertes</b><small data-i18n="menu.alerts">batterie · survitesse</small></button>
     <button type="button" data-goto="bhCard"><svg><use href="#i-batt"/></svg><b data-i18n="menu.bh">Batterie</b><small data-i18n="menu.bhSub">santé · estimation</small></button>

@@ -1,6 +1,6 @@
 // Trames reçues : décodage, contrôles de cohérence, chrono 0 → 45 et records, double appui Boost, enregistreur.
 import { $, ls, haptic, download } from './util.js';
-import { S, st, records, prefs, ble, real, linked, danger, nf, spd, dst, U, ALERT } from './state.js';
+import { S, st, records, prefs, ble, real, linked, danger, nf, spd, dst, U, ALERT, hooks } from './state.js';
 import { makeAlerter, makeMilestones, makeBurst } from './alerts.js';
 import { makeResistance, addDay } from './battery.js';
 import { set, toast, say, speak } from './ui.js';
@@ -15,6 +15,7 @@ import { onSpeed, onPower } from './trip.js';
 
 export const chrono = makeChrono();
 const tap = makeDoubleTap();
+hooks.forgetRun = () => { chrono.reset(); tap.reset(); };
 const alerter = makeAlerter(), milestones = makeMilestones();
 // Santé batterie (estimation, lecture seule) : résistance interne mesurée pendant les accélérations, vraie trottinette seulement.
 export const battR = { live: makeResistance(), day: null, today: [] };
@@ -83,8 +84,9 @@ export function onFrame(u8) {
   if (steady && r.speed != null) feedChrono(now, r.speed);
   feedBattery(now, r);
   const { back, far } = rangeNow(now);
-  if (linked()) for (const k of alerter({ ...S, back: back == null ? null : far, battLow: prefs.battLow, over: prefs.over, warn: ALERT.tempWarn, hot: ALERT.tempHot }, Date.now()))
-    say(t('say.' + k, { b: nf(S.battery), v: `${nf(spd(prefs.over))} ${UNITS[U()].speed}`, t: nf(S.motorTemp), d: `${nf(dst(back))} ${UNITS[U()].dist}` }), { strong: k === 'hot' });
+  const news = !linked() ? [] : alerter({ ...S, back: back == null ? null : far, battLow: prefs.battLow, over: prefs.over, warn: ALERT.tempWarn, hot: ALERT.tempHot }, Date.now());
+  // Plusieurs alertes dans la même trame : un seul message, la plus grave d'abord.
+  if (news.length) say(['hot', 'warm', 'over', 'batt', 'back'].filter((k) => news.includes(k)).map((k) => t('say.' + k, { b: nf(S.battery), v: `${nf(spd(prefs.over))} ${UNITS[U()].speed}`, t: nf(S.motorTemp), d: `${nf(dst(back))} ${UNITS[U()].dist}` })).join('. '), { strong: news.includes('hot') });
   const trip = st.trip, round = linked() && r.speed != null ? milestones(dst(trip.dist), prefs.sayEvery, trip, U()) : null;
   if (round) speak(trackTxt(round, rangeNow(now).r), { polite: true });
   if (r.motorTemp != null) trip.tmax = Math.max(trip.tmax ?? -99, r.motorTemp);
@@ -103,5 +105,5 @@ $('recBtn').onclick = () => {
 setInterval(() => { if (!$('v-more').hidden) set('raw', rawLog.join('\n')); }, 1000);
 
 /* ---------------- saisie manuelle ---------------- */
-$('manSpeed').oninput = (e) => { feedChrono(performance.now() - 1, S.speed ?? 0); S.speed = +e.target.value; set('manSpeedV', e.target.value); feedChrono(performance.now(), S.speed); };
+$('manSpeed').oninput = (e) => { feedChrono(performance.now() - 1, S.speed ?? 0); S.speed = +e.target.value; set('manSpeedV', nf(spd(S.speed))); feedChrono(performance.now(), S.speed); };
 $('manBatt').oninput = (e) => { S.battery = +e.target.value; set('manBattV', e.target.value); };

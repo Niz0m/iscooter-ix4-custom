@@ -25,7 +25,7 @@ export function buildPrefs() {
   renderCare(); renderWake(); buildStyle(); renderBackup();
 }
 $('langSel').onchange = async (e) => { prefs.lang = e.target.value; savePrefs(); await setLang(prefs.lang); hooks.afterLang(); };
-$('unitSel').onchange = (e) => { prefs.units = e.target.value; savePrefs(); drawGauge(); buildPrefs(); };
+$('unitSel').onchange = (e) => { prefs.units = e.target.value; savePrefs(); drawGauge(); buildPrefs(); hooks.redoCareBanners(); };
 $('gpsChk').checked = prefs.gpsTrace !== false;
 $('gpsChk').onchange = (e) => { prefs.gpsTrace = e.target.checked; savePrefs(); if (!prefs.gpsTrace) forgetPlaces(); };
 $('battSel').onchange = (e) => { prefs.battLow = +e.target.value; savePrefs(); };

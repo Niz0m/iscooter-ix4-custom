@@ -30,6 +30,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
 
 ### Fixed
+- Réglage ou Boost lancé en démo : abandonné si la vraie trottinette revient au même moment, il ne part jamais vers elle.
+- Boost interrompu par la fermeture de l'appli, puis mode plus lent choisi au bouton : la vitesse max d'avant revient quand même, au lieu de rester à 45.
+- Vitesses en mph dans l'onglet Trottinette et la consommation de l'aide Autonomie, quand l'appli est en miles.
+- Petit écran ou grand texte : les pages ne débordent plus de côté. Un seul rappel (pneus ou entretien) à la fois.
+- Limitation 25 km/h : les profils affichent le plafond vraiment appliqué, 25 et plus 40.
+- Alertes vocales : deux alertes en même temps sont lues toutes les deux, la plus grave d'abord.
 - Démo ou saisie manuelle pendant une reconnexion : la vraie trottinette reprend la main, rien d'inventé n'entre dans le trajet ni les records.
 - Chrono : un gel de la liaison de plus de 0,8 s annule l'essai, au lieu de donner un temps trop beau.
 - Préchauffage et coupure d'Extrême : la vitesse ne remonte plus si un mode plus lent a été choisi entre-temps.

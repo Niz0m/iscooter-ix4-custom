@@ -35,7 +35,10 @@ const KEYS_SPORT = ['vmax', 'mode', 'cruise', 'kickStart'];
 
 export function makeControl({ state, write, storage, sim = () => false, delay = (ms) => new Promise((r) => setTimeout(r, ms)), timeout = 3000 }) {
   let queue = Promise.resolve();
-  const send = (frame) => (queue = queue.catch(() => {}).then(() => write(frame)));
+  // Démo commencée ou quittée : `era` change, et un réglage encore en cours s'arrête là. Il ne finit jamais sur l'autre trottinette.
+  let era = 0;
+  const same = (e) => { if (e !== era) throw fail('demoEnd', 'Démo terminée : réglage abandonné'); };
+  const send = (frame, e = era) => (queue = queue.catch(() => {}).then(() => { same(e); return write(frame); }));
   const get = (k, d) => { try { return JSON.parse(storage.getItem('ix4.' + k)) ?? d; } catch { return d; } };
   const put = (k, v) => storage.setItem('ix4.' + k, JSON.stringify(v));
   // Démo : rien de ce qui décrit la VRAIE trottinette (origine, profil actif, Boost à défaire) n'est lu ni écrit.
@@ -50,6 +53,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
   const boost = { end: 0, saved: null, doubt: false }; // doubt : départ raté, on ne sait pas ce que la trottinette a pris
   // off → warming → done (remis à off à la déconnexion). choice : réglage fait par le pilote pendant la chauffe.
   const warm = { phase: 'off', since: 0, seen: 0, choice: null };
+  let realWarm = null;
   const warmCfg = () => ({ on: false, profile: 'sport', ...get('warmup', {}) });
   let busy = false;
 
@@ -59,8 +63,11 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
   }
   async function set(key, value, force = false) { // force : envoyé même si l'état lu dit que c'est déjà bon (il peut être en retard)
     if (!force && CONFIRM[key](state, value)) return;
+    const e = era;
     await send(CMD[key](value)); // CMD lève une erreur si la valeur est hors liste blanche
-    if (!(await waitFor(() => CONFIRM[key](state, value)))) throw fail('notConfirmed', `${LABEL[key]} : non confirmé par la trottinette`, { what: key });
+    const ok = await waitFor(() => e !== era || CONFIRM[key](state, value));
+    same(e);
+    if (!ok) throw fail('notConfirmed', `${LABEL[key]} : non confirmé par la trottinette`, { what: key });
   }
   const bridage = () => get('bridage', false);
   // Bridé : Race (35 fixe) interdit → Éco ; vitesse max ≤ 25 pour que le bouton Sport reste à 25.
@@ -91,6 +98,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
     if (warm.phase !== 'warming' || (p.mode == null && p.vmax == null)) return;
     warm.choice = { ...(p.mode != null && p.vmax != null ? null : warm.choice) };
     for (const k of ['mode', 'vmax']) if (p[k] != null) warm.choice[k] = p[k];
+    keep('warmChoice', { ...warm.choice, at: Date.now() }); // appli rechargée pendant la chauffe : le choix reste
   }
   // Profil prévu une fois chaud, jamais plus rapide que ce que le pilote a choisi entre-temps.
   function afterWarm(key) {
@@ -105,16 +113,22 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
     if (boost.end || sim()) return;
     const saved = get('boost', null);
     if (!saved || state.mode == null || state.vmax == null) return;
-    if (capFor(saved) <= capNow()) { boost.saved = saved; boost.end = 1; } else put('boost', null);
+    // Bouton passé sur un mode plus lent : la vitesse max reste à défaire, sinon le bouton Sport donnerait 45 (stopBoost garde le mode lent).
+    if (capFor(saved) <= capNow() || (state.mode !== 3 && saved.vmax < state.vmax)) { boost.saved = saved; boost.end = 1; } else put('boost', null);
   }
-  async function applyRaw(p, force) { for (const k of (p.mode === 3 ? KEYS_SPORT : KEYS)) if (p[k] != null) await set(k, p[k], force); }
+  async function applyRaw(p, force) { const e = era; for (const k of (p.mode === 3 ? KEYS_SPORT : KEYS)) if (p[k] != null) { same(e); await set(k, p[k], force); } }
 
   return {
-    send, set, moving, bridage, boost, warm, warmCfg,
+    send, set, moving, bridage, clamp, boost, warm, warmCfg,
     setWarmup(cfg) { put('warmup', cfg); if (!cfg.on) warm.phase = 'off'; },
     warmReset() { warm.phase = 'off'; },
     /** Début ou fin de démo : l'état en mémoire ne passe jamais de la démo à la vraie trottinette (ni l'inverse). */
-    forget() { boost.end = 0; boost.saved = null; boost.doubt = false; warm.phase = 'off'; simActive = null; },
+    forget(starting = false) {
+      era++; boost.end = 0; boost.saved = null; boost.doubt = false; simActive = null;
+      if (starting) realWarm = { ...warm }; // préchauffage réel mis de côté pendant la démo
+      Object.assign(warm, starting ? { phase: 'off', choice: null } : realWarm ?? { phase: 'off' });
+      if (!starting) realWarm = null;
+    },
     snapshot: () => ({ mode: state.mode, vmax: state.vmax, cruise: state.cruise, kickStart: state.kickStart }),
     /** Sauvegarde les réglages d'origine (une seule fois). */
     saveOrigin() { if (!sim() && !get('origin', null) && state.vmax != null && state.mode != null) put('origin', this.snapshot()); return get('origin', null); },
@@ -218,12 +232,14 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
       if (!cfg.on || temp == null || cap == null || warm.phase === 'done' || boost.end) return null;
       if (warm.phase === 'off') {
         if (temp >= WARM_C) { warm.phase = 'done'; return null; } // déjà chaud
-        warm.phase = 'warming'; warm.since = now; warm.choice = null;
+        warm.phase = 'warming'; warm.since = now;
+        const c = sim() ? null : get('warmChoice', null); warm.choice = c && now - c.at < WARM_GAP_MS ? { mode: c.mode, vmax: c.vmax } : null;
         if (cap < BRIDAGE_KMH) return null; // déjà plus lent qu'ÉCO : ne pas remonter à 25
         try { await run(() => applyRaw({ mode: 1 })); } catch (e) { warm.phase = 'off'; throw e; } // pas reçu : réessayé au prochain passage
         return 'Préchauffage';
       }
       if (temp >= WARM_C || now - warm.since > WARM_MAX_MS) {
+        keep('warmChoice', null); // chauffe finie : ce choix ne revient pas à la prochaine connexion
         // Mode lent choisi entre-temps, dans l'appli ou au bouton de la trottinette : on n'accélère pas à la place du pilote.
         if (state.mode !== 1 && cap <= BRIDAGE_KMH) { warm.phase = 'done'; return null; }
         const key = cfg.profile === 'extreme' && danger ? 'sport' : cfg.profile;

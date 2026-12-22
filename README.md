@@ -36,13 +36,13 @@ Elle s'ouvre dans le navigateur, se connecte en **Bluetooth** sans compte, s'ins
 ### Fonctions
 - **Compteur** : vitesse en très grand, vitesse max du trajet (s'illumine quand tu la bats), badge **Record** si tu dépasses ton record de tous les temps.
 - **Batterie et autonomie** : fourchette « ≈ 22–28 km » qui tient compte du **froid** (météo locale ou dernière mesure, sinon saison), de ta conduite récente (Wh/km) et de la **pression des pneus**. Un « ? » explique le calcul.
-- **Chrono 0 → 45 km/h** automatique, au dixième (« 11,0 s »), dernier temps + record, mention « Mesuré par l'app (BLE) — précision ±0,2 s ».
+- **Chrono 0 → 45 km/h** automatique, au dixième (« 11,0 s »), dernier temps + record. Mesuré avec les données Bluetooth, précision ±0,2 s.
 - **G-mètre** calibrable sur support incliné : point centré à l'arrêt, vert / orange / rouge avec halo, valeur « 0,3 G ».
 - **Alertes** : BATTERIE FAIBLE (10/15/20 %), bords de l'écran rouges en survitesse, moteur chaud, tension basse.
 - **Pneus** : valeur cible selon l'usage, rappel tous les 7/14/21/30 jours (plus souvent en hiver).
 - **Entretien** : visserie (300 km), freins et usure des pneus (500 km), d'après le compteur de la trottinette.
 - **7 profils de conducteur** (Plus → Style) : Écran de bord, Trajet quotidien, Balade & autonomie, Conduite sportive, Technique, Nuit, Plein soleil — chacun avec ses mesures, sa disposition et ses couleurs (voir « Profils de conducteur »). Option : couleurs de nuit au coucher du soleil, sur n'importe quel profil. Couleur, halo, taille de jauge et tuiles réglables.
-- **Limitation 25 km/h discrète** : appui long 1 s sur le compteur = ÉCO + 25 km/h, écran sans rien au-dessus de 25 km/h ; 3 s pour la retirer.
+- **Limitation 25 km/h discrète** : appui long 1 s sur le compteur = ÉCO + 25 km/h, compteur sans Boost, Race, Sport ni chrono ; 3 s pour la retirer.
 - **Écran toujours allumé** (bouton sur le compteur), **FR / EN**, **km/h ↔ mph, km ↔ miles, bar ↔ psi**.
 - **Réglages trottinette** : profils Pluie / Éco / Sport / Extrême / perso, Boost, bridage 25 km/h, chaque réglage relu sur la trottinette.
 - **Historique** des trajets (IndexedDB) avec export CSV / JSON, **démo** et **saisie manuelle** sans trottinette.
@@ -80,13 +80,13 @@ It runs in the browser, connects over **Bluetooth** with no account, installs on
 ### Features
 - **Dashboard**: huge speed readout, trip top speed (lights up while you beat it), **Record** badge above your all-time best.
 - **Battery & range**: a range like “≈ 22–28 km” that accounts for **cold weather** (local weather, last reading or season), your recent riding (Wh/km) and **tyre pressure**. A “?” explains the formula.
-- **Automatic 0 → 45 km/h timer** to a tenth of a second, last + best time, “Measured by the app (BLE) — accuracy ±0.2 s”.
+- **Automatic 0 → 45 km/h timer** to a tenth of a second, last + best time. Measured from the Bluetooth data, accuracy ±0.2 s.
 - **G-meter** that works on a tilted mount: centred dot at rest, green / orange / red with glow, “0.3 G” value.
 - **Alerts**: LOW BATTERY (10/15/20%), red screen edges on overspeed, hot motor, low voltage.
 - **Tyres**: target pressure by use, reminder every 7/14/21/30 days (more often in winter).
 - **Maintenance**: bolts (300 km), brakes and tyre wear (500 km), from the scooter's odometer.
 - **7 rider profiles** (More → Style): Dashboard, Daily commute, Touring & range, Sport riding, Technical, Night, Bright sun — each with its own readings, layout and colours (see “Rider profiles”). Optional night colours at sunset, on any profile. Colour, glow, gauge size and tiles adjustable.
-- **Discreet 25 km/h limiter**: long-press the gauge 1 s = ECO + 25 km/h and a screen showing nothing above 25 km/h; 3 s to remove it.
+- **Discreet 25 km/h limiter**: long-press the gauge 1 s = ECO + 25 km/h, dashboard without Boost, Race, Sport or the timer; 3 s to remove it.
 - **Keep screen on** toggle, **FR / EN**, **km/h ↔ mph, km ↔ miles, bar ↔ psi**.
 - **Scooter settings**: Rain / Eco / Sport / Extreme / custom profiles, Boost, 25 km/h limiter, every change read back from the scooter.
 - **Trip history** (IndexedDB) with CSV / JSON export, **demo** and **manual mode** without a scooter. **Auto-update** without reinstalling.
@@ -137,7 +137,7 @@ Instead of colour-only themes, each profile answers **one rider's question** and
 - Labels say what the button does: mode name + its speed cap (“RACE 35 km/h”), to avoid the classic ride-mode labelling confusion.
 
 **Discreet 25 km/h limiter (“police mode”)** — long-press the gauge:
-- **1 s** → the screen switches *immediately* to the Daily commute profile and hides everything above 25 km/h (Boost, Sport, Extreme, 0-45 timer, records, top speed); the scooter is set to **ECO + 25 km/h max in Sport**, read back.
+- **1 s** → the screen switches *immediately* to the Daily commute profile and removes Boost, Race, Sport, Extreme, the 0-45 timer and the trip top speed from the dashboard (past trips and records stay in their tabs); the scooter is set to **ECO + 25 km/h max in Sport**, read back.
 - Not connected yet? The limit is saved and applied **as soon as the scooter connects**; if someone presses the scooter's own mode button (Race 35) or raises the limit from another app, it is **put back within 1 s**. Survives app restarts.
 - **3 s** + confirmation → removed, previous profile restored. Also available as a visible button in *Scooter → 25 km/h limiter*.
 - Verified automatically (demo): activation while riding, screen hidden items, short press does not remove it, persistence after reload, activation before connection then auto-apply on connection, 3 s removal.
@@ -194,10 +194,10 @@ What was done: no framework and no build in the repo, **esbuild minification in 
 - **One screen, one job**: the dashboard shows speed, battery/range, timer, G-force and trip; secondary readings are in a collapsed “More readings”.
 - **Nothing hidden**: every button has a text label + icon; every complex reading has a **?** that explains it in one sentence; the 25 km/h limiter has a visible button in *Scooter* (the long-press is a discreet shortcut, documented in its help).
 - **Empty state** “No scooter connected — Connect / Try the demo”; on iPhone it explains Bluefy instead of a dead button.
-- **4-screen first-run tour** (skippable, replayable from *More*), **bottom navigation** with 4 tabs, page title in the header, **Back** button on secondary screens, state in the URL hash (back gesture works, reload keeps the tab).
+- **4-screen first-run tour** (skippable, replayable from *More*), **bottom navigation** with 4 tabs, page title in the header, state in the URL hash (back gesture works, reload keeps the tab).
 - **Destructive actions** (reset records, clear history, reset trip, delete profile) are red and need **two taps** (“Sure? Tap again”).
 - **Feedback**: pressed state, short vibration on Android, spinners on long actions (connect, calibrate, update), toasts for results.
-- **Accessibility**: touch targets ≥ 48 px (52–60 px on the main buttons, glove-friendly), body text ≥ 16 px in `rem`, contrast ≥ 4.5:1 (checked by Lighthouse: 100), ARIA labels, `prefers-color-scheme` light theme, `prefers-reduced-motion` respected, alerts carry an icon + text, not only color.
+- **Accessibility**: main buttons 48–60 px (glove-friendly), small “?” and tile chips 36–40 px, body text ≥ 16 px in `rem`, contrast ≥ 4.5:1 (checked by Lighthouse: 100), ARIA labels, `prefers-color-scheme` light theme, `prefers-reduced-motion` respected, alerts carry an icon + text, not only color.
 - **Novice test** (walk-through as a first-time user, 375×812): see the *Novice test* section of [CHANGELOG.md](CHANGELOG.md#novice-test).
 
 ## SEO

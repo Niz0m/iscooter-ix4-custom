@@ -24,8 +24,7 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexaminant tout le projet.
 
-27. **Deux alertes en même temps** : la seconde coupe la voix de la première.
-
+Plus rien à faire : les 28 points sont finis.
 
 ## Fait
 
@@ -57,12 +56,14 @@ Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexam
 | 2026-12-22 | Au réveil du téléphone, les trames retenues ne peuvent plus lancer un Boost ni créer un faux record de chrono. | rien à faire. |
 | 2026-12-22 | Le préchauffage et la coupure d'Extrême ne font plus jamais monter la vitesse si tu as choisi plus lent entre-temps (profil Pluie, bouton Marche, vitesse max baissée). Une petite coupure Bluetooth ne relance plus le préchauffage. | Plus → Préchauffage activé, moteur froid : choisir Pluie. Une fois à 30 °C, la trottinette doit rester en Marche. |
 | 2026-12-22 | La vraie trottinette revient pendant la démo ou la saisie manuelle : la démo s'arrête d'elle-même, et le trajet en cours reprend avec toutes ses mesures. | Connecté, éloigne le téléphone, lance la démo, puis reviens : « Connectée » s'affiche et ton trajet est toujours là. |
+| 2026-12-22 | Deux alertes en même temps : lues l'une après l'autre, la plus grave d'abord, au lieu de se couper. | Plus → Alertes → voix. Difficile à provoquer exprès : il faut deux alertes à la fois, par exemple batterie faible et survitesse. |
+| 2026-12-22 | Écrans et textes : plus de défilement de côté sur petit écran, vitesses en mph partout si tu l'as choisi, aide Autonomie ouverte au début, un seul rappel à la fois, rappels réécrits quand la langue change. README corrigé là où il promettait trop. | Plus → Affichage : passer en miles, puis regarder l'onglet Trottinette. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Vérifications de l'ensemble (2026-12-22)
 
 - **Passage de la 1.3.2 à la 1.4.0** répété sur une copie du site : bannière, mise à jour, puis réglages, records, profils et trajets retrouvés, et marche hors ligne. Aucune erreur.
-- **Version publiée** (fichiers réduits comme dans `pages.yml`) : 106 essais dans le navigateur bons, 28 sautés (voulu).
+- **Version publiée** (fichiers réduits comme dans `pages.yml`) : 119 essais dans le navigateur bons, 29 sautés (voulu).
 - **Lighthouse** en local : 94 / 100 / 100 / 100. La 1.3.2 donne 97 dans les mêmes conditions : la première ouverture est plus lente d'environ 0,3 s en 4G lente, car l'appli est plus grosse. Ensuite tout vient du téléphone.
 
 ## Bloqué
@@ -84,3 +85,4 @@ Rien.
 - Fichiers CSV : ouverts avec LibreOffice en français et en anglais (nombres et dates reconnus), pas avec un vrai Excel.
 - Réveil du téléphone : essayé avec des trames envoyées d'un coup, pas avec un vrai téléphone endormi.
 - Préchauffage : essayé avec une fausse trottinette, jamais avec un vrai moteur froid.
+- iPhone et Safari : aucun essai, tout a été vérifié dans Chrome.

@@ -191,16 +191,16 @@ test('dernière batterie connue : montrée sur l\'accueil après la déconnexion
 
 test('vitesse max : le curseur part de la vraie valeur, et dit ce qui va changer', async ({ page }) => {
   await page.goto('./'); await connect(page); await page.evaluate(() => { location.hash = 'scooter'; });
-  await expect(page.locator('#vmaxIn')).toHaveValue('30'); await expect(page.locator('#vmaxOut')).toHaveText('30');
-  await page.locator('#vmaxIn').fill('22'); await expect(page.locator('#vmaxOut')).toHaveText('30 → 22');
+  await expect(page.locator('#vmaxIn')).toHaveValue('30'); await expect(page.locator('#vmaxOut')).toHaveText('30 km/h');
+  await page.locator('#vmaxIn').fill('22'); await expect(page.locator('#vmaxOut')).toHaveText('30 → 22 km/h');
   await page.waitForTimeout(600); await expect(page.locator('#vmaxIn')).toHaveValue('22'); // les trames suivantes n'y touchent pas
   await page.locator('#vmaxApply').click();
-  await expect.poll(() => scooter(page), { timeout: 8000 }).toBe('mode 1, 22 km/h'); await expect(page.locator('#vmaxOut')).toHaveText('22');
-  await boost(page); await expect(page.locator('#vmaxOut')).toHaveText('22'); // 45 n'est que provisoire
+  await expect.poll(() => scooter(page), { timeout: 8000 }).toBe('mode 1, 22 km/h'); await expect(page.locator('#vmaxOut')).toHaveText('22 km/h');
+  await expect(page.locator('.toast')).toContainText('Confirmé'); await boost(page); await expect(page.locator('#vmaxOut')).toHaveText('22 km/h'); // 45 n'est que provisoire
   await page.locator('#boostBtn').click(); await expect.poll(() => scooter(page), { timeout: 8000 }).toBe('mode 1, 22 km/h');
   await page.locator('#vmaxIn').fill('40'); await page.evaluate(() => { location.hash = 'dash'; }); await page.locator('#disconnect').click();
   await expect(page.locator('#empty')).toBeVisible(); await page.waitForTimeout(400); await connect(page); await page.evaluate(() => { location.hash = 'scooter'; });
-  await expect(page.locator('#vmaxOut')).toHaveText('22'); // choix jamais appliqué : oublié
+  await expect(page.locator('#vmaxOut')).toHaveText('22 km/h'); // choix jamais appliqué : oublié
 });
 
 test('réveil du téléphone : trames livrées d\'un coup, ni Boost lancé tout seul ni faux chrono', async ({ page }) => {
@@ -230,6 +230,8 @@ for (const fake of ['démo', 'saisie manuelle']) test(`${fake} pendant une recon
   await expect(page.locator('#linkTxt')).toHaveText(fake === 'démo' ? 'Démo' : 'Manuel');
   if (fake === 'démo') { await expect(page.locator('#batt')).toHaveText('87'); await page.evaluate(async () => { (await import('/state.js')).st.samples.length = 0; }); }
   await page.waitForTimeout(3500); // plusieurs essais de reconnexion ratés
+  // un essai de chrono inventé est en cours quand la vraie revient
+  if (fake !== 'démo') await page.evaluate(() => { const e = document.getElementById('manSpeed'); for (const v of [0, 5, 28]) { e.value = v; e.dispatchEvent(new Event('input')); } });
   await expect(page.locator('#linkTxt')).toHaveText(fake === 'démo' ? 'Démo' : 'Manuel');
   await page.evaluate(() => { window.__loin = false; });
   await expect(page.locator('#linkTxt')).toHaveText('Connectée', { timeout: 12000 });
