@@ -9,11 +9,11 @@ import { homePoint, pinHome } from './park.js';
 import { backKm, tooFar } from './geo.js';
 
 const rangeIn = (mode, soc, T) => estimateRange({ ...cons.forMode(mode), soc, temp: T.t, mode, bar: ls.get('tires', {}).bar, targetBar: TIRE_PROFILES[prefs.tireProf].min, fullWh: capacity.full() });
-let at = -Infinity, last = null, far = false;
+let at = -Infinity, last = null, soc = null, far = false;
 /** { r : fourchette (km) ou null, T : température, back : km pour rentrer ou null, far : retour à peine possible }. Recalculé 1 fois par seconde. */
 export function rangeNow(now = performance.now()) {
-  if (last && now - at < 1000) return last;
-  at = now;
+  if (last && now - at < 1000 && soc === S.battery) return last;
+  at = now; soc = S.battery;
   const T = currentTemp(), r = rangeIn(S.mode ?? 1, S.battery, T);
   const p = st.lastPos, fresh = ble() && p && p.accuracy <= 100 && Date.now() - st.lastPosAt < 120e3; // démo, ou GPS perdu : pas de retour affiché
   const back = fresh ? backKm(homePoint(), { lat: p.latitude, lon: p.longitude }) : null;

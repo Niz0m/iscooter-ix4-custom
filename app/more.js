@@ -1,7 +1,7 @@
 // Onglet Plus : préférences, profils d'affichage (style), sauvegarde, santé de la batterie.
 import { $, ls, reduceMotion, download } from './util.js';
 import { APP_VERSION, S, st, prefs, capacity, savePrefs, U, nf, spd, hooks } from './state.js';
-import { cache, toast, confirm2, say } from './ui.js';
+import { cache, toast, confirm2, say, speak } from './ui.js';
 import { t, lang, setLang } from './i18n.js';
 import { UNITS, TIRE_PROFILES, REMIND_DAYS, hexRgb, rgbHex, lum, contrast, readable, localDay } from './calc.js';
 import { ctl } from './link.js';
@@ -11,7 +11,8 @@ import { forgetPlaces } from './park.js';
 import { drawGauge, startSweep } from './dash.js';
 import { allTrips, addTrip, getSamples, putSamples } from './store.js';
 import { cellV, median, trend, CAP_NEW } from './battery.js';
-import { battR } from './telemetry.js';
+import { battR, trackTxt } from './telemetry.js';
+import { rangeNow } from './range.js';
 import { makeBackup, parseBackup, backupDue, unsaved, BAK_LATER_DAYS } from './backup.js';
 
 /* ---------------- préférences ---------------- */
@@ -19,6 +20,7 @@ export function buildPrefs() {
   $('langSel').value = lang; $('unitSel').value = U(); $('battSel').value = String(prefs.battLow);
   $('overSel').innerHTML = `<option value="0">${t('pref.off')}</option>` + [25, 30, 35, 40, 45].map((v) => `<option value="${v}">${nf(spd(v))} ${UNITS[U()].speed}</option>`).join('');
   $('overSel').value = String(prefs.over); $('soundSel').value = prefs.sound;
+  $('saySel').innerHTML = [0, 1, 2, 5, 10].map((v) => `<option value="${v}">${v ? t('pref.sayEvery', { d: v, u: UNITS[U()].dist }) : t('pref.sayOff')}</option>`).join(''); $('saySel').value = String(prefs.sayEvery);
   renderCare(); renderWake(); buildStyle(); renderBackup();
 }
 $('langSel').onchange = async (e) => { prefs.lang = e.target.value; savePrefs(); await setLang(prefs.lang); hooks.afterLang(); };
@@ -27,6 +29,7 @@ $('gpsChk').checked = prefs.gpsTrace !== false;
 $('gpsChk').onchange = (e) => { prefs.gpsTrace = e.target.checked; savePrefs(); if (!prefs.gpsTrace) forgetPlaces(); };
 $('battSel').onchange = (e) => { prefs.battLow = +e.target.value; savePrefs(); };
 $('overSel').onchange = (e) => { prefs.over = +e.target.value; savePrefs(); };
+$('saySel').onchange = (e) => { prefs.sayEvery = +e.target.value; savePrefs(); if (prefs.sayEvery) { const x = trackTxt(prefs.sayEvery, rangeNow().r); speak(x); toast(x); } }; // exemple tout de suite : l'iPhone n'autorise la voix qu'après un geste
 $('soundSel').onchange = (e) => { prefs.sound = e.target.value; savePrefs(); say(t('say.test')); };
 
 /* ---------------- profils de conducteur (onglet Plus → Style) ---------------- */

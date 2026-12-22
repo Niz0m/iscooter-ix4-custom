@@ -49,6 +49,7 @@ Elle s'ouvre dans le navigateur, se connecte en **Bluetooth** sans compte, s'ins
 - **Vais-je pouvoir rentrer ?** Distance de retour affichée sous l'autonomie, et alerte quand la batterie devient juste.
 - **Où est ma trottinette** : dernière position connue, gardée sur le téléphone, avec un bouton itinéraire.
 - **Alertes sonores** au choix : bip ou **voix** (batterie faible, survitesse, moteur chaud, liaison perdue), une seule fois par franchissement.
+- **Point de route à voix haute** tous les 1, 2, 5 ou 10 km : distance, batterie, autonomie.
 - **Reconnexion Bluetooth automatique**, compteur grisé tant que la liaison n'est pas revenue.
 - **Sauvegarde / restauration** de toutes tes données dans un fichier (changement de téléphone).
 - **Santé de la batterie** (estimation) : résistance interne suivie dans le temps, sans rien envoyer à la trottinette.
@@ -91,6 +92,7 @@ It runs in the browser, connects over **Bluetooth** with no account, installs on
 - **Can I get back?** Way-back distance shown under the range, and an alert when the battery gets tight.
 - **Where is my scooter**: last known position, kept on the phone, with a directions button.
 - **Sound alerts**: beep or **voice** (low battery, overspeed, hot motor, link lost), once per threshold crossing.
+- **Spoken ride updates** every 1, 2, 5 or 10 km: distance, battery, range.
 - **Automatic Bluetooth reconnection**, dashboard greyed out until the link is back.
 - **Backup / restore** of all your data in one file (new phone).
 - **Battery health** (estimate): internal resistance tracked over time, without sending anything to the scooter.

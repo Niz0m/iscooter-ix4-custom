@@ -79,17 +79,20 @@ document.addEventListener('visibilitychange', wakeSync);
 /* ---------------- G-mètre ---------------- */
 const screenAngle = () => screen.orientation?.angle ?? window.orientation ?? 0;
 const GM = makeGMeter(ls.get('gcal', null), screenAngle());
-let calib = null, listening = false, moving = false; // calib : mesures du calibrage à la main ; moving : le capteur donne bien des valeurs
+let gTrip = null, calib = null, listening = false, moving = false; // calib : mesures du calibrage à la main ; moving : le capteur donne bien des valeurs
 const saveZero = () => ls.put('gcal', { g0: GM.f.g0, sign: GM.f.sign, a: screenAngle() });
 function onMotion(e) {
   const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
   const v = [a.x, a.y, a.z]; moving = true;
   if (calib) { calib.push(v); return; }
+  if (gTrip !== st.trip) { gTrip = st.trip; GM.drop(); } // autre trajet, démo : les pics d'avant ne sont pas à lui
   // Zéro automatique et G max : vraie trottinette seulement. En démo, le téléphone est dans la main.
-  const live = real() && !st.stalled, r = GM.feed(v, performance.now(), { stopped: live && S.speed === 0, riding: linked() && S.speed > 3, dv: st.dv, angle: screenAngle() });
+  const live = real() && !st.stalled, r = GM.feed(v, performance.now(), { stopped: live && S.speed === 0, riding: linked() && S.speed > 3, dv: live ? st.dv : 0, angle: screenAngle() });
   if (r.save) saveZero();
   if (r.peak) st.trip.gmax = Math.max(st.trip.gmax, r.peak);
 }
+/** Avant de ranger un trajet : le dernier pic de G, gardé 3 à 6 s le temps d'être vérifié. */
+export const flushG = () => { if (gTrip === st.trip) st.trip.gmax = Math.max(st.trip.gmax, GM.flush()); };
 const listen = () => { if (!listening) { listening = true; addEventListener('devicemotion', onMotion); } };
 async function sensorsOn() { // appelé pendant un geste ; seul l'iPhone attend vraiment une permission
   if (listening && moving) return true;

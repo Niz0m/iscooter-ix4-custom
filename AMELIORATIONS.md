@@ -22,7 +22,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 ## À faire, par valeur pour l'utilisateur
 
-9. **Annonces vocales** : distance, batterie et autonomie lues tous les X km, sans regarder l'écran.
 10. **Bilan** : kilomètres par semaine, coût de l'électricité.
 11. **Compteur contre GPS** : écart réel en %.
 12. **Courbes d'un trajet** : toucher pour lire une valeur, tracé coloré selon la vitesse.
@@ -42,6 +41,7 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 | 2026-12-22 | Autonomie apprise : capacité réelle de la batterie et consommation par mode, mesurées en roulant. Fourchette pour chaque mode. | « ? » de la tuile Autonomie : les 4 modes. Plus → Batterie : la capacité mesurée, après 20 % de batterie utilisée. |
 | 2026-12-22 | Carnet d'entretien : visserie, freins, usure des pneus, au kilomètre. Vérifier la pression ne remet plus l'usure à zéro. | Plus → Entretien : les kilomètres restants, et « C'est fait » après chaque contrôle. |
 | 2026-12-22 | Force G sans calibrage : zéro refait à chaque arrêt, et provisoire juste après avoir tourné le téléphone. | s'arrêter 2 secondes, téléphone sur son support : le point revient au centre. |
+| 2026-12-22 | Point de route à voix haute : distance, batterie et autonomie tous les 1, 2, 5 ou 10 km. | Plus → Alertes → « Point de route à voix haute » : un exemple est lu tout de suite. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué
@@ -56,3 +56,4 @@ Rien.
 - Retour estimé à 1,3 fois la ligne droite : une moyenne de ville, à comparer à tes vraies routes.
 - Capacité mesurée : dépend de la justesse de la tension, du courant et du % envoyés par la trottinette.
 - Zéro automatique : essayé avec des mesures calculées, pas avec un vrai capteur sur la route.
+- Voix écran éteint : à essayer sur ton téléphone.

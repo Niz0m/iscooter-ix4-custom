@@ -127,3 +127,16 @@ test('sauvegarde : rappel après 10 trajets, fichier téléchargé, rappel ferm�
   await expect(page.locator('#tripList .tripbtn')).toHaveCount(12);
   await expect(page.locator('#bakDue')).toBeHidden(); // ils viennent d'un fichier : rien à rappeler
 });
+
+test('point de route à voix haute : exemple au réglage, puis annonce en roulant', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('ix4.toured', 'true'); window.__dit = [];
+    Object.defineProperty(window, 'speechSynthesis', { value: { speak: (u) => window.__dit.push(u.text), cancel() {}, getVoices: () => [] } });
+  });
+  await page.goto('./?demo=1'); await expect(page.locator('#batt')).toHaveText('87', { timeout: 5000 });
+  await goTab(page, 'more');
+  await page.locator('#saySel').selectOption('1');
+  await expect.poll(() => page.evaluate(() => window.__dit[0])).toMatch(/^1 km\. Batterie 87 %\. Autonomie \d+ à \d+ km\.$/);
+  await page.evaluate(async () => { (await import('/state.js')).st.trip.dist = 0.99; }); // presque 1 km de démo
+  await expect.poll(() => page.evaluate(() => window.__dit.length), { timeout: 15000 }).toBe(2);
+});

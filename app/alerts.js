@@ -22,3 +22,17 @@ export function makeAlerter() {
     return out;
   };
 }
+
+/**
+ * Annonce tous les `every` (km ou miles, 0 = jamais) : renvoie la distance ronde atteinte, une seule fois, sinon null.
+ * `key` : trajet et unités ; s'ils changent (démo, trajet repris), on repart de là sans rien dire. Palier dépassé pendant une coupure : trop tard, on se tait.
+ */
+export function makeMilestones() {
+  let last = 0, was = [];
+  return function feed(dist, every, ...key) {
+    const k = [every, ...key], n = every > 0 ? Math.floor(dist / every + 1e-9) : 0;
+    if (k.some((x, i) => x !== was[i])) { was = k; last = n; return null; }
+    if (n <= last) return null; // distance corrigée un peu à la baisse après une coupure : pas deux fois la même
+    last = n; return dist - n * every < 0.3 ? n * every : null;
+  };
+}

@@ -79,6 +79,9 @@ export function makeGMeter(saved, angle0 = 0) {
   const window0 = () => { sum = [0, 0, 0]; n = 0; from = null; };
   const drop = () => { peak = held = 0; window0(); };
   m.zero = (g0, angle, sign = 1, rough = false) => { m.f = { ...makeFrame(g0, angle), sign }; m.rough = rough; m.cur = { lon: 0, lat: 0, g: 0 }; corr = 0; };
+  m.drop = drop;
+  /** Trajet terminé : pic pas encore confirmé, rendu tout de suite. */
+  m.flush = () => { const p = Math.max(peak, held); drop(); return p; };
   m.turned = () => { m.f = null; m.cur = { lon: 0, lat: 0, g: 0 }; drop(); };
   /** v : m/s², t : ms ; s = { stopped, riding, dv (m/s² ×3,6 : km/h par s), angle }. Renvoie { save } (zéro à garder) et { peak } (G max sûr). */
   m.feed = (v, t, { stopped, riding, dv = 0, angle = 0 }) => {

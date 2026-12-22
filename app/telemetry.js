@@ -1,9 +1,9 @@
 // Trames reçues : décodage, contrôles de cohérence, chrono 0 → 45 et records, double appui Boost, enregistreur.
 import { $, ls, haptic, download } from './util.js';
 import { S, st, records, prefs, ble, real, linked, danger, nf, spd, dst, U, ALERT } from './state.js';
-import { makeAlerter } from './alerts.js';
+import { makeAlerter, makeMilestones } from './alerts.js';
 import { makeResistance, addDay } from './battery.js';
-import { set, toast, say } from './ui.js';
+import { set, toast, say, speak } from './ui.js';
 import { t } from './i18n.js';
 import { capOf, parseFrame, decodeReport, decodeLimits, hex } from './protocol.js';
 import { makeChrono, makeDoubleTap, UNITS, localDay } from './calc.js';
@@ -14,7 +14,7 @@ import { onSpeed, onPower } from './trip.js';
 
 export const chrono = makeChrono();
 const tap = makeDoubleTap();
-const alerter = makeAlerter();
+const alerter = makeAlerter(), milestones = makeMilestones();
 // Santé batterie (estimation, lecture seule) : résistance interne mesurée pendant les accélérations, vraie trottinette seulement.
 export const battR = { live: makeResistance(), day: null, today: [] };
 function feedBattery(now, r) {
@@ -48,6 +48,12 @@ export function feedChrono(tMs, kmh) {
   toast(t('chrono.newRec', { s: beaten.map(([k, v]) => `0 → ${k} : ${nf(v, 1)} s`).join(' · ') }));
 }
 
+/** Point de route lu à voix haute : « 5 km. Batterie 64 %. Autonomie 22 à 26 km. » */
+export function trackTxt(d, r) {
+  const unit = t(U() === 'imperial' ? 'track.mi' : 'track.km');
+  return [`${nf(d)} ${d === 1 && U() === 'imperial' ? t('track.mi1') : unit}.`, S.battery == null ? '' : t('track.batt', { b: nf(S.battery) }), r ? t('track.range', { a: nf(dst(r.lo)), b: nf(dst(r.hi)), u: unit }) : ''].filter(Boolean).join(' ');
+}
+
 /* ---------------- trames ---------------- */
 const rawLog = [];
 const rec = { on: false, t0: 0, lines: [] };
@@ -76,7 +82,8 @@ export function onFrame(u8) {
   const { back, far } = rangeNow(now);
   if (linked()) for (const k of alerter({ ...S, back: back == null ? null : far, battLow: prefs.battLow, over: prefs.over, warn: ALERT.tempWarn, hot: ALERT.tempHot }, Date.now()))
     say(t('say.' + k, { b: nf(S.battery), v: `${nf(spd(prefs.over))} ${UNITS[U()].speed}`, t: nf(S.motorTemp), d: `${nf(dst(back))} ${UNITS[U()].dist}` }), { strong: k === 'hot' });
-  const trip = st.trip;
+  const trip = st.trip, round = linked() && r.speed != null ? milestones(dst(trip.dist), prefs.sayEvery, trip, U()) : null;
+  if (round) speak(trackTxt(round, rangeNow(now).r), { polite: true });
   if (r.motorTemp != null) trip.tmax = Math.max(trip.tmax ?? -99, r.motorTemp);
   if (r.battery != null) { trip.bmin = Math.min(trip.bmin ?? 999, r.battery); if (trip.bend == null || ((S.power ?? 0) < 100 && Date.now() - (trip.last ?? Date.now()) < 60e3)) trip.bend = r.battery; } // niveau réel : lu sans effort du moteur (en pleine accélération, il plonge), et pas après une recharge
   if (r.power != null) trip.wmax = Math.max(trip.wmax, r.power);

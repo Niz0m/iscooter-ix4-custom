@@ -66,6 +66,7 @@ test('téléphone tourné en roulant : zéro provisoire, G max pas faussé, vrai
   const m = makeGMeter(null); assert.equal(ride(m, portrait(40), 2, STOP).save, 1);
   assert.ok(Math.abs(ride(m, portrait(40), 12, GO, wave(0.2)).peak - 0.2) < 0.02); // conduite normale : pic compté
   assert.equal(ride(m, landscape(30), 6, { ...GO, angle: 90 }, wave(0.1)).peak < 0.25, true); // tourné sans prévenir (écran verrouillé) : plus de 1 G affiché, jamais gardé
+  assert.ok(m.flush() < 0.25); assert.equal(m.flush(), 0); // fin de trajet : pic rendu une fois
   assert.equal(m.rough, true); assert.ok(ride(m, landscape(30), 12, { ...GO, angle: 90 }, wave(0.1)).peak < 0.25);
   assert.equal(ride(m, landscape(30), 2, { ...STOP, angle: 90 }).save, 1); assert.equal(m.rough, false);
   assert.ok(project(read(landscape(30), [0, 0, 0]), m.f).g < 1e-9);

@@ -472,5 +472,14 @@
  "care.see": "View",
  "care.bannerT": "Check due:",
  "tire.noValue": "pressure not recorded",
- "g.auto": "Sets itself at the next stop"
+ "g.auto": "Sets itself at the next stop",
+ "pref.say": "Spoken ride updates",
+ "pref.sayOff": "Never",
+ "pref.sayEvery": "Every {d} {u}",
+ "pref.sayNote": "Distance, battery and range, read aloud during the ride: no need to look at the screen. Keep your ears free: use the phone's speaker.",
+ "track.km": "km",
+ "track.mi": "miles",
+ "track.batt": "Battery {b}%.",
+ "track.range": "Range {a} to {b} {u}.",
+ "track.mi1": "mile"
 }

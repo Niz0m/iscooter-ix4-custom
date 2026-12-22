@@ -16,10 +16,16 @@ export function toast(msg) {
 // La voix ne lit que des alertes courtes, jamais la vitesse en continu.
 export function say(text, { strong = false } = {}) {
   toast(text); haptic(strong ? [300, 120, 300, 120, 300] : [200, 100, 200]);
-  if (prefs.sound === 'voice' && 'speechSynthesis' in window) {
-    const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'fr' ? 'fr-FR' : 'en-GB'; u.rate = 1.05;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
-  } else if (prefs.sound !== 'off') beep(strong ? 660 : 880, 200, strong ? 3 : 2);
+  if (prefs.sound === 'voice' && 'speechSynthesis' in window) speak(text);
+  else if (prefs.sound !== 'off') beep(strong ? 660 : 880, 200, strong ? 3 : 2);
+}
+/** Lit un texte à voix haute. `polite` : attend son tour et ne coupe jamais une alerte. */
+export function speak(text, { polite = false } = {}) {
+  if (!('speechSynthesis' in window) || (polite && speechSynthesis.pending)) return;
+  const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'fr' ? 'fr-FR' : 'en-GB'; u.rate = 1.05;
+  u.voice = speechSynthesis.getVoices().find((x) => x.localService && x.lang.replace('_', '-') === u.lang) ?? null; // voix du téléphone d'abord : marche sans réseau
+  if (!polite) speechSynthesis.cancel();
+  speechSynthesis.speak(u);
 }
 
 /* ---------------- bannières ---------------- */
@@ -56,3 +62,8 @@ export function help(key) {
 }
 document.addEventListener('click', (e) => { const h = e.target.closest('[data-help]'); if (h) help(h.dataset.help); });
 document.addEventListener('pointerdown', (e) => { if (e.target.closest('.btn, .tabs a, .prof, .tg, .seg4 button')) haptic(); });
+// iPhone : la voix reste muette tant qu'elle n'a pas servi une fois pendant un geste, à chaque ouverture de l'appli.
+addEventListener('click', () => {
+  if (!('speechSynthesis' in window) || (prefs.sound !== 'voice' && !prefs.sayEvery)) return;
+  const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u);
+}, { once: true });
