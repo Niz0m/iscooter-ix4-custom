@@ -192,3 +192,18 @@ test('vitesse absurde : une seule est ignorée sans rien dire, trois de suite pr
   await bad(3); await expect(al).toHaveCount(1); await expect(page.locator('#speed')).not.toContainText('409');
   await expect(al).toHaveCount(0, { timeout: 13000 });
 });
+
+test('exports CSV : liste des trajets et détail', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ix4.toured', 'true'));
+  await page.goto('./');
+  await page.evaluate(async () => {
+    const { addTrip, putSamples } = await import('/store.js'), start = new Date(2026, 11, 1, 8).getTime();
+    await putSamples(start, [[0, 105, 90, 200, 30, 10000, 20000], [2, 200, 90, 300, 30, 10100, 20050]]);
+    await addTrip({ start, end: start + 600e3, last: start + 600e3, dist: 7.6, moveSec: 600, avg: 45.6, vmax: 45, gmax: 0, tmax: 30, bmin: 85, bstart: 90, wmax: 300, wh: 100 });
+  });
+  await goTab(page, 'trips');
+  const read = async (sel) => { const [d] = await Promise.all([page.waitForEvent('download'), page.locator(sel).click()]); return (await import('node:fs')).readFileSync(await d.path(), 'utf8').split('\r\n'); };
+  const all = await read('#expCsv'); expect(all[0]).toContain('Départ;Arrivée;Distance (km)'); expect(all[1]).toContain('2026-12-01 08:00:00;2026-12-01 08:10:00;7,6;10;45,6');
+  await page.locator('#tripList button').first().click();
+  const one = await read('#tdCsv'); expect(one[1]).toBe('2026-12-01 08:00:00;10,5;90;200;30;0,1;0,2');
+});

@@ -34,7 +34,6 @@ export function periodStats(trips, now, kind) {
 const gpsPts = (samples) => samples.filter((s) => s[LA] != null && s[LO] != null);
 const iso = (trip, s) => new Date(trip.start + s[T] * 1000).toISOString();
 
-// GPX 1.1 : une trace, un point par échantillon GPS. null sans aucun point.
 /** Les `n` dernières semaines (lundi 0 h, heure locale), de la plus ancienne à celle en cours : { from, n, km, moveSec, wh }. */
 export function weeks(trips, now, n = 12) {
   const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * n);
@@ -48,6 +47,7 @@ export function weeks(trips, now, n = 12) {
 /** Coût de l'électricité prise au mur : le chargeur et la batterie en perdent environ 15 %. */
 export const costOf = (wh, kwhPrice) => (wh / 0.85 / 1000) * kwhPrice;
 
+// GPX 1.1 : une trace, un point par échantillon GPS. null sans aucun point.
 export function toGPX(trip, samples) {
   const pts = gpsPts(samples);
   if (!pts.length) return null;
@@ -57,10 +57,26 @@ export function toGPX(trip, samples) {
     + '\n</trkseg></trk>\n</gpx>\n';
 }
 
-export function samplesCSV(trip, samples) {
-  const f = (v, d) => (v == null ? '' : d == null ? v : (v / d).toFixed(d === 10 ? 1 : 5));
-  return ['time;speed_kmh;battery_pct;power_w;motor_c;lat;lon',
-    ...samples.map((s) => [iso(trip, s), f(s[V], 10), f(s[B]), f(s[P]), f(s[M]), f(s[LA], 1e5), f(s[LO], 1e5)].join(';'))].join('\n');
+/**
+ * Tableau CSV qui s'ouvre tel quel dans Excel : en français « ; » entre les colonnes et virgule dans les nombres, sinon « , » et point.
+ * La marque du début (BOM) garde les accents. `head` : noms de colonnes séparés par « | ».
+ */
+function csv(lang, head, rows) {
+  const fr = lang === 'fr', sep = fr ? ';' : ',';
+  const cell = (v) => (v == null || Number.isNaN(v) ? '' : typeof v === 'number' ? (fr ? String(v).replace('.', ',') : String(v)) : /[";,\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
+  return '\ufeff' + [head.split('|'), ...rows].map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+}
+const rd = (v, d) => (v == null ? null : +v.toFixed(d));
+const stamp = (ms) => { // date et heure du téléphone, reconnues comme une date par les tableurs
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+export function tripsCSV(trips, { lang, head, kwh }) {
+  return csv(lang, head, trips.map((x) => [stamp(x.start), stamp(x.end ?? x.start + (x.moveSec || 0) * 1000), rd(x.dist, 2), rd(x.moveSec / 60, 1), rd(x.avg, 1), rd(x.vmax, 1), rd(x.gmax, 2), rd(x.tmax, 0),
+    rd(x.bstart, 0), rd(x.bend ?? x.bmin, 0), rd(x.wmax, 0), rd(x.wh, 1), x.wh != null && x.dist >= 0.05 ? rd(x.wh / x.dist, 1) : null, x.wh != null && kwh ? rd(costOf(x.wh, kwh), 3) : null]));
+}
+export function samplesCSV(trip, samples, { lang, head }) {
+  return csv(lang, head, samples.map((s) => [stamp(trip.start + s[T] * 1000), s[V] == null ? null : s[V] / 10, s[B], s[P], s[M], s[LA] == null ? null : s[LA] / 1e5, s[LO] == null ? null : s[LO] / 1e5]));
 }
 
 // Tracé GPS : [{ x, y, i (n° d'échantillon), v (km/h) }] ; projection équirectangulaire (longitude × cos(latitude)), ajusté à w×h avec marge pad.

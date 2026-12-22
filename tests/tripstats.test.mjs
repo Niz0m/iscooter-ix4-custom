@@ -1,7 +1,8 @@
 // Calculs purs du détail d'un trajet : réduction, énergie, bilans, GPX, CSV, tracés.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { minMax, whFromSamples, periodStats, weeks, costOf, toGPX, samplesCSV, pathXY, linePoints } from '../app/tripstats.js';
+import { readFileSync } from 'node:fs';
+import { minMax, whFromSamples, periodStats, weeks, costOf, toGPX, tripsCSV, samplesCSV, pathXY, linePoints } from '../app/tripstats.js';
 
 const trip = { start: Date.UTC(2026, 11, 12, 8, 0, 0) };
 const s = (t, v, b, p, m, la, lo) => [t, v, b, p, m, la ?? null, lo ?? null];
@@ -34,12 +35,15 @@ test('toGPX : trace GPX 1.1 avec heures ISO, null sans GPS', () => {
   assert.equal(toGPX(trip, []), null);
 });
 
-test('samplesCSV : en-tête, une ligne par échantillon, vides pour null', () => {
-  const lines = samplesCSV(trip, [gps[0], s(2, 55, null, null, null)]).split('\n');
-  assert.equal(lines[0], 'time;speed_kmh;battery_pct;power_w;motor_c;lat;lon');
-  assert.equal(lines[1], '2026-12-12T08:00:00.000Z;10.0;90;500;30;48.85000;2.35000');
-  assert.equal(lines[2], '2026-12-12T08:00:02.000Z;5.5;;;;;');
-  assert.equal(lines.length, 3);
+test('CSV : virgule et « ; » en français, point et « , » sinon, heure du téléphone, vides pour null', () => {
+  const at = { start: new Date(2026, 11, 12, 8, 0, 0).getTime() }, fr = samplesCSV(at, [gps[0], s(2, 55, null, null, null)], { lang: 'fr', head: 'Heure|Vitesse (km/h)' });
+  assert.equal(fr, '\ufeffHeure;Vitesse (km/h)\r\n2026-12-12 08:00:00;10;90;500;30;48,85;2,35\r\n2026-12-12 08:00:02;5,5;;;;;\r\n');
+  const x = { start: at.start, end: at.start + 600e3, dist: 7.6049, moveSec: 590, avg: 23.04, vmax: 43.2, gmax: 0.304, tmax: 45, bmin: 75, bstart: 90, wmax: 580.4, wh: 100 };
+  const [head, row, old, last] = tripsCSV([x, { start: at.start, dist: 1, moveSec: 60, avg: 20, vmax: 25 }], { lang: 'en', head: 'Start|End, "x"', kwh: 0.2 }).split('\r\n');
+  assert.equal(head, '\ufeffStart,"End, ""x"""'); assert.equal(last, '');
+  assert.equal(row, '2026-12-12 08:00:00,2026-12-12 08:10:00,7.6,9.8,23,43.2,0.3,45,90,75,580,100,13.1,0.024');
+  assert.equal(old, '2026-12-12 08:00:00,2026-12-12 08:01:00,1,1,20,25,,,,,,,,'); // vieux trajet : cases vides, autant de colonnes
+  for (const l of ['fr', 'en']) { const j = JSON.parse(readFileSync(new URL(`../app/locales/${l}.json`, import.meta.url))); assert.equal(j['csv.trips'].split('|').length, 14); assert.equal(j['csv.samples'].split('|').length, 7); }
 });
 
 test('pathXY : tracé ajusté à la boîte, orienté nord en haut, null sous 2 points', () => {

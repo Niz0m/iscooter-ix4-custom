@@ -7,7 +7,7 @@ import { UNITS, tripStale, tripHasContent, finishTrip, localDay, tempFactor } fr
 import { allTrips, addTrip, clearTrips, getSamples, putSamples, deleteTrip } from './store.js';
 import { currentTemp, flushG, gpsCheck } from './sensors.js';
 import { makeRide, fillGap } from './ride.js';
-import { periodStats, weeks, costOf } from './tripstats.js';
+import { periodStats, weeks, costOf, tripsCSV } from './tripstats.js';
 import { noteSoc, saveSoc } from './range.js';
 import { openTrip, euro } from './tripview.js';
 
@@ -154,9 +154,7 @@ function renderWeeks(list, now) {
 }
 $('tripList').addEventListener('click', (e) => { const b = e.target.closest('[data-start]'); if (b) openTrip(+b.dataset.start, renderTrips); });
 
-const COLS = ['start', 'end', 'dist', 'moveSec', 'avg', 'vmax', 'gmax', 'tmax', 'bmin', 'wmax', 'wh', 'bstart', 'bend'];
-$('expCsv').onclick = async () => download('trajets-ix4.csv',
-  [COLS.join(';'), ...(await allTrips()).map((x) => COLS.map((c) => (c === 'start' || c === 'end' ? new Date(x[c]).toISOString() : x[c] ?? '')).join(';'))].join('\n'), 'text/csv');
+$('expCsv').onclick = async () => download('trajets-ix4.csv', tripsCSV(await allTrips(), { lang, head: t('csv.trips'), kwh: prefs.kwh }), 'text/csv');
 $('expJson').onclick = async () => download('trajets-ix4.json', JSON.stringify(await allTrips(), null, 2), 'application/json');
 $('save').onclick = saveTrip;
 confirm2($('reset'), () => { resetTrip(true); toast(t('trip.reset')); });

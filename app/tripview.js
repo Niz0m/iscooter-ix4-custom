@@ -101,7 +101,7 @@ $('tdCharts').addEventListener('pointerdown', follow); $('tdCharts').addEventLis
 $('tdCharts').addEventListener('pointercancel', () => { $('tdAt').value = before; showAt(before); });
 $('tdClose').onclick = () => $('tripDlg').close();
 $('tdGpx').onclick = () => cur?.gpx && download(`trajet-${day(cur.trip)}.gpx`, cur.gpx, 'application/gpx+xml');
-$('tdCsv').onclick = () => cur && download(`trajet-${day(cur.trip)}-detail.csv`, samplesCSV(cur.trip, cur.samples), 'text/csv');
+$('tdCsv').onclick = () => cur && download(`trajet-${day(cur.trip)}-detail.csv`, samplesCSV(cur.trip, cur.samples, { lang, head: t('csv.samples') }), 'text/csv');
 confirm2($('tdDel'), async () => { if (!cur) return; await deleteTrip(cur.trip.start); $('tripDlg').close(); after?.(); toast(t('trip.deleted')); });
 $('tdShare').onclick = async () => {
   if (!cur) return;
