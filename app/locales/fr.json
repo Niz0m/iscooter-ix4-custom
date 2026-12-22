@@ -421,5 +421,7 @@
  "warm.alert": "Préchauffage : moteur {t} / {w} °C — conduite souple (ÉCO 25 km/h)",
  "warm.offToast": "Préchauffage coupé",
  "warm.onToast": "Préchauffage activé (jusqu'à {w} °C)",
- "link.stall": "Pas de données…"
+ "link.stall": "Pas de données…",
+ "trip.filled": "Coupure rattrapée : +{d} {u}",
+ "trips.filled": "Dont {d} {u} rattrapés grâce au compteur de la trottinette, pendant une coupure (temps et énergie estimés)."
 }

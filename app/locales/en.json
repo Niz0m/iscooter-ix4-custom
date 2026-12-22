@@ -421,5 +421,7 @@
  "warm.alert": "Warm-up: motor {t} / {w} °C — gentle riding (ECO 25 km/h)",
  "warm.offToast": "Warm-up disabled",
  "warm.onToast": "Warm-up enabled (until {w} °C)",
- "link.stall": "No data…"
+ "link.stall": "No data…",
+ "trip.filled": "Gap filled in: +{d} {u}",
+ "trips.filled": "Includes {d} {u} filled in from the scooter's own counter while the link was down (time and energy estimated)."
 }

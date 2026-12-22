@@ -23,7 +23,11 @@ const visible = () => (document.hidden ? new Promise((r) => document.addEventLis
 const watch = makeWatch();
 let wasRiding = false; // on roulait quand la trottinette s'est tue
 /** Vitesse reçue (telemetry.js) : la trottinette parle. */
-export function alive(now) { if (ble() && !st.simTimer && watch.frame(now)) { st.stalled = false; wasRiding = false; setLink('on', 'link.on'); hooks.render(); } }
+export function alive(now) {
+  if (late(beatAt, now)) beat(now);
+  if (late(tickAt, now)) safety(now);
+  if (ble() && !st.simTimer && watch.frame(now)) { st.stalled = false; wasRiding = false; setLink('on', 'link.on'); hooks.render(); }
+}
 const forgetLive = () => { for (const k of ['speed', 'power', 'current']) delete S[k]; };
 setInterval(() => {
   const w = ble() ? watch.check(performance.now(), document.hidden) : null;
@@ -77,7 +81,12 @@ export async function readLimits() {
   const run = ++limRun, t0 = performance.now();
   for (let i = 0; i < 3 && run === limRun && !(st.limitsAt >= t0) && ble(); i++) { await ctl.send(CMD.limits()); await sleep(1000); }
 }
-setInterval(() => { if (helloSent && ble()) ctl.send(CMD.heartbeat()).catch(() => {}); }, 1000);
+// Écran éteint : le téléphone ralentit les minuteurs (jusqu'à 1 par minute), pas les trames. `late` : elles prennent le relais (alive),
+// sinon un Boost durerait trop longtemps et le battement de cœur s'arrêterait.
+let beatAt = 0, tickAt = 0;
+const late = (at, now) => now - at > 1500;
+function beat(now = performance.now()) { beatAt = now; if (helloSent && ble()) ctl.send(CMD.heartbeat()).catch(() => {}); }
+setInterval(beat, 1000);
 export const ctl = makeControl({ state: S, write, storage: localStorage, sim: () => !!st.simTimer });
 const errTxt = (e) => (e.key ? t('ctl.' + e.key, { what: t('set.k.' + e.vars?.what) }) : e.message);
 const TICK = { 'Préchauffage': 'ctl.warmOn', 'Moteur chaud': 'ctl.warmDone', 'Préchauffage ré-appliqué': 'ctl.warmAgain', 'Fin du Boost': 'ctl.boostEnd', 'Boost coupé (alerte)': 'ctl.boostCut', 'Extrême coupé (alerte) → Sport': 'ctl.extremeCut', 'Bridage ré-appliqué': 'ctl.bridAgain' };
@@ -92,11 +101,13 @@ export async function act(fn) {
     toast(t('set.confirmed')); haptic(20);
   } catch (e) { toast('✗ ' + errTxt(e)); }
 }
-setInterval(async () => {
+async function safety(now = performance.now()) {
+  tickAt = now;
   try {
     if ((ctl.bridage() || ctl.warmCfg().on) && ble() && writeOk()) await hello();
     const m = await ctl.tick({ danger: danger(), live: writeOk() && (ble() || !!st.simTimer), fresh: S.speed != null }); if (m) toast(t(TICK[m] ?? m)); } catch (e) { toast('✗ ' + errTxt(e)); }
-}, 1000);
+}
+setInterval(safety, 1000);
 
 /* ---------------- connexion ---------------- */
 const bleOff = async () => (await navigator.bluetooth.getAvailability?.().catch(() => true)) === false;

@@ -10,11 +10,12 @@ test.beforeEach(async ({ page }) => {
     const KEY = 'faux.trottinette', proto = () => import(new URL('./protocol.js', location.href)), sim = () => import(new URL('./sim.js', location.href));
     const ch = new EventTarget(); let timer = null;
     ch.startNotifications = async () => {
-      const { SIM, simFrames } = await sim(); const me = { ...SIM, mode: 1, vmax: 30, ...JSON.parse(localStorage.getItem(KEY)) };
+      const { SIM, simFrames } = await sim(), P = await proto(); const me = { ...SIM, mode: 1, vmax: 30, ...JSON.parse(localStorage.getItem(KEY)) };
       const save = () => localStorage.setItem(KEY, JSON.stringify(me)); save();
       ch.me = me; ch.save = save;
       // window.__muet : liaison ouverte mais plus aucune trame ; window.__t : instant du trajet de démo (vitesse).
-      timer = setInterval(() => { if (window.__muet) return; const demo = { ...SIM }; Object.assign(SIM, me); const f = simFrames(window.__t ?? 0); Object.assign(SIM, demo); f.forEach((v) => { ch.value = new DataView(v.buffer); ch.dispatchEvent(new Event('characteristicvaluechanged')); }); }, 100);
+      timer = setInterval(() => { if (window.__muet) return; const demo = { ...SIM }; Object.assign(SIM, me); const f = simFrames(window.__t ?? 0); Object.assign(SIM, demo);
+        if (window.__km != null) /* compteur de la trottinette */ { const d = [...f[1].subarray(5, 23)]; d[6] = Math.round(window.__km * 10) & 255; d[7] = Math.round(window.__km * 10) >> 8; f[1] = P.buildFrame(0x21, 0x03, d); } f.forEach((v) => { ch.value = new DataView(v.buffer); ch.dispatchEvent(new Event('characteristicvaluechanged')); }); }, 100);
     };
     ch.writeValueWithoutResponse = async (u8) => {
       const f = (await proto()).parseFrame(u8), d = f.data;
@@ -80,4 +81,16 @@ test('trottinette muette, liaison ouverte : vitesse effacée, puis liaison refai
   await expect(page.locator('#speed')).toHaveText('25', { timeout: 5000 });
   await expect(page.locator('#linkTxt')).toHaveText('Connectée');
   await expect(page.locator('body')).not.toHaveClass(/stale/);
+});
+
+test('appli fermée 10 min en route : la distance manquée est reprise sur le compteur de la trottinette', async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = Date.now(), at = now - 600e3;
+    localStorage.setItem('ix4.trip', JSON.stringify({ start: now - 900e3, last: at, dist: 1, moveSec: 180, vmax: 25, gmax: 0, tmax: 30, bmin: 90, wmax: 300, wh: 15, bstart: 92, ctr: { c: 1, tick: 1, d: 1, at } }));
+    window.__km = 4; // 1,0 km au moment de la coupure, 4,0 maintenant
+  });
+  await page.goto('./'); await connect(page);
+  await expect(page.locator('#trip')).toHaveText('4,1', { timeout: 5000 }); // 1 + 3,05
+  await expect(page.locator('#dur')).toHaveText('12:09'); // 3 min + 3,05 km à la moyenne du trajet (20 km/h)
+  await expect(page.locator('.toast')).toContainText('3,1 km');
 });

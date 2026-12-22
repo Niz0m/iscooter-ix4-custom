@@ -60,11 +60,11 @@ export function sanitize(raw, opts) {
 function trip(t) {
   if (!obj(t) || num(t.start, ...TIME) === undefined) return null;
   const n = (v, hi) => nul(v ?? null, (x) => num(x, -100, hi) ?? null);
-  return {
+  return clean({
     start: t.start, end: num(t.end, ...TIME) ?? t.start, last: num(t.last, ...TIME), dist: num(t.dist, 0, 2000) ?? 0, moveSec: num(t.moveSec, 0, 864e3) ?? 0,
     avg: num(t.avg, 0, 100) ?? 0, vmax: num(t.vmax, 0, 100) ?? 0, gmax: num(t.gmax, 0, 5) ?? 0, tmax: n(t.tmax, 200), bmin: n(t.bmin, 100),
-    bstart: n(t.bstart, 100), wmax: num(t.wmax, 0, 1e4) ?? 0, wh: num(t.wh, 0, 1e5),
-  };
+    bstart: n(t.bstart, 100), wmax: num(t.wmax, 0, 1e4) ?? 0, wh: num(t.wh, 0, 1e5), filled: num(t.filled, 0, 2000),
+  });
 }
 
 // Texte du fichier → contenu validé. Lève une erreur avec .key (message traduit par l'appli).

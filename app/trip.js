@@ -1,10 +1,11 @@
 // Trajet en cours (intégré depuis la vitesse), historique et exports.
 import { $, ls, download } from './util.js';
-import { S, st, prefs, records, cons, newTrip, linked, real, U, nf, spd, dst, hm } from './state.js';
+import { S, st, prefs, records, cons, newTrip, real, U, nf, spd, dst, hm } from './state.js';
 import { cache, toast, confirm2 } from './ui.js';
 import { t, lang } from './i18n.js';
 import { UNITS, tripStale, tripHasContent, finishTrip, localDay } from './calc.js';
 import { allTrips, addTrip, clearTrips, getSamples, putSamples, deleteTrip } from './store.js';
+import { makeRide, fillGap } from './ride.js';
 import { downsample, minMax, whFromSamples, periodStats, toGPX, samplesCSV, pathPoints, linePoints } from './tripstats.js';
 
 // Sauvegarde locale du trajet en cours (vraie trottinette seulement) : toutes les 5 s, en quittant l'appli et à la perte de liaison.
@@ -42,28 +43,44 @@ function sample(wall) {
     gps ? Math.round(p.latitude * 1e5) : null, gps ? Math.round(p.longitude * 1e5) : null];
 }
 
-let lastTick = performance.now(), lastSave = 0, lastSamp = 0, lastSpeed = 0, wasReal = false;
-setInterval(() => {
-  const now = performance.now(), dt = (now - lastTick) / 1000; lastTick = now;
-  const sp = S.speed ?? 0, isReal = real();
+// Tout est compté à l'arrivée des trames (telemetry.js), pas par un minuteur : juste aussi écran éteint.
+const ride = makeRide();
+let lastSave = 0, lastSamp = 0, wasReal = false, lastFrame = 0;
+/** Trame de vitesse : distance, temps, vitesse max, échantillon, sauvegarde. */
+export function onSpeed(now, sp) {
+  const isReal = real(), wall = Date.now(), step = ride.speed(now, sp); lastFrame = now; st.dv = step.dv;
+  const stale = isReal && tripStale(st.trip, wall);
+  if (stale && st.trip.ctr && ride.settling(now)) return; // a-t-il roulé pendant la coupure ? Le compteur le dira dans 1 s
   if (isReal && sp > 1) {
-    const wall = Date.now();
-    if (tripStale(st.trip, wall)) rollTrip();
+    if (stale) rollTrip();
     if (!st.trip.last) st.trip.start = wall; // départ = premier mouvement (pas l'heure du dernier « Terminer »)
     st.trip.last = wall;
   }
   const trip = st.trip;
-  if (dt < 2 && linked()) { // pas de saut si l'onglet dormait
-    trip.dist += (sp * dt) / 3600;
-    if (sp > 1) trip.moveSec += dt;
-    if (S.power != null && !st.manualOn) { cons.add(S.power, sp, dt); trip.wh = (trip.wh || 0) + (Math.max(0, S.power) * dt) / 3600; }
-    if (trip.bstart == null && S.battery != null) trip.bstart = S.battery;
-  }
-  if (isReal && sampOk && trip.last && now - lastSamp >= SAMPLE_MS && st.samples.length < SAMPLE_MAX) { lastSamp = now; st.samples.push(sample(Date.now())); }
+  trip.dist += step.km;
+  if (sp > 1) trip.moveSec += step.sec;
+  if (trip.bstart == null && S.battery != null) trip.bstart = S.battery;
+  if (isReal && sampOk && trip.last && now - lastSamp >= SAMPLE_MS && st.samples.length < SAMPLE_MAX) { lastSamp = now; st.samples.push(sample(wall)); }
   trip.vmax = Math.max(trip.vmax, sp);
   if (isReal && sp > records.vmax) { records.vmax = sp; st.recDirty = true; }
-  st.dv = (sp - lastSpeed) / Math.max(dt, 0.05); lastSpeed = sp;
-  if ((isReal && now - lastSave > 5000) || (wasReal && !isReal)) { lastSave = now; persist(now - lastSampSave > 30000 || !isReal); } // liaison perdue : sauvegarde tout de suite
+  if (isReal && now - lastSave > 5000) { lastSave = now; persist(now - lastSampSave > 30000); }
+}
+/** Trame de puissance et de compteurs : énergie, et distance manquée pendant une coupure. */
+export function onPower(now, r) {
+  const dt = ride.power(now), trip = st.trip;
+  if (dt && r.power != null) { cons.add(r.power, S.speed ?? 0, dt); trip.wh = (trip.wh || 0) + (Math.max(0, r.power) * dt) / 3600; }
+  if (!real() || r.trip == null) return;
+  const wall = Date.now(), from = trip.ctr?.at ?? wall, km = ride.counter(now, wall, r.trip, trip);
+  if (km <= 0) return;
+  if (!trip.last) trip.start = from;
+  fillGap(trip, km, (wall - from) / 1000); trip.last = wall;
+  if (km >= 0.2) toast(t('trip.filled', { d: nf(dst(km), 1), u: UNITS[U()].dist }));
+}
+setInterval(() => {
+  const now = performance.now(), isReal = real();
+  if (st.manualOn) onSpeed(now, S.speed ?? 0); // saisie à la main : pas de trames
+  if (now - lastFrame > 1000) st.dv = 0;
+  if (wasReal && !isReal) { lastSave = now; persist(); } // liaison perdue : sauvegarde tout de suite
   wasReal = isReal;
 }, 250);
 
@@ -137,6 +154,7 @@ async function openTrip(start) {
   ].filter(Boolean) : [];
   $('tdCharts').replaceChildren(...charts);
   $('tdNote').hidden = charts.length > 0;
+  $('tdFilled').hidden = !(trip.filled >= 0.05); $('tdFilled').textContent = t('trips.filled', { d: nf(dst(trip.filled || 0), 1), u: u.dist });
   const path = pathPoints(downsample(samples, 600), 300, 200, 12);
   $('tdPathBox').hidden = !path;
   if (path) {
