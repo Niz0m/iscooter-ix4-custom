@@ -24,6 +24,10 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexaminant tout le projet.
 
+25. **Préchauffage et coupure d'Extrême** : ils peuvent augmenter la vitesse alors que le pilote a choisi un mode plus lent.
+26. **Démo pendant une reconnexion** : quand la vraie trottinette revient, les données de la démo entrent dans les records et le trajet.
+27. **Deux alertes en même temps** : la seconde coupe la voix de la première.
+
 
 ## Fait
 
@@ -52,6 +56,7 @@ Points 1 à 15 : première liste, finie. Points 16 et plus : trouvés en réexam
 | 2026-12-22 | Démo : l'onglet Trajets montre 8 trajets d'exemple avec courbes et tracé. Rien n'est enregistré. | Essayer la démo → Trajets (sur un téléphone sans trajet enregistré). |
 | 2026-12-22 | Pression des pneus : une valeur impossible est refusée, une valeur trop basse ou trop haute est notée avec un conseil. | Plus → Pneus : taper 25, puis 2,1. |
 | 2026-12-22 | Images du README, du manifeste et de partage refaites avec les nouveaux écrans, plus une image de l'onglet Trajets. | ouvrir le README de la branche. |
+| 2026-12-22 | Au réveil du téléphone, les trames retenues ne peuvent plus lancer un Boost ni créer un faux record de chrono. | rien à faire. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Vérifications de l'ensemble (2026-12-22)
@@ -77,3 +82,4 @@ Rien.
 - Trames en deux paquets : essayé avec des trames découpées au hasard. Je ne sais pas si l'iX4 le fait vraiment. Si elle tronque la trame au lieu d'envoyer la suite, rien ne change.
 - Temps de charge : calculé avec la fiche iScooter (6 à 8 h pour tout le pack), pas chronométré.
 - Fichiers CSV : ouverts avec LibreOffice en français et en anglais (nombres et dates reconnus), pas avec un vrai Excel.
+- Réveil du téléphone : essayé avec des trames envoyées d'un coup, pas avec un vrai téléphone endormi.
