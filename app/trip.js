@@ -41,8 +41,8 @@ if (tripStale(st.trip, Date.now()) && tripHasContent(st.trip)) {
 }
 if (st.trip.last) { // trajet repris après un rechargement : on retrouve ses échantillons
   sampOk = false;
-  const t0 = st.trip.start;
-  getSamples(t0).then((a) => { if (st.trip.start !== t0) return; st.samples = [...a, ...st.samples.filter((x) => x[0] > (a.at(-1)?.[0] ?? -1))]; sampOk = true; });
+  const mine = st.samples; // le tableau de CE trajet, même mis de côté par la démo entre-temps
+  getSamples(st.trip.start).then((a) => { mine.unshift(...a); sampOk = true; }); // vide jusque-là : rien n'est ajouté tant que sampOk est faux
 }
 
 // Un échantillon : entiers seulement (vitesse ×10, position ×1e5) pour rester léger. GPS : seulement si autorisé, précis (< 30 m) et récent.

@@ -58,7 +58,8 @@ export function fillGap(trip, km, gapSec) {
  * Les trames arrivent-elles à leur rythme (~3 par seconde) ? false juste après un trou : au réveil du téléphone, celles qui attendaient
  * arrivent d'un coup, et leurs heures ne veulent plus rien dire (faux double appui, faux chrono).
  */
-export function makeFlow(gapMs = 1500, settleMs = 1000) {
-  let at = -Infinity, hold = 0;
-  return (now) => { if (now - at > gapMs) hold = now + settleMs; at = now; return now >= hold; };
+export function makeFlow(gapMs = 1500, settleMs = gapMs) { // attente ≥ trou : deux salves à la suite ne passent pas entre les deux
+  let at = -Infinity, wallAt = -Infinity, hold = 0;
+  // `wall` : heure du téléphone. L'horloge de la page peut s'arrêter pendant la veille, pas elle.
+  return (now, wall = now) => { if (now - at > gapMs || wall - wallAt > gapMs) hold = now + settleMs; at = now; wallAt = wall; return now >= hold; };
 }

@@ -87,6 +87,7 @@ test('chrono : trou dans les trames → essai raté, jamais un faux temps', () =
   const c = C.makeChrono(), acc = (t) => Math.max(0, (t / 1000 - 2) * 4);
   for (let t = 0; t <= 30000; t += 330) if (t < 5000 || t > 8000) c.feed(t, acc(t));
   assert.equal(c.state, 'fail'); assert.equal(c.result, null); assert.deepEqual(c.splits, {});
+  const g = C.makeChrono(); g.feed(0, 0); g.feed(330, 3); g.feed(1330, 9); assert.equal(g.state, 'fail'); // gel d'une seconde : le temps serait faux
   const d = C.makeChrono(); d.feed(0, 0); d.feed(4000, 20); // trou pendant le départ : l'instant du départ est inconnu
   assert.equal(d.state, 'idle');
 });
@@ -109,6 +110,9 @@ test('double appui à fond → Boost', () => {
   assert.ok(!feed([[0, 0.2], [330, 20], [660, 0.5], [4000, 22]]).includes(true));
   // gaz partiels (5 A) : rien
   assert.ok(!feed([[0, 0.2], [330, 5], [660, 0.5], [990, 5]]).includes(true));
+  // réveil du téléphone entre les deux : le premier appui ne compte plus, et il faut avoir lâché
+  const d = C.makeDoubleTap(); d.feed(0, 0.2); d.feed(330, 20); d.reset(); d.feed(660, 0.5); assert.equal(d.feed(990, 22), false);
+  d.feed(1320, 0.5); d.reset(); assert.equal(d.feed(1650, 22), false); d.feed(1980, 0.5); d.feed(2310, 22); d.feed(2640, 0.5); assert.equal(d.feed(2970, 22), true);
   // à fond maintenu (pas de relâché entre) : rien
   assert.ok(!feed([[0, 0.2], [330, 20], [660, 21], [990, 22]]).includes(true));
 });
