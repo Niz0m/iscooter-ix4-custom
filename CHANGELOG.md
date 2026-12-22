@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.4.0] — non publiée
 
 ### Added
+- Force G : le zéro se refait tout seul à chaque arrêt, téléphone immobile. Plus besoin de recalibrer après avoir bougé le support.
 - Entretien : visserie tous les 300 km, freins et usure des pneus tous les 500 km, avec la date du dernier contrôle.
 - Autonomie apprise : l'appli mesure la capacité réelle de la batterie (énergie sortie par %) et la consommation dans chaque mode.
   L'aide de la tuile Autonomie donne la fourchette pour les 4 modes, et Plus → Batterie affiche la capacité mesurée.
@@ -19,6 +20,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dès que 10 trajets ne sont dans aucun fichier. La carte « Sauvegarde » dit où on en est.
 
 ### Fixed
+- Force G : tourner le téléphone en roulant affichait plus de 1 G et faussait le G max du trajet.
+- G max : bouger le téléphone à la main, à l'arrêt, ne compte plus.
 - Contrôle d'usure des pneus : chaque vérification de pression le remettait à zéro, il ne venait presque jamais.
 - Rappels : jamais en roulant, et « Plus tard » veut dire demain, pas dans 10 minutes. Sans valeur tapée, aucune pression n'est inventée.
 - Détail d'un trajet : la batterie utilisée ne compte plus le creux passager d'une grosse accélération.

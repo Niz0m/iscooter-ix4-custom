@@ -34,7 +34,7 @@ export function sanitize(raw, opts) {
     name: str(c.name, 30)?.trim() || undefined, mode: int(c.mode, 0, 3), vmax: int(c.vmax, 6, 45), cruise: bool(c.cruise), kickStart: bool(c.kickStart),
   })).filter((c) => c && Object.keys(c).length === 5) : undefined;
   const g = obj(d.gcal);
-  const gcal = g && Array.isArray(g.g0) && g.g0.length === 3 && g.g0.every((x) => num(x, -30, 30) !== undefined) ? { g0: [...g.g0], sign: g.sign === -1 ? -1 : 1 } : undefined;
+  const gcal = g && Array.isArray(g.g0) && g.g0.length === 3 && g.g0.every((x) => num(x, -30, 30) !== undefined) ? { g0: [...g.g0], sign: g.sign === -1 ? -1 : 1, ...clean({ a: oneOf(g.a, [0, 90, 180, 270]) }) } : undefined;
   const tr = obj(d.tires);
   const tires = tr ? clean({ last: num(tr.last, ...TIME), from: num(tr.from, ...TIME), bar: num(tr.bar, 0.5, 6), odoAt: nul(tr.odoAt, (v) => num(v, 0, 1e6)) }) : undefined;
   const cr = obj(d.care), odo = (v) => num(v, 0, 1e6);

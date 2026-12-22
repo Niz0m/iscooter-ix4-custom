@@ -161,3 +161,19 @@ test('entretien : contrôle à faire annoncé à l\'arrêt, noté, et la pressio
   await page.locator('#careList .due button').click();
   await expect(page.locator('#careList .due')).toHaveCount(0); await expect(b).toHaveCount(0);
 });
+
+test('force G : zéro tout seul à l\'arrêt, puis juste après avoir tourné l\'écran', async ({ page }) => {
+  await page.goto('./'); await connect(page); // __t = 0 : à l'arrêt
+  const motion = (g, sec) => page.evaluate(async ([v, s]) => {
+    for (let i = 0; i < s * 40; i++) { dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: v[0], y: v[1], z: v[2] } })); await new Promise((r) => setTimeout(r, 25)); }
+  }, [g, sec]);
+  await expect(page.locator('#gHint')).toHaveText('Se règle tout seul au prochain arrêt');
+  await motion([0, 6.934, 6.934], 2.2);
+  await expect(page.locator('#gHint')).toHaveText('Latéral 0,0 G');
+  await motion([3, 6.934, 6.934], 1); // poussée de 0,3 G sur le côté
+  await expect(page.locator('#gVal')).toHaveText('0,3');
+  await page.evaluate(() => { window.__t = 23; dispatchEvent(new Event('orientationchange')); });
+  await expect(page.locator('#gHint')).toHaveText('Se règle tout seul au prochain arrêt'); // jamais l'ancien zéro, faux
+  await motion([6.934, 0, 6.934], 4);
+  await expect(page.locator('#gVal')).toHaveText('0,0');
+});

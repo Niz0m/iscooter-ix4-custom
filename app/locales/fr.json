@@ -136,7 +136,7 @@
  "help.chrono.x": "Il démarre tout seul quand tu pars de l'arrêt et s'arrête à 45 km/h (ou à ta vitesse limite si elle est plus basse). Mesuré avec les données Bluetooth de la trottinette, environ 3 par seconde : précision ±0,2 s. Le meilleur temps est gardé comme record.",
  "help.faq": "À propos et FAQ",
  "help.g.t": "Force G",
- "help.g.x": "Le point montre où te pousse la trottinette : vers le haut quand tu accélères, vers le bas quand tu freines, sur les côtés en virage. Vert sous 0,3 G, orange jusqu'à 0,5 G, rouge au-delà. Calibre une fois, téléphone sur son support, à l'arrêt sur du plat.",
+ "help.g.x": "Le point montre où te pousse la trottinette : vers le haut quand tu accélères, vers le bas quand tu freines, sur les côtés en virage. Vert sous 0,3 G, orange jusqu'à 0,5 G, rouge au-delà. Le zéro se refait tout seul à chaque arrêt, téléphone immobile 2 secondes sur son support. « Calibrer le support » le refait tout de suite.",
  "help.gsensor.t": "Capteurs indisponibles",
  "help.gsensor.x": "Le téléphone n'a pas donné accès à l'accéléromètre. Sur iPhone, accepte la demande « Mouvement et orientation » ; sinon vérifie les autorisations du site dans le navigateur.",
  "help.range.t": "Autonomie estimée",
@@ -471,5 +471,6 @@
  "care.done": "Noté",
  "care.see": "Voir",
  "care.bannerT": "Contrôle à faire :",
- "tire.noValue": "pression non notée"
+ "tire.noValue": "pression non notée",
+ "g.auto": "Se règle tout seul au prochain arrêt"
 }
