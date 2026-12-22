@@ -8,6 +8,7 @@ import { allTrips, addTrip, clearTrips, getSamples, putSamples, deleteTrip } fro
 import { currentTemp, flushG, gpsCheck } from './sensors.js';
 import { makeRide, fillGap } from './ride.js';
 import { periodStats, weeks, costOf } from './tripstats.js';
+import { noteSoc, saveSoc } from './range.js';
 import { openTrip, euro } from './tripview.js';
 
 // Sauvegarde locale du trajet en cours (vraie trottinette seulement) : toutes les 5 s, en quittant l'appli et à la perte de liaison.
@@ -16,7 +17,7 @@ let lastSampSave = 0, sampOk = true; // sampOk : échantillons déjà rechargés
 function saveSamples() { lastSampSave = performance.now(); if (sampOk && st.samples.length) putSamples(st.trip.start, st.samples); }
 function persist(withSamples = true) {
   if (st.restoring) return; // sauvegarde en cours de restauration : on ne l'écrase pas avant le rechargement
-  ls.put('trip', st.trip); ls.put('cons', cons.s); if (gpsCheck.s.n) ls.put('gpsCheck', gpsCheck.s);
+  ls.put('trip', st.trip); ls.put('cons', cons.s); saveSoc(); if (gpsCheck.s.n) ls.put('gpsCheck', gpsCheck.s);
   if (withSamples) saveSamples();
   if (st.recDirty) { ls.put('records', records); st.recDirty = false; }
 }
@@ -80,6 +81,7 @@ export function onPower(now, r) {
   if (dt && r.power != null) { cons.add(r.power, S.speed ?? 0, dt, S.mode); trip.wh = (trip.wh || 0) + (Math.max(0, r.power) * dt) / 3600; }
   if (!real()) return;
   if (capacity.feed(now / 1000, S.battery, r.power, tempFactor(currentTemp().t)) && !st.restoring) ls.put('capa', capacity.s);
+  noteSoc();
   if (r.trip == null) return;
   const wall = Date.now(), k = trip.ctr, from = k?.at ?? wall;
   if (k && r.trip > k.c && tripStale(trip, k.at)) { rollTrip(); st.trip.ctr = { ...k, d: k.d - trip.dist }; } // garée plus de 20 min avant ce trou : il compte pour le nouveau trajet

@@ -202,6 +202,9 @@ export function finishTrip(tr, end = lastMove(tr)) {
   delete x.ctr; return x; // repère du compteur : inutile une fois le trajet fini
 }
 
+/** Jours de calendrier entre deux instants : 0 = aujourd'hui, 1 = hier (même à 5 min d'écart, autour de minuit). */
+export const dayAgo = (ms, now) => Math.max(0, Math.round((new Date(now).setHours(12, 0, 0, 0) - new Date(ms).setHours(12, 0, 0, 0)) / 864e5));
+
 // Jour « AAAA-MM-JJ » à l'heure du téléphone (toISOString donne le jour UTC : déjà demain le soir en Guadeloupe).
 export function localDay(ms) {
   const d = new Date(ms), p = (n) => String(n).padStart(2, '0');

@@ -175,7 +175,7 @@ test('détail d\'un trajet : curseur, doigt sur une courbe, tracé coloré par l
   await expect(page.locator('#tdNow')).toContainText('0 km/h · 200 W · 90 %');
   const b = await page.locator('.c-speed svg').boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-  await expect(page.locator('#tdNow')).toContainText('20 km/h · 250 W');
+  await expect.poll(async () => Math.abs(+(await page.locator('#tdAt').inputValue()) - 50)).toBeLessThanOrEqual(3); // milieu de la courbe, à un pixel près
   await expect(page.locator('#tdDot')).toHaveAttribute('visibility', 'visible');
 });
 

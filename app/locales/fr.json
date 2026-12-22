@@ -493,5 +493,9 @@
  "gps.less": "la trottinette affiche environ {p} % de moins que la réalité.",
  "trips.scrub": "Choisir un instant du trajet",
  "sty.night": "Couleurs de nuit au coucher du soleil",
- "sty.night.x": "Même écran, en ambre faible, jusqu'au lever. Sans position connue : de 19 h à 7 h."
+ "sty.night.x": "Même écran, en ambre faible, jusqu'au lever. Sans position connue : de 19 h à 7 h.",
+ "last.at": "Dernier relevé {d} à {h}",
+ "last.charge": "Charge complète : environ {h} h",
+ "last.full": "Batterie pleine",
+ "last.on": "le {d}"
 }

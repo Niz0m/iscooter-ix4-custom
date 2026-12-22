@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.4.0] — non publiée
 
 ### Added
+- Dernière batterie connue sur l'accueil quand la trottinette est déconnectée, avec l'autonomie et le temps de charge (chargeur 54,6 V 2 A, 6 à 8 h).
 - Couleurs de nuit au coucher du soleil (Plus → Style), calculées sur le téléphone avec la dernière position. Coupé au départ.
 - Détail d'un trajet : toucher une courbe, ou glisser le curseur, donne l'heure, la vitesse, la puissance et la batterie à cet instant.
   Le point se déplace sur le tracé GPS, dont le ton est plus fort quand ça roule plus vite.

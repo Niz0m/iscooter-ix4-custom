@@ -1,9 +1,10 @@
 // Autonomie en direct (calc.js estimateRange + README), distance de retour, et aide « Autonomie ».
 import { $, ls } from './util.js';
 import { S, st, prefs, savePrefs, cons, capacity, ble, U, nf, dst, modeName, hooks } from './state.js';
-import { helpExtra, toast } from './ui.js';
-import { t } from './i18n.js';
-import { estimateRange, TIRE_PROFILES, UNITS } from './calc.js';
+import { cache, set, helpExtra, toast } from './ui.js';
+import { t, lang } from './i18n.js';
+import { estimateRange, TIRE_PROFILES, UNITS, dayAgo } from './calc.js';
+import { chargeH } from './battery.js';
 import { currentTemp, refreshWeather } from './sensors.js';
 import { homePoint, pinHome } from './park.js';
 import { backKm, tooFar } from './geo.js';
@@ -41,3 +42,25 @@ helpExtra['help.range'] = () => {
     },
   };
 };
+
+/* ---------------- dernier relevé : batterie connue, trottinette déconnectée (accueil) ---------------- */
+let dirty = false, seen = ls.get('seen', null); // { soc, mode, at }
+if (!(seen?.soc >= 0 && seen.soc <= 100 && Number.isFinite(seen.at))) seen = null;
+/** Batterie lue sur la vraie trottinette, sans effort du moteur (en pleine accélération, le % plonge). */
+export function noteSoc() { if (S.battery != null && (!seen || (S.power ?? 0) < 100)) seen = { soc: S.battery, mode: S.mode, at: Date.now() }, dirty = true; }
+export const saveSoc = () => { if (dirty) { ls.put('seen', seen); dirty = false; } };
+addEventListener('pagehide', saveSoc); // déconnectée puis fermée aussitôt
+const dayTxt = (at, now) => {
+  const n = dayAgo(at, now), time = new Date(at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+  return t('last.at', { d: n < 7 ? new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-n, 'day') : t('last.on', { d: new Date(at).toLocaleDateString(lang, { day: 'numeric', month: 'long', ...(n > 300 && { year: 'numeric' }) }) }), h: time });
+};
+export function renderLast(now = Date.now()) {
+  if (t('last.at') === 'last.at') return; // textes pas encore chargés
+  const key = seen && `${seen.at}|${lang}|${U()}|${Math.floor(now / 60e3)}`;
+  if (cache.get('last') === key) return;
+  cache.set('last', key); $('last').hidden = !seen;
+  if (!seen) return;
+  set('lastSoc', `${nf(seen.soc)} %`); set('lastRange', rangeTxt(rangeIn(seen.mode ?? 1, seen.soc, currentTemp())));
+  $('last').classList.toggle('low', seen.soc <= prefs.battLow);
+  set('lastTxt', `${dayTxt(seen.at, now)}. ${seen.soc >= 97 ? t('last.full') : t('last.charge', { h: nf(chargeH(seen.soc), chargeH(seen.soc) % 1 ? 1 : 0) })}`);
+}

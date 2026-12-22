@@ -9,7 +9,7 @@ import { UNITS, season, CHRONO_SPLITS } from './calc.js';
 import { ctl } from './link.js';
 import { chrono, chronoTarget, badSpeed } from './telemetry.js';
 import { renderG, gpsCheck } from './sensors.js';
-import { rangeNow, rangeTxt } from './range.js';
+import { rangeNow, rangeTxt, renderLast } from './range.js';
 import { renderSpot } from './park.js';
 import { renderSettings } from './settings.js';
 
@@ -111,7 +111,7 @@ export function render() {
   const live = linked() || reconnecting();
   document.body.classList.toggle('stale', stale());
   document.body.classList.toggle('riding', live && sp > 5); // en roulant : barre d'onglets masquée en paysage
-  $('empty').hidden = live; $('live').hidden = !live; $('tripMax').hidden = !live;
+  $('empty').hidden = live; $('live').hidden = !live; $('tripMax').hidden = !live; if (!live) renderLast();
   renderSettings(); renderAlerts(); renderSpot();
 }
 
