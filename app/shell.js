@@ -1,6 +1,6 @@
 // Coquille de l'appli : navigation, présentation, installation, hors ligne, mises à jour.
 import { $, ls, isIOS, standalone } from './util.js';
-import { S, prefs, linked, APP_VERSION } from './state.js';
+import { S, prefs, linked, reconnecting, APP_VERSION } from './state.js';
 import { cache, toast, banner } from './ui.js';
 import { t } from './i18n.js';
 import { updateKind } from './calc.js';
@@ -89,7 +89,7 @@ export async function checkUpdate() {
 // Nouvelle version : bannière « Mettre à jour / Plus tard » (Plus tard = pas avant 24 h). Obligatoire : pas de « Plus tard ».
 export function maybeApplyUpdate() {
   const u = pendingUpdate; if (!u) return;
-  if (u.kind === 'silent') { if (!linked()) applyUpdate(); return; }
+  if (u.kind === 'silent') { if (!linked() && !reconnecting()) applyUpdate(); return; }
   const snooze = ls.get('updSnooze', {});
   if (u.kind === 'notify' && snooze.v === u.version && Date.now() - snooze.at < 86400e3) return;
   if (banner.has('upd')) return;

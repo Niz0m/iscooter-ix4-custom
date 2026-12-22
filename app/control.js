@@ -41,7 +41,10 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
   let simActive = null;
   const active = () => (sim() ? simActive : get('active', null));
   const setActive = (k) => { if (sim()) simActive = k; else put('active', k); };
-  const moving = () => !sim() && (state.speed ?? 0) > SLOW_KMH; // démo : rien de réel, tout est permis
+  const moving = () => !sim() && (state.speed ?? Infinity) > SLOW_KMH; // démo : rien de réel, tout est permis
+  // Vitesse inconnue (trottinette muette, liaison à peine ouverte) : comme en roulant, on ne fait que baisser.
+  const blind = () => !sim() && state.speed == null;
+  const refuse = (key, msg) => (blind() ? fail('waitData', 'Attends que la trottinette envoie ses données') : fail(key, msg));
   const boost = { end: 0, saved: null };
   const warm = { phase: 'off', since: 0 }; // off → warming → done (remis à off à la déconnexion)
   const warmCfg = () => ({ on: false, profile: 'sport', ...get('warmup', {}) });
@@ -107,7 +110,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
         if (p.risky && danger) throw fail('extremeBlocked', 'Alerte en cours : Extrême bloqué');
         p = clamp(p);
         if (moving()) {
-          if (capFor(p) > capNow()) throw fail('onlyLower', 'En roulant, on ne peut que réduire la vitesse (sauf Boost)');
+          if (!(capFor(p) <= capNow())) throw refuse('onlyLower', 'En roulant, on ne peut que réduire la vitesse (sauf Boost)');
           p = { mode: p.mode, vmax: p.vmax }; // démarrage/régulateur : seulement à l'arrêt
         }
         await applyRaw(p);
@@ -123,7 +126,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
         if (key === 'vmax' && value > top()) throw fail('scootMax', 'Bridée sur la trottinette : vitesse max plus basse');
         if (key === 'mode' && bridage() && value === 2 && raceOver()) throw fail('bridRace', 'Bridé : Race (35 km/h) interdit');
         const lowering = (key === 'vmax' || key === 'mode') && capFor({ [key]: value }) <= capNow();
-        if (moving() && key !== 'light' && !lowering) throw fail('stopFirst', 'Ralentis sous 20 km/h pour changer ce réglage');
+        if (moving() && key !== 'light' && !lowering) throw refuse('stopFirst', 'Ralentis sous 20 km/h pour changer ce réglage');
         if (key === 'lock' && value && !sim() && (state.speed ?? 0) > LOCK_KMH) throw fail('lockStop', 'Arrête-toi avant de verrouiller');
         await set(key, value);
         duringBoost({ [key]: value });
@@ -138,7 +141,7 @@ export function makeControl({ state, write, storage, sim = () => false, delay = 
         if (warm.phase === 'warming') throw fail('warmBoost', 'Préchauffage en cours : Boost interdit');
         if (boost.end) return;
         // Sans les réglages actuels, impossible de les remettre à la fin : pas de Boost.
-        if (state.mode == null || state.vmax == null) throw fail('waitData', 'Attends que la trottinette envoie ses données');
+        if (blind() || state.mode == null || state.vmax == null) throw fail('waitData', 'Attends que la trottinette envoie ses données');
         boost.saved = { mode: state.mode, vmax: state.vmax, kickStart: state.kickStart };
         keep('boost', boost.saved); // sur le téléphone aussi : survit à une appli fermée en plein Boost
         // Plein potentiel BLE : SPORT + 45 km/h + démarrage à zéro (l'élan n'agit qu'au départ, sans risque en roulant).

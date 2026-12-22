@@ -88,5 +88,5 @@ $('recBtn').onclick = () => {
 setInterval(() => { if (!$('v-more').hidden) set('raw', rawLog.join('\n')); }, 1000);
 
 /* ---------------- saisie manuelle ---------------- */
-$('manSpeed').oninput = (e) => { S.speed = +e.target.value; set('manSpeedV', e.target.value); feedChrono(performance.now(), S.speed); };
+$('manSpeed').oninput = (e) => { feedChrono(performance.now() - 1, S.speed ?? 0); S.speed = +e.target.value; set('manSpeedV', e.target.value); feedChrono(performance.now(), S.speed); };
 $('manBatt').oninput = (e) => { S.battery = +e.target.value; set('manBattV', e.target.value); };

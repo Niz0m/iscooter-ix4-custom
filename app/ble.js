@@ -24,13 +24,14 @@ export function makeWatch() {
     stop() { last = null; stalled = asked = false; restarts = 0; },
     /** Vitesse reçue. Renvoie true si elle met fin à un silence. */
     frame(now) { if (last == null) return false; const was = stalled; last = now; stalled = asked = false; restarts = 0; return was; },
-    /** À appeler régulièrement : null, 'stall' ou 'restart' (une seule fois chacun par silence). */
-    check(now) {
+    /** À appeler régulièrement : null, 'stall' ou 'restart' (une seule fois chacun par silence).
+     *  `hold` : ne pas raccrocher maintenant (appli cachée : la reconnexion attendrait son retour à l'écran). */
+    check(now, hold = false) {
       if (last == null) return null;
       if (now - seen > SLEPT_MS) last = Math.max(last, now - (stalled ? STALL_MS : 0));
       seen = now;
       if (!stalled && now - last > STALL_MS) { stalled = true; return 'stall'; }
-      if (stalled && !asked && now - last > RESTART_MS && restarts < RESTART_MAX) { asked = true; restarts++; return 'restart'; }
+      if (stalled && !asked && !hold && now - last > RESTART_MS && restarts < RESTART_MAX) { asked = true; restarts++; return 'restart'; }
       return null;
     },
   };

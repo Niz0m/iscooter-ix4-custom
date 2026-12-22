@@ -22,7 +22,6 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 ## À faire, par valeur pour l'utilisateur
 
-1. **Données figées** : si la trottinette n'envoie plus rien alors que le Bluetooth reste ouvert, la dernière vitesse reste affichée et le trajet continue de compter.
 2. **Aucun kilomètre perdu** : écran éteint ou coupure Bluetooth, la distance s'arrête. Compter à chaque trame et rattraper avec le compteur de la trottinette.
 3. **Trajets protégés** : demander au navigateur de ne pas effacer les données, et rappeler de faire une sauvegarde.
 4. **Où est garée ma trottinette** : dernière position gardée sur le téléphone, avec un bouton itinéraire.
@@ -42,6 +41,7 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 
 | Date | Quoi | Comment l'essayer |
 |---|---|---|
+| 2026-12-22 | Trottinette muette : la vitesse figée est effacée (« -- », compteur grisé), puis la liaison est refaite. Vitesse inconnue : seuls les réglages qui ralentissent passent. Chrono annulé s'il y a un trou. | En roulant, éloigne le téléphone ou couvre-le : après 2,5 s sans données, le compteur doit afficher « -- » et « Pas de données… », puis revenir seul. |
 | 2026-12-10 | Historique : un ancien fichier abîmé ne bloque plus le stockage des trajets | rien à faire |
 
 ## Bloqué
@@ -49,5 +49,4 @@ Les deux défauts sont dans les tests, pas dans l'appli. Corrigés dans le premi
 Rien.
 
 ## Non testé (demande la vraie trottinette ou un vrai téléphone)
-
-Rien pour l'instant.
+- Trottinette muette : le comportement est vérifié avec une fausse trottinette, pas avec la vraie.

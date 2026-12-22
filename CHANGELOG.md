@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 - Trottinette muette alors que le Bluetooth reste ouvert : la dernière vitesse ne reste plus à l'écran. Après 2,5 s le compteur affiche
   « -- » et se grise ; après 8 s la liaison est refaite (3 essais au plus).
-- Vitesse inconnue : « -- » au lieu d'un faux « 0 », et aucun réglage envoyé (impossible de savoir si on roule).
+- Vitesse inconnue : « -- » au lieu d'un faux « 0 », et seuls les réglages qui ralentissent sont acceptés (on roule peut-être).
 - Chrono : un trou dans les données annule l'essai au lieu de donner un faux temps.
 
 ## [1.3.2] — 2026-12-22

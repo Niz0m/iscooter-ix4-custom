@@ -154,3 +154,8 @@ test('raccrocher une liaison muette : la boucle reconnecte, un seul appareil à 
   for (let i = 0; i < 20 && !link.connected(); i++) await tick();
   assert.ok(link.connected()); assert.equal(d.calls.connect, 2); assert.equal(d.calls.maxInFlight, 1); assert.equal(states.at(-1), 'on');
 });
+test('appli cachée : la liaison muette n\'est pas coupée (elle ne pourrait pas revenir), elle l\'est au retour à l\'écran', () => {
+  const w = makeWatch(); w.start(0); const out = [];
+  for (let t = 0; t <= 20000; t += 500) { const x = w.check(t, t < 15000); if (x) out.push([t, x]); }
+  assert.deepEqual(out, [[3000, 'stall'], [15000, 'restart']]);
+});
